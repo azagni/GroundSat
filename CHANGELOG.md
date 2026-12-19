@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.1 — 19/12/2026
+
+- Pannello ROTORE · CAT senza sovrapposizioni: fascia riservata alla riga di stato in alto e ai
+  valori in basso, bussola dimensionata sulla propria metà (prima usciva a sinistra e finiva sotto
+  lo stato nelle finestre alte), quarto di cerchio dell'elevazione centrato nella sua metà e sulla
+  stessa linea mediana, margini fissi di 6 px.
+
 ## 0.4.0 — 19/12/2026 · fase 4: server e PstRotator
 
 - Server compatibile **rigctld** di Hamlib (TCP 4532): gli altri programmi leggono la frequenza RX

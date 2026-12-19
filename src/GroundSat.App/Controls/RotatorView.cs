@@ -53,13 +53,16 @@ public sealed class RotatorView : Control
     {
         double w = Bounds.Width, h = Bounds.Height;
         if (w < 80 || h < 60) return;
-        const double textH = 22;
-        double gaugeH = h - textH;
+        // fasce riservate: stato in alto, valori numerici in basso; gli strumenti stanno in mezzo,
+        // ciascuno centrato nella sua metà e alla stessa quota, senza toccare i bordi
+        const double statusH = 16, textH = 22, pad = 6;
+        double top = statusH, gaugeH = h - statusH - textH;
         double half = w / 2;
+        double midY = top + gaugeH / 2;
 
-        // ---- azimut: cerchio centrato nella metà sinistra
-        double r = Math.Min(half - 12, gaugeH / 2 - 2);
-        var c = new Point(half / 2, gaugeH / 2);
+        // ---- azimut: cerchio al centro della metà sinistra (12 px per le etichette N/E/S/W dentro)
+        double r = Math.Max(10, Math.Min(half / 2 - pad, gaugeH / 2 - pad));
+        var c = new Point(half / 2, midY);
         ctx.DrawEllipse(Face, Ring, c, r, r);
         for (int a = 0; a < 360; a += 30)
         {
@@ -76,10 +79,13 @@ public sealed class RotatorView : Control
         if (!double.IsNaN(_az)) Needle(ctx, c, r - 4, _az, _inView ? Green : Dim2(Green), 2);
         ctx.DrawEllipse(Text, null, c, 2.5, 2.5);
 
-        // ---- elevazione: quarto di cerchio con il centro in basso a sinistra della metà destra
-        // spazio per le etichette: 9 px sopra (90°) e a destra (0°)
-        double re = Math.Min(half - 34, gaugeH - 14);
-        var ce = new Point(half + (half - re) / 2 - 4, gaugeH / 2 + re / 2 + 4);
+        // ---- elevazione: quarto di cerchio con il centro in basso a sinistra; attorno, 18 px per le
+        // etichette (90° sopra, 0° a destra). Il riquadro (raggio + etichette) è centrato nella metà
+        // destra e, in altezza, sulla stessa linea mediana della bussola; non più grande della bussola.
+        const double labPad = 18;
+        double re = Math.Max(10, Math.Min(Math.Min(half - 2 * pad - labPad, gaugeH - 2 * pad - labPad), 2 * r - labPad));
+        double boxW = re + labPad, boxH = re + labPad;
+        var ce = new Point(half + (half - boxW) / 2, midY - boxH / 2 + labPad + re);
         var arc = new StreamGeometry();
         using (var g = arc.Open())
         {
@@ -103,12 +109,12 @@ public sealed class RotatorView : Control
         if (_status.Length > 0)
         {
             var st = Ft(_status, 10, _statusOk ? new SolidColorBrush(Green) : Dim, Font);
-            ctx.DrawText(st, new Point(0, 0));
+            ctx.DrawText(st, new Point(0, (statusH - st.Height) / 2));
         }
 
         // ---- valori numerici sotto ciascun indicatore
-        DrawValue(ctx, "AZ", _az, _rotAz, new Rect(0, gaugeH, half, textH));
-        DrawValue(ctx, "EL", _el, _rotEl, new Rect(half, gaugeH, half, textH));
+        DrawValue(ctx, "AZ", _az, _rotAz, new Rect(0, h - textH, half, textH));
+        DrawValue(ctx, "EL", _el, _rotEl, new Rect(half, h - textH, half, textH));
     }
 
     private void DrawValue(DrawingContext ctx, string name, double sat, double? rot, Rect box)
