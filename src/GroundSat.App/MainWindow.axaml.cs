@@ -14,6 +14,7 @@ using GroundSat.App.Controls;
 using GroundSat.Core.Astro;
 using GroundSat.Core.Geo;
 using GroundSat.Core.Orbit;
+using GroundSat.Core.Rotator;
 using GroundSat.Core.Tracking;
 
 namespace GroundSat.App;
@@ -30,6 +31,10 @@ public partial class MainWindow : Window
     private int _txShownFor = -1;
     private bool _txUpdating;
     private DopplerMode _dopMode = DopplerMode.Full;
+    private RotatorService? _rot;
+    private RotatorTracker? _rotTracker;
+    private string _rotKey = "";
+    private (double Az, double? El, DateTime Utc)? _lastMove;
     private double? _isoRxHz;          // ISO: RX a terra fissato dall'operatore (ora: all'ingresso in ISO)
     private bool _dopUpdating;
     private readonly DispatcherTimer _timer;
@@ -80,6 +85,7 @@ public partial class MainWindow : Window
         RebuildSatRows();
         if (Enum.TryParse(_set.DopplerMode, out DopplerMode dm)) _dopMode = dm;
         ShowDopplerButtons(null);
+        StartRotator();
 
         _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
         _timer.Tick += (_, _) => Tick();
@@ -295,7 +301,7 @@ public partial class MainWindow : Window
             foreach (var tb in new[] { VAz, VEl, VRange, VRate, VDop2, VDop70, VAlt, VVel, VLat, VLon, VLoc, VFoot, VSun, VNext })
                 tb.Text = "—";
             SatStatus.Text = sat is null ? "NESSUN TLE" : "NON PROPAGABILE";
-            Rotator.SetState(double.NaN, double.NaN, false, null, null);
+            Rotator.SetState(double.NaN, double.NaN, false, _rot?.Position?.AzDeg, _rot?.Position?.ElDeg);
             return;
         }
         SatName.Text = sat.Name;
@@ -314,7 +320,9 @@ public partial class MainWindow : Window
         VRange.Text = la.RangeKm.ToString("#,0", It) + " km";
         VRate.Text = la.RangeRateKmS.ToString("+0.000;−0.000", It) + " km/s";
         UpdateTransmitterFields(la.RangeRateKmS);
-        Rotator.SetState(la.AzDeg, la.ElDeg, inView, null, null);
+        var rp = _rot?.Position;
+        Rotator.SetState(la.AzDeg, la.ElDeg, inView, rp?.AzDeg, rp?.ElDeg);
+        UpdateRotator(t, la);
         VAlt.Text = s.SubPoint.AltKm.ToString("#,0", It) + " km";
         VVel.Text = s.VelocityKmS.ToString("0.000", It) + " km/s";
         VLat.Text = Math.Abs(s.SubPoint.LatDeg).ToString("0.00", It) + (s.SubPoint.LatDeg >= 0 ? "° N" : "° S");
@@ -435,6 +443,95 @@ public partial class MainWindow : Window
         }
     }
 
+    // ---------------------------------------------------------------------------------------
+    //  rotore
+    // ---------------------------------------------------------------------------------------
+
+    private RotatorConfig RotConfig() => new()
+    {
+        HasElevation = _set.RotatorHasElevation,
+        MinAzDeg = 0,
+        MaxAzDeg = _set.RotatorMaxAz,
+        ToleranceDeg = _set.RotatorToleranceDeg,
+        PrepositionMinutes = _set.RotatorPrepositionMin,
+    };
+
+    /// <summary>Apre (o riapre, se sono cambiate porta, velocità o tipo) il collegamento al rotore.</summary>
+    private void StartRotator()
+    {
+        string key = _set.RotatorEnabled ? $"{_set.RotatorPort}|{_set.RotatorBaud}|{_set.RotatorHasElevation}" : "";
+        if (_rotTracker is null) _rotTracker = new RotatorTracker(RotConfig());
+        else _rotTracker.Config = RotConfig();
+        if (key == _rotKey) return;
+        _rotKey = key;
+        TrackToggle.IsChecked = false;
+        _rot?.Dispose();
+        _rot = null;
+        if (!_set.RotatorEnabled) return;
+        string port = _set.RotatorPort;
+        int baud = _set.RotatorBaud;
+        _rot = new RotatorService(() => new SerialRotatorLink(port, baud), _set.RotatorHasElevation);
+    }
+
+    private void UpdateRotator(DateTime t, LookAngles la)
+    {
+        if (_rot is null)
+        {
+            Rotator.SetStatus("rotore non attivo (Impostazioni › Rotore)", false);
+            return;
+        }
+        bool sim = Math.Abs(_offset.TotalSeconds) >= 1;
+        string where = $"{_set.RotatorPort} · ";
+        if (!_rot.Connected || _rot.Position is not RotatorPosition pos)
+        {
+            Rotator.SetStatus(where + _rot.Status, false);
+            return;
+        }
+        bool tracking = TrackToggle.IsChecked == true;
+        Rotator.SetStatus(where + (tracking ? (sim ? "TRACK sospeso: tempo simulato" : "TRACK") : "collegato"), true);
+        if (!tracking || sim || _rotTracker is null) return;
+
+        var path = _radarTrack.Select(p => p.Az).ToList();
+        var target = _rotTracker.Target(la.AzDeg, la.ElDeg, _set.MinElevationDeg, _radarPass, path, _radarPass?.Aos, t, pos);
+        if (target is not RotatorTarget tg) return;
+        // non ripetere lo stesso comando mentre il rotore ci sta andando (al più ogni 10 s)
+        if (_lastMove is { } lm && Math.Abs(lm.Az - tg.AzDeg) < 1 && Math.Abs((lm.El ?? 0) - (tg.ElDeg ?? 0)) < 1 &&
+            (DateTime.UtcNow - lm.Utc).TotalSeconds < 10)
+            return;
+        _rot.Move(tg.AzDeg, tg.ElDeg);
+        _lastMove = (tg.AzDeg, tg.ElDeg, DateTime.UtcNow);
+        StatusText.Text = $"Rotore: {tg.Reason}, comando AZ {tg.AzDeg:0}°" + (tg.ElDeg is double e ? $" EL {e:0}°" : "");
+    }
+
+    private void OnTrack(object? sender, RoutedEventArgs e)
+    {
+        if (!_ready) return;
+        _lastMove = null;
+        if (TrackToggle.IsChecked == true && _rot is null)
+        {
+            TrackToggle.IsChecked = false;
+            StatusText.Text = "Rotore non attivo: collegarlo in Impostazioni › Rotore.";
+        }
+        Tick();
+    }
+
+    private void OnRotStop(object? sender, RoutedEventArgs e)
+    {
+        TrackToggle.IsChecked = false;
+        _lastMove = null;
+        _rot?.Stop();
+        StatusText.Text = "Rotore: STOP.";
+    }
+
+    private void OnPark(object? sender, RoutedEventArgs e)
+    {
+        TrackToggle.IsChecked = false;
+        if (_rot is null) { StatusText.Text = "Rotore non attivo: collegarlo in Impostazioni › Rotore."; return; }
+        double az = _rotTracker?.IntoTravel(_set.RotatorParkAz, _rot.Position?.AzDeg ?? 0) ?? _set.RotatorParkAz;
+        _rot.Move(az, _set.RotatorHasElevation ? _set.RotatorParkEl : null);
+        StatusText.Text = $"Rotore: parcheggio AZ {az:0}°" + (_set.RotatorHasElevation ? $" EL {_set.RotatorParkEl:0}°" : "");
+    }
+
     private static string Countdown(TimeSpan d)
     {
         if (d < TimeSpan.Zero) d = TimeSpan.Zero;
@@ -550,6 +647,7 @@ public partial class MainWindow : Window
         {
             _set.Save();
             if (_set.SelectedId != oldSel) Select(_set.SelectedId);
+            StartRotator();
             Map.SetObserver(_set.Qth, QthLabel());
             _passesDirty = true;
             _radarPass = null;
@@ -575,6 +673,7 @@ public partial class MainWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         _timer.Stop();
+        _rot?.Dispose();
         _http.Dispose();
         base.OnClosed(e);
     }

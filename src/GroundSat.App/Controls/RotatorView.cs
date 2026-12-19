@@ -30,6 +30,16 @@ public sealed class RotatorView : Control
     private double _az = double.NaN, _el = double.NaN;
     private double? _rotAz, _rotEl;
     private bool _inView;
+    private string _status = "";
+    private bool _statusOk;
+
+    /// <summary>Riga di stato del rotore, in alto a sinistra (verde se collegato).</summary>
+    public void SetStatus(string text, bool ok)
+    {
+        if (text == _status && ok == _statusOk) return;
+        _status = text; _statusOk = ok;
+        InvalidateVisual();
+    }
 
     /// <param name="az">Azimut del satellite (°), NaN se non c'è.</param>
     /// <param name="rotAz">Posizione letta dal rotore, null se non collegato.</param>
@@ -89,6 +99,12 @@ public sealed class RotatorView : Control
         if (_rotEl is double rel) ElNeedle(ctx, ce, re - 3, rel, Amber, 3);
         if (!double.IsNaN(_el)) ElNeedle(ctx, ce, re - 3, _el, _inView ? Green : Dim2(Green), 2);
         ctx.DrawEllipse(Text, null, ce, 2.5, 2.5);
+
+        if (_status.Length > 0)
+        {
+            var st = Ft(_status, 10, _statusOk ? new SolidColorBrush(Green) : Dim, Font);
+            ctx.DrawText(st, new Point(0, 0));
+        }
 
         // ---- valori numerici sotto ciascun indicatore
         DrawValue(ctx, "AZ", _az, _rotAz, new Rect(0, gaugeH, half, textH));

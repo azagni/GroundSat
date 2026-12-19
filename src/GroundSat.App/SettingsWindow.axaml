@@ -85,6 +85,58 @@
         </Grid>
       </Border>
     </TabItem>
+
+    <!-- rotore GS-232 -->
+    <TabItem Header="Rotore" FontSize="15">
+      <StackPanel Spacing="12">
+        <Border Classes="panel">
+          <StackPanel Spacing="4">
+            <TextBlock Classes="title" Text="ROTORE GS-232" Margin="0,0,0,6" />
+            <Grid ColumnDefinitions="170,*" RowDefinitions="36,36,36,36">
+              <TextBlock Classes="label" Text="Collegamento" />
+              <CheckBox Grid.Column="1" x:Name="RotEnabledBox" Content="attivo" />
+
+              <TextBlock Grid.Row="1" Classes="label" Text="Porta" />
+              <ComboBox Grid.Row="1" Grid.Column="1" x:Name="RotPortBox" HorizontalAlignment="Stretch" VerticalAlignment="Center" />
+
+              <TextBlock Grid.Row="2" Classes="label" Text="Velocità (baud)" />
+              <TextBox Grid.Row="2" Grid.Column="1" x:Name="RotBaudBox" VerticalAlignment="Center"
+                       ToolTip.Tip="Irrilevante sulle porte USB CDC come l'ARCO; per l'ERC-M quella impostata nell'interfaccia" />
+
+              <TextBlock Grid.Row="3" Classes="label" Text="Elevazione" />
+              <CheckBox Grid.Row="3" Grid.Column="1" x:Name="RotElBox" Content="il rotore muove anche l'elevazione"
+                        ToolTip.Tip="ERC-M o G-5500: comandi W/C2. Spento per l'ARCO solo azimut: comandi M/C" />
+            </Grid>
+          </StackPanel>
+        </Border>
+        <Border Classes="panel">
+          <StackPanel Spacing="4">
+            <TextBlock Classes="title" Text="INSEGUIMENTO" Margin="0,0,0,6" />
+            <Grid ColumnDefinitions="170,*" RowDefinitions="36,36,36,36">
+              <TextBlock Classes="label" Text="Fine corsa azimut (°)" />
+              <TextBox Grid.Column="1" x:Name="RotMaxAzBox" VerticalAlignment="Center"
+                       ToolTip.Tip="360, o fino a 450 se il rotore ha la sovrapposizione oltre il Nord: evita il giro completo nei passaggi che attraversano il Nord" />
+
+              <TextBlock Grid.Row="1" Classes="label" Text="Tolleranza (°)" />
+              <TextBox Grid.Row="1" Grid.Column="1" x:Name="RotTolBox" VerticalAlignment="Center"
+                       ToolTip.Tip="Il rotore si muove solo quando l'errore supera questa soglia" />
+
+              <TextBlock Grid.Row="2" Classes="label" Text="Anticipo sull'AOS (min)" />
+              <TextBox Grid.Row="2" Grid.Column="1" x:Name="RotPreBox" VerticalAlignment="Center"
+                       ToolTip.Tip="Con TRACK acceso, minuti prima dell'AOS in cui l'antenna va sull'azimut di levata" />
+
+              <TextBlock Grid.Row="3" Classes="label" Text="Parcheggio AZ / EL (°)" />
+              <Grid Grid.Row="3" Grid.Column="1" ColumnDefinitions="*,8,*">
+                <TextBox x:Name="RotParkAzBox" VerticalAlignment="Center" />
+                <TextBox Grid.Column="2" x:Name="RotParkElBox" VerticalAlignment="Center" />
+              </Grid>
+            </Grid>
+          </StackPanel>
+        </Border>
+        <TextBlock FontSize="11" Foreground="{StaticResource GsDim}" TextWrapping="Wrap"
+                   Text="Il rotore si muove solo con TRACK acceso o con PARK; all'avvio TRACK è sempre spento. STOP ferma subito." />
+      </StackPanel>
+    </TabItem>
    </TabControl>
 
     <TextBlock Grid.Row="1" x:Name="ErrorText" Foreground="{StaticResource GsRed}" FontSize="12" TextWrapping="Wrap" IsVisible="False" Margin="0,8,0,0" />

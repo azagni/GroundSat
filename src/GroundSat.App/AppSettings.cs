@@ -32,6 +32,19 @@ public sealed class AppSettings
     /// <summary>Strategia Doppler scelta dall'operatore (Full, RxFixed, TxFixed, Iso).</summary>
     public string DopplerMode { get; set; } = "Full";
 
+    // rotore GS-232 (ARCO, ERC-M, Yaesu…)
+    public bool RotatorEnabled { get; set; }
+    public string RotatorPort { get; set; } = "COM3";
+    public int RotatorBaud { get; set; } = 9600;
+    /// <summary>Il rotore muove anche l'elevazione (ERC-M); falso per l'ARCO solo azimut.</summary>
+    public bool RotatorHasElevation { get; set; }
+    /// <summary>Fine corsa dell'azimut: 360, o 450 con la sovrapposizione oltre il Nord.</summary>
+    public double RotatorMaxAz { get; set; } = 360;
+    public double RotatorToleranceDeg { get; set; } = 3;
+    public double RotatorPrepositionMin { get; set; } = 2;
+    public double RotatorParkAz { get; set; }
+    public double RotatorParkEl { get; set; }
+
     // vista della mappa, ritrovata alla riapertura
     public double MapCenterLon { get; set; } = double.NaN;
     public double MapCenterLat { get; set; }

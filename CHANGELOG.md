@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.2.0 — 19/12/2026 · fase 2: rotore
+
+- Rotore Yaesu GS-232 (A e B) su porta seriale: ARCO (solo azimut, provato sul rotore vero su COM3:
+  lettura, movimento e STOP) ed ERC-M o simili per azimut ed elevazione (comandi `W`/`C2`).
+- Lettura della posizione ogni secondo in un thread proprio, ricollegamento automatico;
+  lancetta ambra dell'antenna nella bussola e nel quarto di cerchio.
+- TRACK insegue il satellite selezionato e, pochi minuti prima dell'AOS, porta l'antenna
+  sull'azimut di levata; per ogni passaggio sceglie da che parte del Nord stare (fine corsa 360°
+  o fino a 450° con la sovrapposizione), muove solo oltre la tolleranza, è sospeso col tempo
+  simulato ed è sempre spento all'avvio. PARK porta in parcheggio, STOP ferma subito.
+- Scheda «Rotore» nelle Impostazioni: porta, velocità, elevazione sì/no, fine corsa, tolleranza,
+  anticipo sull'AOS, parcheggio.
+
 ## 0.1.3 — 19/12/2026
 
 - Pannello ROTORE · CAT al posto dell'elenco satelliti: bussola dell'azimut e quarto di cerchio

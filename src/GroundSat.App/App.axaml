@@ -61,6 +61,23 @@
       <Setter Property="Foreground" Value="{StaticResource GsGreen}" />
     </Style>
 
+    <!-- tasti piccoli (riga del titolo di un pannello) e STOP rosso -->
+    <Style Selector="Button.pill.small, ToggleButton.pill.small">
+      <Setter Property="MinHeight" Value="22" />
+      <Setter Property="MinWidth" Value="56" />
+      <Setter Property="Padding" Value="8,0" />
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="CornerRadius" Value="11" />
+    </Style>
+    <Style Selector="Button.pill.stop">
+      <Setter Property="Foreground" Value="{StaticResource GsRed}" />
+      <Setter Property="BorderBrush" Value="{StaticResource GsRed}" />
+    </Style>
+    <Style Selector="Button.pill.stop:pointerover /template/ ContentPresenter">
+      <Setter Property="BorderBrush" Value="{StaticResource GsRed}" />
+      <Setter Property="Background" Value="#4a1018" />
+    </Style>
+
     <!-- Tasti tondi sopra la mappa -->
     <Style Selector="Button.map, ToggleButton.map">
       <Setter Property="Width" Value="34" />

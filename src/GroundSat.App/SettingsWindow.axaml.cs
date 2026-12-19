@@ -51,6 +51,18 @@ public partial class SettingsWindow : Window
         MinElBox.Text = F(settings.MinElevationDeg, "0.#");
         TleAgeBox.Text = F(settings.TleMaxAgeHours, "0.#");
         LocalTimeBox.IsChecked = settings.UseLocalTime;
+        RotEnabledBox.IsChecked = settings.RotatorEnabled;
+        var ports = System.IO.Ports.SerialPort.GetPortNames().OrderBy(p => p.Length).ThenBy(p => p).ToList();
+        if (!ports.Contains(settings.RotatorPort)) ports.Insert(0, settings.RotatorPort);
+        RotPortBox.ItemsSource = ports;
+        RotPortBox.SelectedItem = settings.RotatorPort;
+        RotBaudBox.Text = settings.RotatorBaud.ToString(CultureInfo.InvariantCulture);
+        RotElBox.IsChecked = settings.RotatorHasElevation;
+        RotMaxAzBox.Text = F(settings.RotatorMaxAz, "0");
+        RotTolBox.Text = F(settings.RotatorToleranceDeg, "0.#");
+        RotPreBox.Text = F(settings.RotatorPrepositionMin, "0.#");
+        RotParkAzBox.Text = F(settings.RotatorParkAz, "0");
+        RotParkElBox.Text = F(settings.RotatorParkEl, "0");
         _syncing = false;
         _ready = true;
     }
@@ -159,6 +171,12 @@ public partial class SettingsWindow : Window
         else if (!TryNum(AltBox.Text, out double alt) || alt < -500 || alt > 9000) err = "Quota non valida (m).";
         else if (!TryNum(MinElBox.Text, out double minEl) || minEl < 0 || minEl > 60) err = "Elevazione minima tra 0 e 60°.";
         else if (!TryNum(TleAgeBox.Text, out double age) || age < 1) err = "Intervallo di aggiornamento TLE: almeno 1 ora.";
+        else if (!int.TryParse(RotBaudBox.Text, out int baud) || baud < 300) err = "Rotore: velocità non valida.";
+        else if (!TryNum(RotMaxAzBox.Text, out double maxAz) || maxAz < 360 || maxAz > 450) err = "Rotore: fine corsa tra 360 e 450°.";
+        else if (!TryNum(RotTolBox.Text, out double tol) || tol < 0.5 || tol > 20) err = "Rotore: tolleranza tra 0,5 e 20°.";
+        else if (!TryNum(RotPreBox.Text, out double pre) || pre < 0 || pre > 30) err = "Rotore: anticipo tra 0 e 30 minuti.";
+        else if (!TryNum(RotParkAzBox.Text, out double parkAz) || parkAz < 0 || parkAz > maxAz) err = "Rotore: azimut di parcheggio fuori corsa.";
+        else if (!TryNum(RotParkElBox.Text, out double parkEl) || parkEl < 0 || parkEl > 90) err = "Rotore: elevazione di parcheggio tra 0 e 90°.";
         else
         {
             _set.Callsign = (CallBox.Text ?? "").Trim().ToUpperInvariant();
@@ -171,6 +189,15 @@ public partial class SettingsWindow : Window
             // preferiti nell'ordine di prima, i nuovi in coda
             _set.Favorites = _set.Favorites.Where(_favorites.Contains).Concat(_favorites.Except(_set.Favorites)).ToList();
             _set.SelectedId = _selectedId;
+            _set.RotatorEnabled = RotEnabledBox.IsChecked == true;
+            _set.RotatorPort = RotPortBox.SelectedItem as string ?? _set.RotatorPort;
+            _set.RotatorBaud = baud;
+            _set.RotatorHasElevation = RotElBox.IsChecked == true;
+            _set.RotatorMaxAz = maxAz;
+            _set.RotatorToleranceDeg = tol;
+            _set.RotatorPrepositionMin = pre;
+            _set.RotatorParkAz = parkAz;
+            _set.RotatorParkEl = parkEl;
             Close(true);
             return;
         }

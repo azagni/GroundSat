@@ -83,18 +83,15 @@
         <!-- rotore (indicatori) e CAT (strategia Doppler) -->
         <Border Grid.Row="2" Classes="panel">
           <Grid RowDefinitions="Auto,2,*,8,Auto">
-            <Grid ColumnDefinitions="*,Auto,6,Auto">
+            <Grid ColumnDefinitions="*,Auto,6,Auto,6,Auto">
               <TextBlock Classes="title" Text="ROTORE · CAT" VerticalAlignment="Center" />
-              <Border x:Name="RotStatusChip" Grid.Column="1" CornerRadius="9" Padding="8,1" BorderThickness="1"
-                      BorderBrush="{StaticResource GsDim}" ToolTip.Tip="Rotore">
-                <TextBlock x:Name="RotStatus" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource GsDim}"
-                           Text="ROT ✕" />
-              </Border>
-              <Border x:Name="CatStatusChip" Grid.Column="3" CornerRadius="9" Padding="8,1" BorderThickness="1"
-                      BorderBrush="{StaticResource GsDim}" ToolTip.Tip="CAT della radio">
-                <TextBlock x:Name="CatStatus" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource GsDim}"
-                           Text="CAT ✕" />
-              </Border>
+              <ToggleButton x:Name="TrackToggle" Grid.Column="1" Classes="pill small" Content="TRACK"
+                            IsCheckedChanged="OnTrack"
+                            ToolTip.Tip="Insegue il satellite selezionato (e si porta sull'azimut di levata poco prima dell'AOS)" />
+              <Button Grid.Column="3" Classes="pill small" Content="PARK" Click="OnPark"
+                      ToolTip.Tip="Spegne TRACK e porta l'antenna in parcheggio (Impostazioni › Rotore)" />
+              <Button Grid.Column="5" Classes="pill small stop" Content="STOP" Click="OnRotStop"
+                      ToolTip.Tip="Ferma subito il rotore e spegne TRACK" />
             </Grid>
             <c:RotatorView x:Name="Rotator" Grid.Row="2"
                            ToolTip.Tip="Verde: posizione del satellite · ambra: antenna (con il rotore collegato)" />
