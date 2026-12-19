@@ -30,9 +30,13 @@ public partial class SettingsWindow : Window
     public SettingsWindow() : this(new AppSettings(), null, null) { }
 
     /// <param name="updateTle">Aggiornamento dei TLE della finestra principale (pulsante della scheda Satelliti).</param>
-    public SettingsWindow(AppSettings settings, TleCatalog? catalog, Func<Task>? updateTle, bool openSatellites = false)
+    /// <param name="editTransmitters">Apre il file dei trasmettitori dell'utente (pulsante della scheda Satelliti).</param>
+    public SettingsWindow(AppSettings settings, TleCatalog? catalog, Func<Task>? updateTle, bool openSatellites = false,
+                          Action? editTransmitters = null)
     {
         InitializeComponent();
+        _editTransmitters = editTransmitters;
+        TxFileButton.IsVisible = editTransmitters is not null;
         _set = settings;
         _catalog = catalog;
         _updateTle = updateTle;
@@ -316,6 +320,10 @@ public partial class SettingsWindow : Window
         ErrorText.Text = err;
         ErrorText.IsVisible = true;
     }
+
+    private readonly Action? _editTransmitters;
+
+    private void OnTxFile(object? sender, RoutedEventArgs e) => _editTransmitters?.Invoke();
 
     private void OnCancel(object? sender, RoutedEventArgs e) => Close(false);
 

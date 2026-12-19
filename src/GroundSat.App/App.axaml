@@ -85,6 +85,31 @@
         </ControlTemplate>
       </Setter>
     </ControlTheme>
+    <!-- casella di spunta compatta dello stile: quadratino da 14 px, verde quando spuntata -->
+    <ControlTheme x:Key="GsCheck" TargetType="CheckBox">
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Name="box" Width="14" Height="14" CornerRadius="3" Background="#1a1e27"
+                  BorderBrush="#3a4a55" BorderThickness="1.5">
+            <Path Name="mark" Data="M 2.5,7 L 5.5,10 L 11,3.5" Stroke="#0a0a0d" StrokeThickness="2"
+                  StrokeLineCap="Round" StrokeJoin="Round" IsVisible="False" Margin="-1.5" />
+          </Border>
+        </ControlTemplate>
+      </Setter>
+      <Style Selector="^:pointerover /template/ Border#box">
+        <Setter Property="BorderBrush" Value="#39ff14" />
+      </Style>
+      <Style Selector="^:checked /template/ Border#box">
+        <Setter Property="Background" Value="#39ff14" />
+        <Setter Property="BorderBrush" Value="#39ff14" />
+      </Style>
+      <Style Selector="^:checked /template/ Path#mark">
+        <Setter Property="IsVisible" Value="True" />
+      </Style>
+    </ControlTheme>
   </Application.Resources>
 
   <Application.Styles>
@@ -191,6 +216,8 @@
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
     <Style Selector="TextBlock.value">
+      <!-- cifre a larghezza fissa: i numeri che cambiano non ballano -->
+      <Setter Property="FontFeatures" Value="+tnum" />
       <Setter Property="Foreground" Value="{StaticResource GsGreen}" />
       <Setter Property="FontSize" Value="15" />
       <Setter Property="FontWeight" Value="SemiBold" />
@@ -200,6 +227,27 @@
     <Style Selector="TextBlock.cell">
       <Setter Property="FontSize" Value="13" />
       <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <!-- riquadri RX/TX del pannello del satellite -->
+    <Style Selector="Border.readout">
+      <Setter Property="Background" Value="{StaticResource GsPanel2}" />
+      <Setter Property="BorderBrush" Value="{StaticResource GsLine}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="Padding" Value="10,5,10,5" />
+    </Style>
+    <Style Selector="TextBlock.big">
+      <!-- cifre a larghezza fissa: i numeri che cambiano non ballano -->
+      <Setter Property="FontFeatures" Value="+tnum" />
+      <Setter Property="Foreground" Value="{StaticResource GsGreen}" />
+      <Setter Property="FontSize" Value="22" />
+      <Setter Property="FontWeight" Value="Bold" />
+    </Style>
+    <Style Selector="TextBlock.unit">
+      <Setter Property="Foreground" Value="{StaticResource GsDim}" />
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="VerticalAlignment" Value="Bottom" />
+      <Setter Property="Margin" Value="0,0,0,4" />
     </Style>
     <Style Selector="TextBlock.label.small">
       <Setter Property="FontSize" Value="11" />

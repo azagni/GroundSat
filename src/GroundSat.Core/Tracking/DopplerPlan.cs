@@ -31,9 +31,13 @@ public static class DopplerPlan
         return linearMode && (passband || tx.IsTransponder);
     }
 
-    /// <summary>Modo effettivo: l'ISO richiesto su un trasmettitore che non lo ammette diventa RX fisso.</summary>
+    /// <summary>
+    /// Modo effettivo: senza uplink (beacon, telemetria) solo FULL, l'RX insegue il Doppler;
+    /// l'ISO richiesto su un trasmettitore che non lo ammette diventa RX fisso.
+    /// </summary>
     public static DopplerMode Effective(Transmitter tx, DopplerMode wanted) =>
-        wanted == DopplerMode.Iso && !SupportsIso(tx) ? DopplerMode.RxFixed : wanted;
+        tx.UplinkLow is null ? DopplerMode.Full
+        : wanted == DopplerMode.Iso && !SupportsIso(tx) ? DopplerMode.RxFixed : wanted;
 
     /// <summary>
     /// Frequenza di salita lato satellite che il transponder converte in <paramref name="satDownHz"/>:
@@ -79,6 +83,6 @@ public static class DopplerPlan
         bool txCorr = mode is DopplerMode.Full or DopplerMode.RxFixed;
         double rx = rxCorr ? Doppler.Downlink(down, rangeRateKmS) : down;
         double? txHz = up is double uu ? (txCorr ? Doppler.Uplink(uu, rangeRateKmS) : uu) : null;
-        return new DopplerResult(rx, txHz, down, up, rxCorr, txCorr && up is not null, wanted == DopplerMode.Iso ? DopplerMode.Iso : mode);
+        return new DopplerResult(rx, txHz, down, up, rxCorr, txCorr && up is not null, Effective(tx, wanted) == DopplerMode.Iso ? DopplerMode.Iso : mode);
     }
 }

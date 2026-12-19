@@ -149,6 +149,21 @@ public class DopplerPlanTests
     }
 
     [Fact]
+    public void Beacon_AlwaysFollowsDoppler()
+    {
+        // senza uplink la radio insegue sempre il beacon, qualunque strategia sia rimasta salvata
+        var beacon = new Transmitter { Uuid = "bcn", Type = "Transmitter", Mode = "CW", NoradId = 24278, DownlinkLow = 435_795_000 };
+        foreach (var m in Enum.GetValues<DopplerMode>())
+        {
+            var r = DopplerPlan.Compute(beacon, -6.0, m, isoRxHz: 435_790_000);
+            Assert.Equal(DopplerMode.Full, r.Mode);
+            Assert.True(r.RxCorrected);
+            Assert.True(r.RxHz > 435_795_000);
+            Assert.Null(r.TxHz);
+        }
+    }
+
+    [Fact]
     public void Iso_NotForFm()
     {
         Assert.False(DopplerPlan.SupportsIso(Fm()));

@@ -95,6 +95,8 @@ public sealed class AppSettings
     public bool SdrPanel { get; set; }
     /// <summary>Modo della cascata scelto a mano per trasmettitore (uuid SatNOGS → USB/LSB/CW/FM); assente = automatico.</summary>
     public Dictionary<string, string> SdrModeByTx { get; set; } = [];
+    /// <summary>Trasmettitori (uuid) con la cascata senza Doppler: cursore fermo sulla frequenza nominale.</summary>
+    public List<string> SdrNoDopplerTx { get; set; } = [];
 
     // vista della mappa, ritrovata alla riapertura
     public double MapCenterLon { get; set; } = double.NaN;

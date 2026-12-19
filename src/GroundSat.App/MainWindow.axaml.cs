@@ -350,8 +350,10 @@ public partial class MainWindow : Window
         {
             SatName.Text = sat?.Name ?? "—";
             SatNorad.Text = "";
-            foreach (var tb in new[] { VAz, VEl, VRange, VRate, VDop2, VDop70, VAlt, VVel, VLat, VLon, VLoc, VFoot, VSun, VNext })
+            foreach (var tb in new[] { VAz, VEl, VRange, VRate, VDop2, VDop70, VAlt, VVel, VLat, VLon, VFoot, VSun, VNext })
                 tb.Text = "—";
+            VLoc.Text = "—";
+            VRxDop.Text = VTxDop.Text = "";
             SatStatus.Text = sat is null ? "NESSUN TLE" : "NON PROPAGABILE";
             Rotator.SetState(double.NaN, double.NaN, false, _rot?.Position?.AzDeg, _rot?.Position?.ElDeg);
             UpdateCat(null, null);
@@ -436,6 +438,7 @@ public partial class MainWindow : Window
         _lastRangeRate = rangeRateKmS;
         // kHz con separatore delle migliaia, come sul display della radio: 145.925,3
         static string K(double hz) => (hz / 1000).ToString("#,0.0", It);
+        static string Dk(double hz) => (hz / 1000).ToString("+0.000;−0.000", It) + " kHz";
         var tx = (TxCombo.SelectedItem as TxItem)?.Tx;
         ShowDopplerButtons(tx);
         if (tx?.DownlinkHz is not null)
@@ -447,19 +450,24 @@ public partial class MainWindow : Window
             var r = DopplerPlan.Compute(tx, rangeRateKmS, _dopMode, _satDownHz, _isoRxHz);
             UpdateCat(tx, r);
             PublishRig(tx, r);
-            LDopA.Text = r.RxCorrected ? "RX ↓ kHz" : "RX fisso";
+            LDopA.Text = r.RxCorrected ? "RX ↓ downlink" : "RX ↓ downlink · fisso";
             VDop2.Text = K(r.RxHz);
-            LDopB.Text = r.TxHz is null ? "TX ↑" : r.TxCorrected ? "TX ↑ kHz" : "TX fisso";
+            LDopB.Text = r.TxHz is null ? "TX ↑ uplink" : r.TxCorrected ? "TX ↑ uplink" : "TX ↑ uplink · fisso";
             VDop70.Text = r.TxHz is double t ? K(t) : "—";
+            // Doppler vero sulle due frequenze del satellite (quanto si sposta il segnale), qualunque sia la strategia
+            VRxDop.Text = "Doppler " + Dk(Doppler.Downlink(r.SatDownHz, rangeRateKmS) - r.SatDownHz);
+            VTxDop.Text = r.SatUpHz is double up ? "Doppler " + Dk(Doppler.Downlink(up, rangeRateKmS) - up) : "";
         }
         else
         {
             UpdateCat(null, null);
             _netRig = null;
-            LDopA.Text = "Doppler 145,9";
-            VDop2.Text = (-145.9e6 * rangeRateKmS / Doppler.C / 1000).ToString("+0.000;−0.000", It) + " kHz";
-            LDopB.Text = "Doppler 435,0";
-            VDop70.Text = (-435.0e6 * rangeRateKmS / Doppler.C / 1000).ToString("+0.000;−0.000", It) + " kHz";
+            LDopA.Text = "Doppler a 145,9 MHz";
+            VDop2.Text = (-145.9e6 * rangeRateKmS / Doppler.C / 1000).ToString("+0.000;−0.000", It);
+            LDopB.Text = "Doppler a 435,0 MHz";
+            VDop70.Text = (-435.0e6 * rangeRateKmS / Doppler.C / 1000).ToString("+0.000;−0.000", It);
+            VRxDop.Text = "nessun trasmettitore";
+            VTxDop.Text = "";
         }
     }
 
@@ -492,7 +500,8 @@ public partial class MainWindow : Window
         Tick();
     }
 
-    private void OnEditTransmitters(object? sender, RoutedEventArgs e)
+    /// <summary>Apre il file dei trasmettitori dell'utente (pulsante in Impostazioni › Satelliti).</summary>
+    private void EditTransmitters()
     {
         try
         {
@@ -912,7 +921,7 @@ public partial class MainWindow : Window
     private async void OnSettings(object? sender, RoutedEventArgs e)
     {
         int oldSel = _set.SelectedId;
-        var dlg = new SettingsWindow(_set, _catalog, UpdateTleAsync);
+        var dlg = new SettingsWindow(_set, _catalog, UpdateTleAsync, editTransmitters: EditTransmitters);
         if (await dlg.ShowDialog<bool>(this))
         {
             if (_set.Save() is string err) StatusText.Text = "Impostazioni non salvate: " + err;
@@ -964,7 +973,9 @@ public partial class MainWindow : Window
         string autoName = HamlibModes[rxMode ?? CatMode.Usb].Name;
         string modeWhy = manual ? "scelto a mano" : string.IsNullOrWhiteSpace(tx.Mode) ? "SatNOGS non indica il modo: USB"
                                                                                        : $"SatNOGS: {tx.Mode} → {autoName}";
-        return new SdrTarget($"{sat.Name} · {tx.Label}", nominal, Doppler.Downlink(r.SatDownHz, rr), pb, shift,
+        // Doppler spento (scelta per trasmettitore): cursore sulla frequenza lato satellite, la traccia scorre
+        bool dop = !_set.SdrNoDopplerTx.Contains(tx.Uuid);
+        return new SdrTarget($"{sat.Name} · {tx.Label}", nominal, dop ? Doppler.Downlink(r.SatDownHz, rr) : r.SatDownHz, pb, shift,
                              st.Look.ElDeg > _set.MinElevationDeg, tx.Uuid, modeText, autoName, modeWhy, mode);
     }
 

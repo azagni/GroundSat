@@ -57,9 +57,11 @@
     <TabItem Header="Satelliti" FontSize="15">
       <Border Classes="panel">
         <Grid RowDefinitions="Auto,8,Auto,8,*,6,Auto">
-          <Grid ColumnDefinitions="*,Auto">
+          <Grid ColumnDefinitions="*,Auto,8,Auto">
             <TextBlock x:Name="SatListTitle" Classes="title" Text="SATELLITI" VerticalAlignment="Center" />
-            <Button x:Name="TleButton" Grid.Column="1" Classes="pill" Content="Aggiorna TLE" Click="OnUpdateTle"
+            <Button x:Name="TxFileButton" Grid.Column="1" Classes="pill" Content="Trasmettitori" Click="OnTxFile"
+                    ToolTip.Tip="Apre il file dei trasmettitori dell'utente (aggiunte e correzioni, formato SatNOGS); viene riletto con «Aggiorna TLE» o al riavvio" />
+            <Button x:Name="TleButton" Grid.Column="3" Classes="pill" Content="Aggiorna TLE" Click="OnUpdateTle"
                     ToolTip.Tip="Scarica TLE (CelesTrak) e trasmettitori (SatNOGS)" />
           </Grid>
           <Grid Grid.Row="2" ColumnDefinitions="*,8,Auto">
@@ -71,7 +73,7 @@
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="app:SatRow">
                 <Grid ColumnDefinitions="28,*,64">
-                  <CheckBox IsChecked="{Binding IsFavorite}" MinWidth="0" MinHeight="0" Height="20" Padding="0" VerticalAlignment="Center"
+                  <CheckBox IsChecked="{Binding IsFavorite}" Theme="{StaticResource GsCheck}"
                             ToolTip.Tip="Preferito: sulla mappa e nei passaggi" />
                   <TextBlock Grid.Column="1" Classes="cell" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
                   <TextBlock Grid.Column="2" Classes="cell" Text="{Binding Norad}" Foreground="{StaticResource GsDim}"

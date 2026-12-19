@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.5.4 — 19/12/2026
+
+- Impostazioni › Satelliti: caselle dei preferiti compatte nello stile (quadratino verde da 14 px),
+  prima tagliate in basso; il pulsante «File» dei trasmettitori dell'utente passa qui come
+  «Trasmettitori», accanto ad «Aggiorna TLE».
+- Finestra principale: il selettore dei trasmettitori occupa tutta la larghezza del pannello.
+- Pannello del satellite: RX e TX in due riquadri grandi sotto il selettore del trasmettitore, con
+  il Doppler sulle due frequenze del satellite; righe dei dati compattate (25 px).
+- Cascata SDR: tasto «DOPPLER», per trasmettitore. Spento, il cursore resta sulla frequenza nominale
+  e la traccia del segnale scorre (es. beacon), mentre la radio continua a inseguire col Doppler.
+- Pannello del satellite: cifre a larghezza fissa (tnum di Bahnschrift) e locatore in carattere
+  monospaziato, i valori non ballano più.
+- Pannello del satellite: «AOS/LOS fra» al posto del locatore, il locatore accanto a «Sole».
+- Icona: i due pannelli solari del CubeSat sullo stesso asse.
+
 ## 0.5.3 — 19/12/2026
 
 - Slider ridisegnati nello stile GroundSat: binario sottile, parte attiva in verde sfumato,

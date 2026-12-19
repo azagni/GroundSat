@@ -59,7 +59,7 @@ def main(out_dir: Path):
     for x, y, r in stars:
         d.ellipse([p(x - r, y - r), p(x + r, y + r)], fill=hexc('#ffffff', 235))
     # tre stelle brillanti a quattro punte
-    for x, y, r in [(180, 190, 26), (880, 150, 20), (250, 520, 16)]:
+    for x, y, r in [(180, 190, 26), (885, 470, 20), (120, 560, 16)]:
         for ang in (0, 90):
             a = math.radians(ang)
             dx, dy = math.cos(a), math.sin(a)
@@ -138,8 +138,13 @@ def main(out_dir: Path):
         m1 = ((edge_top[0] + edge_bot[0]) / 2, (edge_top[1] + edge_bot[1]) / 2)
         d.line([p(*m1), p(*add(m1, dirv, length))], fill=hexc('#7fb2ff', 200), width=3 * SS)
 
-    wing(add(Lt, (0, 18)), add(Ld, (0, -18)), (-1, 0.58), 210)
-    wing(add(Rt, (0, 18)), add(Rd, (0, -18)), (1, 0.58), 210)
+    # le due ali sullo stesso asse (ex), uscenti dal centro delle facce opposte del corpo:
+    # quella di destra parte dalla faccia nascosta (disegnata prima del corpo), quella di
+    # sinistra dalla faccia visibile e le sta davanti (disegnata dopo)
+    ux = (ex[0] / 118, ex[1] / 118)
+    wlen = 240
+    mid_r, mid_l = add(Rt, ey, 0.5), add(F, ey, 0.5)
+    wing(add(mid_r, (0, 18)), add(mid_r, (0, h - 18)), ux, wlen)
 
     # corpo
     d.polygon([p(*q) for q in (F, Rt, Bk, Lt)], fill=hexc('#e6ebf2'))                 # sopra
@@ -160,6 +165,8 @@ def main(out_dir: Path):
     # spigoli
     for a, b in ((F, Rt), (Rt, Bk), (Bk, Lt), (Lt, F), (F, Fd), (Lt, Ld), (Rt, Rd), (Ld, Fd), (Fd, Rd)):
         d.line([p(*a), p(*b)], fill=hexc('#2b3440'), width=5 * SS)
+    wing(add(mid_l, (0, 18)), add(mid_l, (0, h - 18)), (-ux[0], -ux[1]), wlen)
+
     # antenna a stilo
     top = add(Bk, (40, -150))
     d.line([p(*add(Bk, (0, 6))), p(*top)], fill=hexc('#e6ebf2'), width=7 * SS)

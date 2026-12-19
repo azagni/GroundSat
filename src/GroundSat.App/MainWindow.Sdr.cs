@@ -117,7 +117,18 @@ public partial class MainWindow
         string tag = txUuid is not null && _set.SdrModeByTx.TryGetValue(txUuid, out var m) ? m : "";
         SdrModeBox.SelectedItem = SdrModeBox.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (i.Tag as string) == tag);
         SdrModeBox.IsEnabled = txUuid is not null;
+        SdrDopplerToggle.IsChecked = txUuid is null || !_set.SdrNoDopplerTx.Contains(txUuid);
+        SdrDopplerToggle.IsEnabled = txUuid is not null;
         _sdrUpdating = false;
+    }
+
+    /// <summary>Doppler della cascata, per il trasmettitore in uso: non tocca la radio.</summary>
+    private void OnSdrDoppler(object? sender, RoutedEventArgs e)
+    {
+        if (_sdrUpdating || _sdrModeTx is null) return;
+        _set.SdrNoDopplerTx.Remove(_sdrModeTx);
+        if (SdrDopplerToggle.IsChecked != true) _set.SdrNoDopplerTx.Add(_sdrModeTx);
+        SdrFollow();
     }
 
     private void OnSdrVolume(object? sender, Avalonia.Controls.Primitives.RangeBaseValueChangedEventArgs e)

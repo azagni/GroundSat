@@ -80,7 +80,7 @@
       <!-- cascata SDR: una sola, ampiezza regolabile, segnale del satellite fermo al centro -->
       <Border x:Name="SdrPanel" Grid.Row="2" Classes="panel" Padding="12,8,12,10" IsVisible="False">
         <Grid RowDefinitions="24,6,*">
-          <Grid ColumnDefinitions="Auto,12,*,16,Auto,8,112,16,Auto,8,100,8,52,16,Auto,8,80,8,24,16,Auto,8,80,16,Auto">
+          <Grid ColumnDefinitions="Auto,12,*,16,Auto,8,112,8,Auto,16,Auto,8,100,8,52,16,Auto,8,80,8,24,16,Auto,8,80,16,Auto">
             <TextBlock Classes="title" Text="SDR" VerticalAlignment="Center" />
             <TextBlock x:Name="SdrCaption" Grid.Column="2" FontSize="12" Foreground="{StaticResource GsDim}"
                        VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
@@ -94,21 +94,24 @@
               <ComboBoxItem Content="CW" Tag="Cw" />
               <ComboBoxItem Content="FM" Tag="Fm" />
             </ComboBox>
-            <TextBlock Grid.Column="8" Classes="label" Text="Ampiezza" />
-            <Slider x:Name="SdrSpanSlider" Grid.Column="10" Minimum="0" Maximum="9" TickFrequency="1"
+            <ToggleButton x:Name="SdrDopplerToggle" Grid.Column="8" Classes="pill small" Content="DOPPLER"
+                          IsCheckedChanged="OnSdrDoppler"
+                          ToolTip.Tip="Acceso: il cursore segue il Doppler (il segnale resta sotto il cursore). Spento: il cursore resta sulla frequenza nominale e la traccia scorre. Vale solo per la cascata, si ricorda per trasmettitore" />
+            <TextBlock Grid.Column="10" Classes="label" Text="Ampiezza" />
+            <Slider x:Name="SdrSpanSlider" Grid.Column="12" Minimum="0" Maximum="9" TickFrequency="1"
                     IsSnapToTickEnabled="True" Theme="{StaticResource GsSlider}"
                     ValueChanged="OnSdrSpan" />
-            <TextBlock x:Name="SdrSpanText" Grid.Column="12" Classes="label" Foreground="{StaticResource GsText}"
+            <TextBlock x:Name="SdrSpanText" Grid.Column="14" Classes="label" Foreground="{StaticResource GsText}"
                        HorizontalAlignment="Right" />
-            <TextBlock Grid.Column="14" Classes="label" Text="RF" ToolTip.Tip="Guadagno della sorgente (passi del preset)" />
-            <Slider x:Name="SdrGainSlider" Grid.Column="16" Minimum="0" Maximum="21" TickFrequency="1"
+            <TextBlock Grid.Column="16" Classes="label" Text="RF" ToolTip.Tip="Guadagno della sorgente (passi del preset)" />
+            <Slider x:Name="SdrGainSlider" Grid.Column="18" Minimum="0" Maximum="21" TickFrequency="1"
                     IsSnapToTickEnabled="True" Theme="{StaticResource GsSlider}"
                     ValueChanged="OnSdrGain" />
-            <TextBlock x:Name="SdrGainText" Grid.Column="18" Classes="label" Foreground="{StaticResource GsText}"
+            <TextBlock x:Name="SdrGainText" Grid.Column="20" Classes="label" Foreground="{StaticResource GsText}"
                        HorizontalAlignment="Right" />
-            <TextBlock Grid.Column="20" Classes="label" Text="AF" ToolTip.Tip="Volume dell'audio demodulato (a zero: muto)" />
-            <Slider x:Name="SdrVolumeSlider" Grid.Column="22" Minimum="0" Maximum="100" Theme="{StaticResource GsSlider}" ValueChanged="OnSdrVolume" />
-            <Button x:Name="SdrStartButton" Grid.Column="24" Classes="pill small" Content="START" MinWidth="64"
+            <TextBlock Grid.Column="22" Classes="label" Text="AF" ToolTip.Tip="Volume dell'audio demodulato (a zero: muto)" />
+            <Slider x:Name="SdrVolumeSlider" Grid.Column="24" Minimum="0" Maximum="100" Theme="{StaticResource GsSlider}" ValueChanged="OnSdrVolume" />
+            <Button x:Name="SdrStartButton" Grid.Column="26" Classes="pill small" Content="START" MinWidth="64"
                     Click="OnSdrStartStop" />
           </Grid>
           <c:WaterfallView x:Name="Waterfall" Grid.Row="2" RangeDb="45" ShowSpectrum="False" />
@@ -207,9 +210,9 @@
         </Grid>
       </Border>
 
-      <!-- dati del satellite selezionato: 7 righe uguali, due coppie per riga -->
+      <!-- dati del satellite selezionato: trasmettitore, riquadri RX/TX con il Doppler, 6 righe compatte -->
       <Border Grid.Column="2" Classes="panel">
-        <Grid RowDefinitions="Auto,6,Auto,4,*">
+        <Grid RowDefinitions="Auto,6,Auto,8,Auto,8,*">
           <Grid ColumnDefinitions="*,Auto">
             <StackPanel Orientation="Horizontal" Spacing="8">
               <TextBlock x:Name="SatName" FontSize="17" FontWeight="Bold" Foreground="{StaticResource GsGreen}" />
@@ -220,7 +223,7 @@
             </Border>
           </Grid>
           <!-- beacon e transponder (SatNOGS + file dell'utente) -->
-          <Grid Grid.Row="2" ColumnDefinitions="*,6,Auto">
+          <Grid Grid.Row="2">
             <ComboBox x:Name="TxCombo" HorizontalAlignment="Stretch" Height="28" FontSize="12" Padding="8,0"
                       PlaceholderText="nessun trasmettitore noto" MaxDropDownHeight="360"
                       SelectionChanged="OnTxChanged"
@@ -231,10 +234,31 @@
                 </DataTemplate>
               </ComboBox.ItemTemplate>
             </ComboBox>
-            <Button Grid.Column="2" Classes="pill" Content="File" Width="52" Height="28" Padding="0" Click="OnEditTransmitters"
-                    ToolTip.Tip="Apre il file dei trasmettitori dell'utente (aggiunte e correzioni, formato SatNOGS)" />
           </Grid>
-          <Grid Grid.Row="4" ColumnDefinitions="78,*,16,78,*" RowDefinitions="*,*,*,*,*,*,*">
+          <!-- frequenze da impostare (o Doppler a 145,9 / 435,0 MHz senza trasmettitore) -->
+          <Grid Grid.Row="4" ColumnDefinitions="*,8,*">
+            <Border Classes="readout">
+              <StackPanel Spacing="1">
+                <TextBlock x:Name="LDopA" Classes="label small" Text="Doppler 145,9 MHz" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="4">
+                  <TextBlock x:Name="VDop2" Classes="big" Text="—" />
+                  <TextBlock Classes="unit" Text="kHz" />
+                </StackPanel>
+                <TextBlock x:Name="VRxDop" Classes="label small" FontFeatures="+tnum" HorizontalAlignment="Right" />
+              </StackPanel>
+            </Border>
+            <Border Grid.Column="2" Classes="readout">
+              <StackPanel Spacing="1">
+                <TextBlock x:Name="LDopB" Classes="label small" Text="Doppler 435,0 MHz" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="4">
+                  <TextBlock x:Name="VDop70" Classes="big" Text="—" />
+                  <TextBlock Classes="unit" Text="kHz" />
+                </StackPanel>
+                <TextBlock x:Name="VTxDop" Classes="label small" FontFeatures="+tnum" HorizontalAlignment="Right" />
+              </StackPanel>
+            </Border>
+          </Grid>
+          <Grid Grid.Row="6" ColumnDefinitions="78,*,16,78,*" RowDefinitions="25,25,25,25,25,25" VerticalAlignment="Top">
             <TextBlock Grid.Row="0" Classes="label" Text="Azimut" />
             <TextBlock Grid.Row="0" Grid.Column="1" Classes="value" x:Name="VAz" />
             <TextBlock Grid.Row="0" Grid.Column="3" Classes="label" Text="Elevazione" />
@@ -245,30 +269,25 @@
             <TextBlock Grid.Row="1" Grid.Column="3" Classes="label" Text="Vel. radiale" />
             <TextBlock Grid.Row="1" Grid.Column="4" Classes="value" x:Name="VRate" />
 
-            <TextBlock Grid.Row="2" Classes="label" x:Name="LDopA" Text="Doppler 145,9" />
-            <TextBlock Grid.Row="2" Grid.Column="1" Classes="value" x:Name="VDop2" />
-            <TextBlock Grid.Row="2" Grid.Column="3" Classes="label" x:Name="LDopB" Text="Doppler 435,0" />
-            <TextBlock Grid.Row="2" Grid.Column="4" Classes="value" x:Name="VDop70" />
+            <TextBlock Grid.Row="2" Classes="label" Text="Quota" />
+            <TextBlock Grid.Row="2" Grid.Column="1" Classes="value" x:Name="VAlt" />
+            <TextBlock Grid.Row="2" Grid.Column="3" Classes="label" Text="Velocità" />
+            <TextBlock Grid.Row="2" Grid.Column="4" Classes="value" x:Name="VVel" />
 
-            <TextBlock Grid.Row="3" Classes="label" Text="Quota" />
-            <TextBlock Grid.Row="3" Grid.Column="1" Classes="value" x:Name="VAlt" />
-            <TextBlock Grid.Row="3" Grid.Column="3" Classes="label" Text="Velocità" />
-            <TextBlock Grid.Row="3" Grid.Column="4" Classes="value" x:Name="VVel" />
+            <TextBlock Grid.Row="3" Classes="label" Text="Latitudine" />
+            <TextBlock Grid.Row="3" Grid.Column="1" Classes="value" x:Name="VLat" />
+            <TextBlock Grid.Row="3" Grid.Column="3" Classes="label" Text="Longitudine" />
+            <TextBlock Grid.Row="3" Grid.Column="4" Classes="value" x:Name="VLon" />
 
-            <TextBlock Grid.Row="4" Classes="label" Text="Latitudine" />
-            <TextBlock Grid.Row="4" Grid.Column="1" Classes="value" x:Name="VLat" />
-            <TextBlock Grid.Row="4" Grid.Column="3" Classes="label" Text="Longitudine" />
-            <TextBlock Grid.Row="4" Grid.Column="4" Classes="value" x:Name="VLon" />
+            <TextBlock Grid.Row="4" Classes="label" x:Name="LNext" Text="AOS fra" />
+            <TextBlock Grid.Row="4" Grid.Column="1" Classes="value" x:Name="VNext" />
+            <TextBlock Grid.Row="4" Grid.Column="3" Classes="label" Text="Footprint Ø" />
+            <TextBlock Grid.Row="4" Grid.Column="4" Classes="value" x:Name="VFoot" />
 
-            <TextBlock Grid.Row="5" Classes="label" Text="Locatore" />
-            <TextBlock Grid.Row="5" Grid.Column="1" Classes="value" x:Name="VLoc" />
-            <TextBlock Grid.Row="5" Grid.Column="3" Classes="label" Text="Footprint Ø" />
-            <TextBlock Grid.Row="5" Grid.Column="4" Classes="value" x:Name="VFoot" />
-
-            <TextBlock Grid.Row="6" Classes="label" Text="Sole" />
-            <TextBlock Grid.Row="6" Grid.Column="1" Classes="value" x:Name="VSun" />
-            <TextBlock Grid.Row="6" Grid.Column="3" Classes="label" x:Name="LNext" Text="AOS fra" />
-            <TextBlock Grid.Row="6" Grid.Column="4" Classes="value" x:Name="VNext" />
+            <TextBlock Grid.Row="5" Classes="label" Text="Sole" />
+            <TextBlock Grid.Row="5" Grid.Column="1" Classes="value" x:Name="VSun" />
+            <TextBlock Grid.Row="5" Grid.Column="3" Classes="label" Text="Locatore" />
+            <TextBlock Grid.Row="5" Grid.Column="4" Classes="value" x:Name="VLoc" FontFamily="{StaticResource GsMono}" FontSize="16" />
           </Grid>
         </Grid>
       </Border>
