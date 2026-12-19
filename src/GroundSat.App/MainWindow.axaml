@@ -3,6 +3,7 @@
         xmlns:c="using:GroundSat.App.Controls"
         xmlns:app="using:GroundSat.App"
         x:Class="GroundSat.App.MainWindow"
+        Icon="avares://GroundSat/Assets/Icon/groundsat.ico"
         Title="GroundSat"
         Width="1560" Height="1000" MinWidth="1180" MinHeight="860"
         WindowStartupLocation="CenterScreen">

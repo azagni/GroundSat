@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="GroundSat.App.SettingsWindow"
+        Icon="avares://GroundSat/Assets/Icon/groundsat.ico"
         Title="GroundSat · Impostazioni"
         Width="460" SizeToContent="Height" CanResize="False"
         WindowStartupLocation="CenterOwner">
@@ -39,8 +40,8 @@
           <TextBlock Grid.Row="1" Classes="label" Text="Aggiorna TLE dopo (h)" />
           <TextBox Grid.Row="1" Grid.Column="1" x:Name="TleAgeBox" VerticalAlignment="Center" />
 
-          <TextBlock Grid.Row="2" Classes="label" Text="Orari nelle tabelle" />
-          <CheckBox Grid.Row="2" Grid.Column="1" x:Name="LocalTimeBox" Content="ora locale (altrimenti UTC)" />
+          <TextBlock Grid.Row="2" Classes="label" Text="Passaggi e grafico in" />
+          <CheckBox Grid.Row="2" Grid.Column="1" x:Name="LocalTimeBox" Content="ora locale (altrimenti UTC)" ToolTip.Tip="Tabella dei passaggi, linea temporale e radar; l'orologio mostra sempre entrambe" />
         </Grid>
       </StackPanel>
     </Border>

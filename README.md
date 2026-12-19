@@ -1,3 +1,5 @@
+<img src="src/GroundSat.App/Assets/Icon/groundsat-256.png" alt="GroundSat" width="128" align="right">
+
 # GroundSat
 
 Programma open source di inseguimento satellitare per radioamatori: tracking, rotore,

@@ -305,7 +305,7 @@ public partial class MainWindow : Window
         else
         {
             var p = _radarPass;
-            DateTime aos = _set.LocalTimeInTables ? p.Aos.ToLocalTime() : p.Aos;
+            DateTime aos = _set.UseLocalTime ? p.Aos.ToLocalTime() : p.Aos;
             RadarCaption.Text = p.IsActive(t)
                 ? $"{sat!.Name} · passaggio in corso · max {p.MaxElDeg:0}°"
                 : $"{sat!.Name} · AOS {aos:HH:mm} · max {p.MaxElDeg:0}°";
@@ -414,10 +414,10 @@ public partial class MainWindow : Window
                 _updatingLists = true;
                 _passRows.Clear();
                 var (passes, hills) = task.Result;
-                foreach (var p in passes) _passRows.Add(new PassRow(p, _set.LocalTimeInTables));
+                foreach (var p in passes) _passRows.Add(new PassRow(p, _set.UseLocalTime));
                 _timeline = hills;
                 _updatingLists = false;
-                PassesCaption.Text = $"{passes.Count} passaggi · orari {(_set.LocalTimeInTables ? "locali" : "UTC")}";
+                PassesCaption.Text = $"{passes.Count} passaggi · orari {(_set.UseLocalTime ? "locali" : "UTC")}";
                 foreach (var r in _passRows) r.Update(Now);
             }, TaskScheduler.FromCurrentSynchronizationContext());
             return;
@@ -429,7 +429,7 @@ public partial class MainWindow : Window
             if (_passRows[i].Pass.Los < t) _passRows.RemoveAt(i);
         _updatingLists = false;
         foreach (var r in _passRows) r.Update(t);
-        Timeline.SetData(_timeline, t, _set.SelectedId, _set.LocalTimeInTables);
+        Timeline.SetData(_timeline, t, _set.SelectedId, _set.UseLocalTime);
     }
 
     // ---------------------------------------------------------------------------------------

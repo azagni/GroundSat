@@ -17,8 +17,12 @@ public sealed class AppSettings
     public double QthAltM { get; set; } = 120;
     public double MinElevationDeg { get; set; }
     public double TleMaxAgeHours { get; set; } = 24;
-    /// <summary>Orari dei passaggi in ora locale invece che UTC.</summary>
-    public bool LocalTimeInTables { get; set; }
+    /// <summary>
+    /// Ora locale (invece di UTC) per tabella dei passaggi, linea temporale e radar.
+    /// Nome nuovo rispetto alla 0.1.x (LocalTimeInTables, predefinito UTC): un vecchio file
+    /// salvato non impone più l'UTC.
+    /// </summary>
+    public bool UseLocalTime { get; set; } = true;
 
     /// <summary>Satelliti preferiti (numeri NORAD): sulla mappa e nella tabella dei passaggi.</summary>
     public List<int> Favorites { get; set; } = [25544, 27607, 7530, 24278, 44909, 43017, 53106, 39444, 22825, 43678];

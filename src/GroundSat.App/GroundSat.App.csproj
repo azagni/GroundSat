@@ -6,6 +6,7 @@
     <AssemblyName>GroundSat</AssemblyName>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\Icon\groundsat.ico</ApplicationIcon>
   </PropertyGroup>
 
   <!-- Pubblicazione: un solo .exe autosufficiente (vedi README, "Compilazione") -->
@@ -28,8 +29,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Foto della Terra: NASA Earth Observatory (vedi CREDITS.md) -->
-    <AvaloniaResource Include="Assets\**" />
+    <!-- Foto della Terra: NASA Earth Observatory (vedi CREDITS.md); icona: tools/make_icon.py -->
+    <AvaloniaResource Include="Assets\Maps\**" />
+    <AvaloniaResource Include="Assets\Icon\groundsat.ico" />
   </ItemGroup>
 
   <ItemGroup>

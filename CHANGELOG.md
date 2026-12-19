@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.2 — 19/12/2026
+
+- Ora locale predefinita per tabella dei passaggi, linea temporale e radar; si torna all'UTC
+  con l'opzione nelle Impostazioni (l'orologio in alto mostra sempre entrambe).
+- Icona del programma: la Terra in basso, un CubeSat in cielo, stelle e onde radio
+  (disegnata da `tools/make_icon.py`), su eseguibile, finestre e README.
+
 ## 0.1.1 — 19/12/2026
 
 - Linea temporale dei passaggi sotto la tabella (idea di SkyRoof): una collina per passaggio con

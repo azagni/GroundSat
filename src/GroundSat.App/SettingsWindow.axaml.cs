@@ -29,7 +29,7 @@ public partial class SettingsWindow : Window
         LocBox.Text = Maidenhead.FromPoint(settings.QthLat, settings.QthLon);
         MinElBox.Text = F(settings.MinElevationDeg, "0.#");
         TleAgeBox.Text = F(settings.TleMaxAgeHours, "0.#");
-        LocalTimeBox.IsChecked = settings.LocalTimeInTables;
+        LocalTimeBox.IsChecked = settings.UseLocalTime;
         _syncing = false;
     }
 
@@ -91,7 +91,7 @@ public partial class SettingsWindow : Window
             _set.QthAltM = alt;
             _set.MinElevationDeg = minEl;
             _set.TleMaxAgeHours = age;
-            _set.LocalTimeInTables = LocalTimeBox.IsChecked == true;
+            _set.UseLocalTime = LocalTimeBox.IsChecked == true;
             Close(true);
             return;
         }
