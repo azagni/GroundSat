@@ -1,0 +1,118 @@
+// GroundSat - satellite tracking for radio amateurs
+// Copyright (C) 2026 Alberto Zagni I2KBD
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
+using Avalonia.Media;
+using GroundSat.Core.Tracking;
+
+namespace GroundSat.App;
+
+/// <summary>Pennelli della palette, usati anche dal codice.</summary>
+public static class Palette
+{
+    public static readonly IBrush Text = new SolidColorBrush(Color.Parse("#e8e8e8"));
+    public static readonly IBrush Dim = new SolidColorBrush(Color.Parse("#8796a5"));
+    public static readonly IBrush Green = new SolidColorBrush(Color.Parse("#39ff14"));
+    public static readonly IBrush Amber = new SolidColorBrush(Color.Parse("#ff9500"));
+    public static readonly IBrush Red = new SolidColorBrush(Color.Parse("#ff1744"));
+    public static readonly IBrush Cyan = new SolidColorBrush(Color.Parse("#00d9ff"));
+}
+
+public abstract class Notifier : INotifyPropertyChanged
+{
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    protected void Set<T>(ref T field, T value, [CallerMemberName] string? name = null)
+    {
+        if (EqualityComparer<T>.Default.Equals(field, value)) return;
+        field = value;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+    }
+}
+
+/// <summary>Riga dell'elenco satelliti.</summary>
+public sealed class SatRow(TrackedSatellite sat, bool favorite, Action<SatRow> favoriteChanged) : Notifier
+{
+    public TrackedSatellite Sat { get; } = sat;
+    public string Name => Sat.Name;
+    public string Norad => Sat.NoradId.ToString();
+
+    private bool _isFavorite = favorite;
+    public bool IsFavorite
+    {
+        get => _isFavorite;
+        set
+        {
+            if (_isFavorite == value) return;
+            Set(ref _isFavorite, value);
+            favoriteChanged(this);
+        }
+    }
+
+    private string _elevation = "";
+    public string Elevation { get => _elevation; set => Set(ref _elevation, value); }
+
+    private IBrush _nameBrush = Palette.Text;
+    public IBrush NameBrush { get => _nameBrush; set => Set(ref _nameBrush, value); }
+}
+
+/// <summary>Riga della tabella dei passaggi.</summary>
+public sealed class PassRow : Notifier
+{
+    public SatPass Pass { get; }
+    public string Name => Pass.Satellite.Name;
+    public string Date { get; }
+    public string Aos { get; }
+    public string Los { get; }
+    public string Duration { get; }
+    public string MaxEl { get; }
+    public string Azimuths { get; }
+    public IBrush ElBrush { get; }
+
+    private string _status = "";
+    public string Status { get => _status; set => Set(ref _status, value); }
+
+    private IBrush _brush = Palette.Text;
+    public IBrush Brush { get => _brush; set => Set(ref _brush, value); }
+
+    public PassRow(SatPass p, bool localTime)
+    {
+        Pass = p;
+        DateTime aos = localTime ? p.Aos.ToLocalTime() : p.Aos;
+        DateTime los = localTime ? p.Los.ToLocalTime() : p.Los;
+        Date = aos.ToString("dd/MM");
+        Aos = aos.ToString("HH:mm:ss");
+        Los = los.ToString("HH:mm:ss");
+        Duration = $"{(int)p.Duration.TotalMinutes:0}:{p.Duration.Seconds:00}";
+        MaxEl = $"{p.MaxElDeg:0}°";
+        Azimuths = $"{p.AosAzDeg,3:0}° → {p.LosAzDeg,3:0}°";
+        ElBrush = p.MaxElDeg >= 45 ? Palette.Green : p.MaxElDeg >= 20 ? Palette.Text : Palette.Dim;
+    }
+
+    /// <summary>Aggiorna lo stato rispetto all'istante corrente.</summary>
+    public void Update(DateTime utc)
+    {
+        if (Pass.IsActive(utc))
+        {
+            var left = Pass.Los - utc;
+            Status = $"IN CORSO · LOS fra {(int)left.TotalMinutes}:{left.Seconds:00}";
+            Brush = Palette.Green;
+        }
+        else
+        {
+            var wait = Pass.Aos - utc;
+            if (wait.TotalMinutes < 30)
+            {
+                Status = $"fra {(int)wait.TotalMinutes}:{wait.Seconds:00}";
+                Brush = Palette.Amber;
+            }
+            else
+            {
+                Status = wait.TotalHours < 1 ? $"fra {(int)wait.TotalMinutes} min" : $"fra {(int)wait.TotalHours} h {wait.Minutes:00} min";
+                Brush = Palette.Text;
+            }
+        }
+    }
+}

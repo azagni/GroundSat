@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.1.0 — 19/12/2026 — Fase 1, tracker visuale
+
+- Mappa del mondo che si avvolge su se stessa: trascinamento in ogni direzione, zoom con la rotella
+  attorno al cursore, tasti +/−, tutto il mondo, centra sul QTH, segui il satellite; la vista è
+  ritrovata alla riapertura (richiesta di Ivo I6IBE).
+- Giorno e notte con le foto NASA (Blue Marble, Black Marble) mascherate dall'altezza del Sole,
+  crepuscolo sfumato; Sole e Luna sulla mappa; reticolo con etichette.
+- Footprint di tutti i preferiti o del solo selezionato, disegnati attraverso l'antimeridiano e
+  attorno ai poli; traccia al suolo (mezza orbita passata, un'orbita futura).
+- Radar del cielo dal QTH con il passaggio in corso o il prossimo del satellite selezionato.
+- Pannello dati: azimut, elevazione, distanza, velocità radiale, Doppler a 145,9 e 435 MHz, quota,
+  velocità, sottopunto e locatore, footprint, eclisse, conto alla rovescia AOS/LOS.
+- Tabella dei passaggi dei preferiti nelle 24 ore (UTC o ora locale) con stato in tempo reale.
+- Catalogo TLE da CelesTrak (amateur, cubesat, weather, stations) con copia locale e
+  aggiornamento automatico; elenco satelliti con ricerca e preferiti.
+- Tempo simulato (±1, ±10 minuti) indicato in ambra.
+- Impostazioni: nominativo, QTH da locatore o coordinate, quota, elevazione minima.
+- Nucleo: conversioni TEME/ECEF/geodetiche WGS-84, angoli di vista con velocità radiale,
+  Sole e Luna, locatore Maidenhead, geometria del footprint, previsione dei passaggi; 24 test.
+
 ## 0.0.1 — 19/12/2026 — Fase 0
 
 - Struttura della soluzione: `GroundSat.Core`, `GroundSat.App` (Avalonia 11.3), `GroundSat.Core.Tests`.

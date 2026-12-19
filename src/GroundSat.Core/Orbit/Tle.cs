@@ -147,4 +147,21 @@ public sealed class Tle
         int.Parse(s.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture);
 
     public override string ToString() => Name ?? SatNum;
+
+    /// <summary>
+    /// Numero di catalogo da formato Alpha-5 ("A0001" = 100001; lettere senza I e O).
+    /// Restituisce −1 se il testo non è valido.
+    /// </summary>
+    public static int Alpha5ToNumber(string satnum)
+    {
+        string s = satnum.Trim();
+        if (int.TryParse(s, out int n)) return n;
+        if (s.Length != 5 || !int.TryParse(s.AsSpan(1), out int rest)) return -1;
+        char c = char.ToUpperInvariant(s[0]);
+        if (c is < 'A' or > 'Z' or 'I' or 'O') return -1;
+        int v = c - 'A' + 10;
+        if (c > 'I') v--;
+        if (c > 'O') v--;
+        return v * 10000 + rest;
+    }
 }

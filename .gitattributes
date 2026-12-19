@@ -9,3 +9,4 @@
 *.yml text eol=lf
 # dati di verifica Vallado: byte per byte come l'originale
 tests/GroundSat.Core.Tests/Data/* -text
+*.jpg binary

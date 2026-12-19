@@ -28,6 +28,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Foto della Terra: NASA Earth Observatory (vedi CREDITS.md) -->
+    <AvaloniaResource Include="Assets\**" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\GroundSat.Core\GroundSat.Core.csproj" />
   </ItemGroup>
 

@@ -12,13 +12,15 @@ Autore: Alberto Zagni, I2KBD.
 
 ## Stato
 
-**Fase 0, struttura del progetto (v0.0.1).**
+**Fase 1, tracker visuale (v0.1.0).**
 
-- Nucleo orbitale `GroundSat.Core`: SGP4/SDP4 (port di Vallado), lettura TLE, data giuliana,
-  tempo siderale.
-- Verifica automatica contro i 33 casi ufficiali di Vallado (`SGP4-VER.TLE` / `tcppver.out`):
-  666 stati confrontati, scarto massimo 1,2·10⁻⁷ km, codici d'errore identici.
-- Applicazione `GroundSat.App` (Avalonia): finestra minima con ora UTC, JD e tempo siderale.
+- Mappa del mondo trascinabile in ogni direzione, che si avvolge su se stessa, con zoom,
+  inseguimento del satellite e giorno/notte dalle foto NASA.
+- Footprint e traccia al suolo, radar del cielo dal QTH, pannello dati con Doppler,
+  tabella dei passaggi nelle 24 ore, tempo simulato.
+- TLE scaricati da CelesTrak con copia locale; elenco satelliti con ricerca e preferiti.
+- Nucleo `GroundSat.Core`: SGP4/SDP4 verificato sui 33 casi ufficiali di Vallado
+  (scarto massimo 1,2·10⁻⁷ km), coordinate, Sole e Luna, passaggi, locatore; 24 test automatici.
 
 | Fase | Contenuto |
 |---|---|
@@ -39,6 +41,12 @@ Serve l'SDK [.NET 10](https://dotnet.microsoft.com/download).
 .\build.ps1            # compila ed esegue i test
 .\build.ps1 run        # avvia l'applicazione
 .\build.ps1 publish    # crea un unico GroundSat.exe autosufficiente (win-x64)
+```
+
+Se Windows rifiuta lo script («l'esecuzione di script è disabilitata»):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File build.ps1 publish
 ```
 
 Oppure direttamente:

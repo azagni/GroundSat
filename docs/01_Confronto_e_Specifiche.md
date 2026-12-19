@@ -179,6 +179,10 @@ Priorità: **M** = obbligatorio, **S** = desiderabile, **C** = opzionale/futuro.
 
 ### 5.2 Interfaccia
 - M — Finestra principale stile Orbitron: mappa + radar + pannello dati, simulazione temporale libera.
+- M — Mappa del mondo trascinabile in orizzontale con avvolgimento continuo (nessun bordo a ±180°),
+  zoom, centratura automatica sul QTH o sul satellite attivo; deve restare leggibile quando
+  altre finestre (SSTV, CW, Packet) ne coprono una parte. Richiesta di Ivo I6IBE (19/12/2026),
+  riferimento visivo: mappa di Aurora di IU3WJQ (traccia, footprint, terminatore con luci notturne).
 - M — Timeline passaggi e tabella prossimi passaggi.
 - M — Stile grafico dei nostri programmi (finestra CW di FT8Pilota: pannelli scuri, tasti a pillola, verde neon, Bahnschrift), simmetrie e allineamenti misurati.
 - S — Pannelli agganciabili/sganciabili; Earth View azimutale; passaggi mutui; monitor DX.
@@ -238,8 +242,8 @@ interno; rotore, CAT, SDR e servizi di rete sono consumatori indipendenti, attiv
 
 | Fase | Contenuto | Risultato verificabile |
 |---|---|---|
-| 0 | Repository, licenza, struttura, CI, test SGP4 su vettori Vallado | Test verdi |
-| 1 | Tracker visuale: TLE, mappa, radar, pannello dati, tabella passaggi | "Orbitron moderno" utilizzabile |
+| 0 | Repository, licenza, struttura, CI, test SGP4 su vettori Vallado | Test verdi — **fatta 19/12/2026 (v0.0.1)** |
+| 1 | Tracker visuale: TLE, mappa, radar, pannello dati, tabella passaggi | "Orbitron moderno" utilizzabile — **prima versione 19/12/2026 (v0.1.0)** |
 | 2 | Rotore: GS-232/ARCO, SPID, EasyComm, flip, park, rotore manuale | Inseguimento reale col rotore ARCO |
 | 3 | Doppler + CAT: FT-817 in coppia, rigctld di ripiego, DB transponder | QSO su satellite FM e lineare |
 | 4 | Servizi verso terzi: server rigctld/rotctld, UDP PstRotator | Logger/WSJT-X pilotano GroundSat |

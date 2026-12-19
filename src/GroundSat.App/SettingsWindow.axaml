@@ -1,0 +1,55 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="GroundSat.App.SettingsWindow"
+        Title="GroundSat · Impostazioni"
+        Width="460" SizeToContent="Height" CanResize="False"
+        WindowStartupLocation="CenterOwner">
+
+  <!-- etichette 170, campi 240, righe 36, margine 16 -->
+  <StackPanel Margin="16" Spacing="12">
+    <Border Classes="panel">
+      <StackPanel Spacing="4">
+        <TextBlock Classes="title" Text="STAZIONE" Margin="0,0,0,6" />
+        <Grid ColumnDefinitions="170,*" RowDefinitions="36,36,36,36,36">
+          <TextBlock Classes="label" Text="Nominativo" />
+          <TextBox Grid.Column="1" x:Name="CallBox" VerticalAlignment="Center" />
+
+          <TextBlock Grid.Row="1" Classes="label" Text="Locatore" />
+          <TextBox Grid.Row="1" Grid.Column="1" x:Name="LocBox" VerticalAlignment="Center" TextChanged="OnLocatorChanged" />
+
+          <TextBlock Grid.Row="2" Classes="label" Text="Latitudine (°, N +)" />
+          <TextBox Grid.Row="2" Grid.Column="1" x:Name="LatBox" VerticalAlignment="Center" TextChanged="OnLatLonChanged" />
+
+          <TextBlock Grid.Row="3" Classes="label" Text="Longitudine (°, E +)" />
+          <TextBox Grid.Row="3" Grid.Column="1" x:Name="LonBox" VerticalAlignment="Center" TextChanged="OnLatLonChanged" />
+
+          <TextBlock Grid.Row="4" Classes="label" Text="Quota (m s.l.m.)" />
+          <TextBox Grid.Row="4" Grid.Column="1" x:Name="AltBox" VerticalAlignment="Center" />
+        </Grid>
+      </StackPanel>
+    </Border>
+
+    <Border Classes="panel">
+      <StackPanel Spacing="4">
+        <TextBlock Classes="title" Text="PASSAGGI" Margin="0,0,0,6" />
+        <Grid ColumnDefinitions="170,*" RowDefinitions="36,36,36">
+          <TextBlock Classes="label" Text="Elevazione minima (°)" />
+          <TextBox Grid.Column="1" x:Name="MinElBox" VerticalAlignment="Center" />
+
+          <TextBlock Grid.Row="1" Classes="label" Text="Aggiorna TLE dopo (h)" />
+          <TextBox Grid.Row="1" Grid.Column="1" x:Name="TleAgeBox" VerticalAlignment="Center" />
+
+          <TextBlock Grid.Row="2" Classes="label" Text="Orari nelle tabelle" />
+          <CheckBox Grid.Row="2" Grid.Column="1" x:Name="LocalTimeBox" Content="ora locale (altrimenti UTC)" />
+        </Grid>
+      </StackPanel>
+    </Border>
+
+    <TextBlock x:Name="ErrorText" Foreground="{StaticResource GsRed}" FontSize="12" TextWrapping="Wrap" IsVisible="False" />
+
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+      <Button Classes="pill" Content="Annulla" MinWidth="96" Click="OnCancel" />
+      <Button Classes="pill" Content="Salva" MinWidth="96" Click="OnSave" />
+    </StackPanel>
+  </StackPanel>
+</Window>

@@ -1,0 +1,70 @@
+// GroundSat - satellite tracking for radio amateurs
+// Copyright (C) 2026 Alberto Zagni I2KBD
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+using System.Text.Json;
+using GroundSat.Core.Geo;
+
+namespace GroundSat.App;
+
+/// <summary>Impostazioni dell'utente, salvate in %APPDATA%\GroundSat\settings.json.</summary>
+public sealed class AppSettings
+{
+    public string Callsign { get; set; } = "";
+    /// <summary>QTH predefinito: centro di Milano, da cambiare in Impostazioni.</summary>
+    public double QthLat { get; set; } = 45.4642;
+    public double QthLon { get; set; } = 9.1900;
+    public double QthAltM { get; set; } = 120;
+    public double MinElevationDeg { get; set; }
+    public double TleMaxAgeHours { get; set; } = 24;
+    /// <summary>Orari dei passaggi in ora locale invece che UTC.</summary>
+    public bool LocalTimeInTables { get; set; }
+
+    /// <summary>Satelliti preferiti (numeri NORAD): sulla mappa e nella tabella dei passaggi.</summary>
+    public List<int> Favorites { get; set; } = [25544, 27607, 7530, 24278, 44909, 43017, 53106, 39444, 22825, 43678];
+    public int SelectedId { get; set; } = 25544;
+
+    // vista della mappa, ritrovata alla riapertura
+    public double MapCenterLon { get; set; } = double.NaN;
+    public double MapCenterLat { get; set; }
+    public double MapZoom { get; set; } = 1;
+    public bool MapFollow { get; set; }
+    public bool MapAllFootprints { get; set; } = true;
+
+    public double WindowWidth { get; set; } = 1440;
+    public double WindowHeight { get; set; } = 900;
+
+    public GeoPoint Qth => new(QthLat, QthLon, QthAltM / 1000);
+
+    public static string Folder =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "GroundSat");
+
+    private static string FilePath => Path.Combine(Folder, "settings.json");
+
+    private static readonly JsonSerializerOptions Json = new()
+    {
+        WriteIndented = true,
+        NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.AllowNamedFloatingPointLiterals,
+    };
+
+    public static AppSettings Load()
+    {
+        try
+        {
+            if (File.Exists(FilePath))
+                return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath), Json) ?? new AppSettings();
+        }
+        catch (Exception) { /* file danneggiato: si riparte dai valori predefiniti */ }
+        return new AppSettings();
+    }
+
+    public void Save()
+    {
+        try
+        {
+            Directory.CreateDirectory(Folder);
+            File.WriteAllText(FilePath, JsonSerializer.Serialize(this, Json));
+        }
+        catch (Exception) { }
+    }
+}
