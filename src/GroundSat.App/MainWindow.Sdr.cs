@@ -8,6 +8,9 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using GroundSat.Core.Sdr;
 
+// AudioOut è solo Windows: si crea dopo il controllo OperatingSystem.IsWindows(), altrove resta null
+#pragma warning disable CA1416
+
 namespace GroundSat.App;
 
 /// <summary>
@@ -18,7 +21,8 @@ namespace GroundSat.App;
 /// <paramref name="TxUuid"/> identifica il trasmettitore (per il modo scelto a mano), <paramref name="ModeText"/> è
 /// il modo con la sua banda e da dove viene, per la didascalia.
 public sealed record SdrTarget(string Label, double NominalHz, double RxHz, double PassbandHz, double PassbandShiftHz, bool InView,
-                               string TxUuid = "", string ModeText = "", string AutoMode = "", string ModeWhy = "");
+                               string TxUuid = "", string ModeText = "", string AutoMode = "", string ModeWhy = "",
+                               GroundSat.Core.Cat.CatMode Mode = GroundSat.Core.Cat.CatMode.Usb);
 
 /// <summary>
 /// Cascata SDR sotto la mappa: una sola, con l'ampiezza scelta dallo slider. Fino a 40 kHz usa lo zoom
@@ -37,6 +41,8 @@ public partial class MainWindow
     private sealed record SdrView(double FrameHz, long CenterHz, double SpanHz, bool UseZoom);
 
     private SdrReceiver? _sdr;
+    private Demodulator? _demod;
+    private AudioOut? _audio;
     private SimSource? _sim;
     private DispatcherTimer? _sdrTimer;
     private volatile SdrView? _sdrView;
@@ -56,6 +62,7 @@ public partial class MainWindow
         SdrSpanSlider.Value = Math.Clamp(_set.SdrSpanIndex, 0, SdrSpans.Length - 1);
         SdrGainSlider.Value = Math.Clamp(_set.SdrGain, 0, 21);
         SdrGainText.Text = _set.SdrGain.ToString(It);
+        SdrVolumeSlider.Value = Math.Clamp(_set.SdrVolume, 0, 100);
         SdrSpanText.Text = SpanLabel(SdrSpans[(int)SdrSpanSlider.Value], _set.SdrSampleRate);
         _sdrUpdating = false;
         Waterfall.Tuned += hz => ExternalTune((long)Math.Round(hz / 10) * 10);
@@ -113,6 +120,24 @@ public partial class MainWindow
         _sdrUpdating = false;
     }
 
+    private void OnSdrVolume(object? sender, Avalonia.Controls.Primitives.RangeBaseValueChangedEventArgs e)
+    {
+        if (_sdrUpdating) return;
+        _set.SdrVolume = (int)SdrVolumeSlider.Value;
+        SdrFollow();
+    }
+
+    /// <summary>Volume percepito: legge quadratica sullo slider.</summary>
+    private float SdrVolume => (float)Math.Pow(_set.SdrVolume / 100.0, 2);
+
+    private static DemodMode ToDemod(GroundSat.Core.Cat.CatMode m) => m switch
+    {
+        GroundSat.Core.Cat.CatMode.Lsb => DemodMode.Lsb,
+        GroundSat.Core.Cat.CatMode.Cw => DemodMode.Cw,
+        GroundSat.Core.Cat.CatMode.Fm => DemodMode.Fm,
+        _ => DemodMode.Usb,
+    };
+
     private void OnSdrGain(object? sender, Avalonia.Controls.Primitives.RangeBaseValueChangedEventArgs e)
     {
         if (_sdrUpdating) return;
@@ -157,6 +182,23 @@ public partial class MainWindow
         _sdr = new SdrReceiver(src);
         _sdr.Zoom.Row += OnZoomRow;
         _sdr.Wide.Row += OnWideRow;
+        string audioErr = "";
+        try
+        {
+            if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("solo Windows per ora");
+            _audio = new AudioOut(_set.SdrAudioDevice, 48000);
+            _demod = new Demodulator(_sdr.ZoomRate, 48000) { Volume = 0 };
+            var sink = _audio;
+            _demod.Audio += m => sink.Write(m);
+            _sdr.Demod = _demod;
+        }
+        catch (Exception ex)
+        {
+            _audio?.Dispose();
+            _audio = null;
+            _demod = null;
+            audioErr = " · audio non disponibile: " + ex.Message;
+        }
         _sdrNominal = double.NaN;
         Waterfall.Clear();
         SdrFollow();
@@ -176,7 +218,7 @@ public partial class MainWindow
         SdrStartButton.Classes.Add("stop");
         SdrSpanText.Text = SpanLabel(SdrSpans[_set.SdrSpanIndex], src.SampleRate);
         ToolTip.SetTip(SdrCaption, _sdrInfo);
-        StatusText.Text = "SDR: " + _sdrInfo;
+        StatusText.Text = "SDR: " + _sdrInfo + (_audio is { } ao ? " · audio su " + ao.DeviceName : audioErr);
     }
 
     private void StopSdr()
@@ -187,6 +229,9 @@ public partial class MainWindow
         _sim = null;
         _sdrView = null;
         rx?.Dispose();
+        _demod = null;
+        _audio?.Dispose();
+        _audio = null;
         SdrStartButton.Content = "START";
         SdrStartButton.Classes.Remove("stop");
         SdrCaption.Text = "fermo · Impostazioni › SDR per sorgente e preset";
@@ -216,6 +261,7 @@ public partial class MainWindow
                 if (_sim is { } sim)
                 {
                     sim.SetSignal("sat", t.RxHz, 0.02);                          // il satellite, con il suo Doppler
+                    sim.SetSignal("nota", t.RxHz + 1000, 0.004);                 // una nota a 1 kHz in USB
                     sim.SetSignal("qrm", t.NominalHz + 12_000, 0.005);           // un disturbo terrestre fisso
                     sim.SetSignal("beacon", rx.Source.CenterHz - 0.25 * fs, 0.05);
                 }
@@ -236,6 +282,16 @@ public partial class MainWindow
         double shown = full ? fs : span;
         double frame = full || t is null ? center : Frame(t, shown);
         if (zoom) rx.ZoomOffsetHz = frame - center;
+        if (_demod is { } dm)
+        {
+            // il demodulatore segue la sintonia (downlink corretto per il Doppler), non il riquadro
+            if (t is not null)
+            {
+                rx.DemodOffsetHz = t.RxHz - center;
+                dm.SetMode(ToDemod(t.Mode));
+            }
+            dm.Volume = t is null ? 0 : SdrVolume;
+        }
         _sdrView = new SdrView(frame, center, shown, zoom);
 
         Waterfall.CenterHz = frame;

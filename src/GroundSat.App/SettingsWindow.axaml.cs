@@ -74,6 +74,12 @@ public partial class SettingsWindow : Window
         SelectTag(SdrRateBox, settings.SdrSampleRate.ToString(CultureInfo.InvariantCulture));
         SelectTag(SdrGainModeBox, settings.SdrGainMode);
         SdrBiasBox.IsChecked = settings.SdrBiasTee;
+        var outs = new List<string> { "Predefinita di Windows" };
+        if (OperatingSystem.IsWindows())
+            try { outs.AddRange(AudioOut.Devices()); } catch (Exception) { }
+        if (settings.SdrAudioDevice.Length > 0 && !outs.Contains(settings.SdrAudioDevice)) outs.Add(settings.SdrAudioDevice);
+        SdrAudioBox.ItemsSource = outs;
+        SdrAudioBox.SelectedItem = settings.SdrAudioDevice.Length > 0 ? settings.SdrAudioDevice : outs[0];
         RotMaxAzBox.Text = F(settings.RotatorMaxAz, "0");
         RotTolBox.Text = F(settings.RotatorToleranceDeg, "0.#");
         RotPreBox.Text = F(settings.RotatorPrepositionMin, "0.#");
@@ -303,6 +309,7 @@ public partial class SettingsWindow : Window
             if (int.TryParse(TagOf(SdrRateBox), out int rate)) _set.SdrSampleRate = rate;
             _set.SdrGainMode = TagOf(SdrGainModeBox) ?? _set.SdrGainMode;
             _set.SdrBiasTee = SdrBiasBox.IsChecked == true;
+            _set.SdrAudioDevice = SdrAudioBox.SelectedIndex > 0 ? SdrAudioBox.SelectedItem as string ?? "" : "";
             Close(true);
             return;
         }

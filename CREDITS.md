@@ -29,6 +29,10 @@ licenza BSD a 3 clausole, Copyright (c) 2013 Michael Ossmann, (c) 2012 Jared Boo
 `libusb-1.0.dll` (libusb, LGPL-2.1) e `pthreadVC2.dll` (pthreads-win32, LGPL-2.1), collegate
 dinamicamente. Dettagli in `lib/win-x64/README.md`.
 
+### Uscita audio
+**NAudio** (NAudio.Core e NAudio.WinMM, <https://github.com/naudio/NAudio>), licenza MIT,
+Copyright (c) 2020 Mark Heath: riproduzione dell'audio demodulato su Windows.
+
 ## Programmi di riferimento
 
 GroundSat nasce dal confronto con questi programmi, che ne hanno ispirato le funzioni

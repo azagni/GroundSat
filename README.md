@@ -28,9 +28,10 @@ Autore: Alberto Zagni, I2KBD.
 - Server compatibili rigctld e rotctld di Hamlib e UDP di PstRotator per gli altri programmi;
   rotore pilotabile anche attraverso PstRotator.
 - Cascata SDR sotto la mappa con Airspy R2 / Mini (libairspy nativa): segnale del satellite
-  fermo al centro con il Doppler corretto nel DSP, ricalcolato ogni 50 ms; ampiezza da 3 kHz a
-  tutta la banda; un clic sintonizza come la manopola della radio. Sorgente simulata per provare
-  senza hardware.
+  come cursore che segue il Doppler su un riquadro di frequenze fermo (come SkyRoof); ampiezza
+  da 3 kHz a tutta la banda; un clic sintonizza come la manopola della radio. Demodulatore
+  USB/LSB/CW/FM con AGC sul downlink corretto per il Doppler e audio sulla scheda predefinita.
+  Sorgente simulata per provare senza hardware.
 - Nucleo `GroundSat.Core`: SGP4/SDP4 verificato sui 33 casi ufficiali di Vallado
   (scarto massimo 1,2·10⁻⁷ km), coordinate, Sole e Luna, passaggi, locatore, Doppler, rotore, CAT, DSP;
   73 test automatici.

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.2 — 19/12/2026
+
+- Demodulatore SDR USB/LSB/CW/FM: canale audio separato a 48 kS/s sul downlink corretto per il
+  Doppler (indipendente dal riquadro della cascata), filtro complesso a 255 prese che tiene una
+  sola banda laterale (USB/LSB 300…2700 Hz, CW ±250 Hz attorno alla nota di 700 Hz), AGC di picco;
+  FM con discriminatore a quadratura e deenfasi. Ricampionamento a 48 kHz e uscita sulla scheda
+  audio predefinita (NAudio, WinMM). Il modo è quello del selettore del pannello.
+- Impostazioni › SDR: scelta dell'uscita audio (la predefinita di Windows può essere il codec USB
+  della radio); l'SDR acceso riparte subito con le nuove impostazioni.
+- Pannello SDR: slider «AF» (volume, a zero muto); «Guadagno» diventa «RF».
+
 ## 0.5.1 — 19/12/2026
 
 - Cascata SDR nella finestra principale, fra mappa e prossimi passaggi: il tasto «SDR» la apre

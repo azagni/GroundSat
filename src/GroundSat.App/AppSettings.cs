@@ -84,6 +84,10 @@ public sealed class AppSettings
     /// <summary>Preset di guadagno dell'Airspy: "Linearity" o "Sensitivity", passo 0…21.</summary>
     public string SdrGainMode { get; set; } = "Linearity";
     public int SdrGain { get; set; } = 14;
+    /// <summary>Volume dell'audio demodulato, 0…100 (0 = muto).</summary>
+    public int SdrVolume { get; set; } = 50;
+    /// <summary>Uscita audio per nome WinMM; vuoto = predefinita di Windows.</summary>
+    public string SdrAudioDevice { get; set; } = "";
     public bool SdrBiasTee { get; set; }
     /// <summary>Ampiezza della cascata: indice in MainWindow.SdrSpans.</summary>
     public int SdrSpanIndex { get; set; } = 3;

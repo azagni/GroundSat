@@ -245,7 +245,7 @@
         <Border Classes="panel">
           <StackPanel Spacing="4">
             <TextBlock Classes="title" Text="RICEVITORE SDR" Margin="0,0,0,6" />
-            <Grid ColumnDefinitions="170,*" RowDefinitions="36,36,36,36">
+            <Grid ColumnDefinitions="170,*" RowDefinitions="36,36,36,36,36">
               <TextBlock Classes="label" Text="Sorgente" />
               <ComboBox Grid.Column="1" x:Name="SdrSourceBox" HorizontalAlignment="Stretch" VerticalAlignment="Center">
                 <ComboBoxItem Content="Airspy R2 / Mini" Tag="Airspy" />
@@ -271,11 +271,15 @@
               <TextBlock Grid.Row="3" Classes="label" Text="Bias-tee" />
               <CheckBox Grid.Row="3" Grid.Column="1" x:Name="SdrBiasBox" Content="4,5 V in antenna"
                         ToolTip.Tip="Solo per alimentare un LNA in antenna" />
+
+              <TextBlock Grid.Row="4" Classes="label" Text="Uscita audio" />
+              <ComboBox Grid.Row="4" Grid.Column="1" x:Name="SdrAudioBox" HorizontalAlignment="Stretch" VerticalAlignment="Center"
+                        ToolTip.Tip="Scheda su cui suona l'audio demodulato. Attenzione: la predefinita di Windows può essere il codec USB della radio" />
             </Grid>
           </StackPanel>
         </Border>
         <TextBlock FontSize="11" Foreground="{StaticResource GsDim}" TextWrapping="Wrap"
-                   Text="La cascata si apre con il tasto «SDR» in alto a destra. Le modifiche valgono al prossimo START." />
+                   Text="La cascata si apre con il tasto «SDR» in alto a destra. Se l'SDR è acceso, riparte con le nuove impostazioni." />
       </StackPanel>
     </TabItem>
    </TabControl>

@@ -11,6 +11,9 @@ namespace GroundSat.Core.Sdr;
 /// <item><b>Zoom</b>: l'NCO porta a zero la frequenza <see cref="ZoomOffsetHz"/> (il downlink corretto
 /// per il Doppler, relativo al centro), il decimatore riduce a circa <c>zoomRate</c>; il segnale del
 /// satellite resta fermo al centro dello zoom mentre l'offset segue il Doppler.</item>
+/// <item><b>Audio</b> (solo con <see cref="Demod"/> impostato): un secondo NCO porta a zero
+/// <see cref="DemodOffsetHz"/> (la sintonia, indipendente dal riquadro della cascata), un secondo
+/// decimatore riduce alla stessa frequenza dello zoom e il demodulatore ne ricava l'audio.</item>
 /// </list>
 /// Tutto gira nel thread dei campioni della sorgente.
 /// </summary>
@@ -18,8 +21,12 @@ public sealed class SdrReceiver : IDisposable
 {
     private readonly FrequencyShifter _nco;
     private readonly Decimator _dec;
+    private readonly FrequencyShifter _ncoA;
+    private readonly Decimator _decA;
     private float[] _work = [];
     private float[] _out = [];
+    private float[] _workA = [], _outA = [];
+    private volatile Demodulator? _demod;
     private long _dropped;
 
     public ISdrSource Source { get; }
@@ -27,6 +34,20 @@ public sealed class SdrReceiver : IDisposable
     public SpectrumAnalyzer Zoom { get; }
     public double ZoomRate { get; }
     public long DroppedSamples => Interlocked.Read(ref _dropped);
+
+    /// <summary>Demodulatore del canale audio (null = canale spento, nessun costo).</summary>
+    public Demodulator? Demod
+    {
+        get => _demod;
+        set => _demod = value;
+    }
+
+    /// <summary>Frequenza da demodulare, relativa al centro della sorgente (Hz).</summary>
+    public double DemodOffsetHz
+    {
+        get => _ncoA.OffsetHz;
+        set => _ncoA.OffsetHz = value;
+    }
 
     /// <summary>Frequenza da tenere al centro dello zoom, relativa al centro della sorgente (Hz).</summary>
     public double ZoomOffsetHz
@@ -47,6 +68,8 @@ public sealed class SdrReceiver : IDisposable
         ZoomRate = fs / factor;
         _nco = new FrequencyShifter(fs);
         _dec = new Decimator(factor);
+        _ncoA = new FrequencyShifter(fs);
+        _decA = new Decimator(factor);
         int wide = 1 << (int)Math.Round(Math.Log2(Math.Max(256, fs / wideBinHz)));
         Wide = new SpectrumAnalyzer(Math.Min(wide, 65536), fs, 25);
         Zoom = new SpectrumAnalyzer(zoomFft, ZoomRate, 25) { Smoothing = 0.3f };
@@ -68,6 +91,17 @@ public sealed class SdrReceiver : IDisposable
         if (_out.Length < need) _out = new float[need];
         int n = _dec.Process(w, _out);
         Zoom.Process(_out.AsSpan(0, 2 * n));
+
+        if (_demod is { } dm)
+        {
+            if (_workA.Length < iq.Length) _workA = new float[iq.Length];
+            var wa = _workA.AsSpan(0, iq.Length);
+            iq.CopyTo(wa);
+            _ncoA.Process(wa);
+            if (_outA.Length < need) _outA = new float[need];
+            int na = _decA.Process(wa, _outA);
+            dm.Process(_outA.AsSpan(0, 2 * na));
+        }
     }
 
     public void Dispose()

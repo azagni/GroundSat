@@ -920,6 +920,7 @@ public partial class MainWindow : Window
             StartRotator();
             StartCat();
             StartServers();
+            if (_sdr is not null) { StopSdr(); StartSdr(); }   // sorgente, velocità e uscita audio subito
             Map.SetObserver(_set.Qth, QthLabel());
             _passesDirty = true;
             _radarPass = null;
@@ -964,7 +965,7 @@ public partial class MainWindow : Window
         string modeWhy = manual ? "scelto a mano" : string.IsNullOrWhiteSpace(tx.Mode) ? "SatNOGS non indica il modo: USB"
                                                                                        : $"SatNOGS: {tx.Mode} → {autoName}";
         return new SdrTarget($"{sat.Name} · {tx.Label}", nominal, Doppler.Downlink(r.SatDownHz, rr), pb, shift,
-                             st.Look.ElDeg > _set.MinElevationDeg, tx.Uuid, modeText, autoName, modeWhy);
+                             st.Look.ElDeg > _set.MinElevationDeg, tx.Uuid, modeText, autoName, modeWhy, mode);
     }
 
     /// <summary>Clic sulla cascata: come la manopola della radio (la frequenza è a terra).</summary>
