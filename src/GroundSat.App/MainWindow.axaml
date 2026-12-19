@@ -68,7 +68,7 @@
         </Grid>
       </Border>
 
-      <Grid Grid.Column="2" RowDefinitions="280,12,*">
+      <Grid Grid.Column="2" RowDefinitions="240,12,*">
         <!-- radar -->
         <Border Classes="panel">
           <Grid RowDefinitions="Auto,*">
@@ -80,34 +80,38 @@
           </Grid>
         </Border>
 
-        <!-- elenco satelliti -->
+        <!-- rotore (indicatori) e CAT (strategia Doppler) -->
         <Border Grid.Row="2" Classes="panel">
-          <Grid RowDefinitions="Auto,8,Auto,8,*">
-            <Grid ColumnDefinitions="*,Auto">
-              <TextBlock x:Name="SatListTitle" Classes="title" Text="SATELLITI" VerticalAlignment="Center" />
-              <Button x:Name="TleButton" Grid.Column="1" Classes="pill" Content="Aggiorna TLE" Click="OnUpdateTle" />
+          <Grid RowDefinitions="Auto,2,*,8,Auto">
+            <Grid ColumnDefinitions="*,Auto,6,Auto">
+              <TextBlock Classes="title" Text="ROTORE · CAT" VerticalAlignment="Center" />
+              <Border x:Name="RotStatusChip" Grid.Column="1" CornerRadius="9" Padding="8,1" BorderThickness="1"
+                      BorderBrush="{StaticResource GsDim}" ToolTip.Tip="Rotore">
+                <TextBlock x:Name="RotStatus" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource GsDim}"
+                           Text="ROT ✕" />
+              </Border>
+              <Border x:Name="CatStatusChip" Grid.Column="3" CornerRadius="9" Padding="8,1" BorderThickness="1"
+                      BorderBrush="{StaticResource GsDim}" ToolTip.Tip="CAT della radio">
+                <TextBlock x:Name="CatStatus" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource GsDim}"
+                           Text="CAT ✕" />
+              </Border>
             </Grid>
-            <Grid Grid.Row="2" ColumnDefinitions="*,8,Auto">
-              <TextBox x:Name="SearchBox" Watermark="Cerca nome o NORAD" TextChanged="OnSearchChanged" />
-              <ToggleButton x:Name="OnlyFavToggle" Grid.Column="2" Classes="pill" Content="★ Preferiti"
-                            IsChecked="True" IsCheckedChanged="OnOnlyFavorites" />
+            <c:RotatorView x:Name="Rotator" Grid.Row="2"
+                           ToolTip.Tip="Verde: posizione del satellite · ambra: antenna (con il rotore collegato)" />
+            <Grid Grid.Row="4" ColumnDefinitions="*,6,*,6,*,6,*">
+              <ToggleButton x:Name="DopFull" Classes="pill" Content="FULL" HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Center" Tag="Full" IsCheckedChanged="OnDopplerMode"
+                            ToolTip.Tip="RX e TX corretti per il Doppler" />
+              <ToggleButton x:Name="DopRx" Grid.Column="2" Classes="pill" Content="RX" HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Center" Tag="RxFixed" IsCheckedChanged="OnDopplerMode"
+                            ToolTip.Tip="RX fisso sulla frequenza nominale, TX corretto" />
+              <ToggleButton x:Name="DopTx" Grid.Column="4" Classes="pill" Content="TX" HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Center" Tag="TxFixed" IsCheckedChanged="OnDopplerMode"
+                            ToolTip.Tip="TX fisso sulla frequenza nominale, RX corretto" />
+              <ToggleButton x:Name="DopIso" Grid.Column="6" Classes="pill" Content="ISO" HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Center" Tag="Iso" IsCheckedChanged="OnDopplerMode"
+                            ToolTip.Tip="Isofrequenza (come UP/UP-DV di PstRotator): RX fermo dove lo sintonizzi, il TX assorbe tutto il Doppler. Solo transponder lineari SSB/CW" />
             </Grid>
-            <ListBox x:Name="SatList" Grid.Row="4" SelectionChanged="OnSatListSelection">
-              <ListBox.ItemTemplate>
-                <DataTemplate x:DataType="app:SatRow">
-                  <Grid ColumnDefinitions="28,*,64,64">
-                    <CheckBox IsChecked="{Binding IsFavorite}" MinWidth="0" MinHeight="0" Height="20" Padding="0" VerticalAlignment="Center"
-                              ToolTip.Tip="Preferito: sulla mappa e nei passaggi" />
-                    <TextBlock Grid.Column="1" Classes="cell" Text="{Binding Name}" Foreground="{Binding NameBrush}"
-                               TextTrimming="CharacterEllipsis" />
-                    <TextBlock Grid.Column="2" Classes="cell" Text="{Binding Elevation}" Foreground="{Binding NameBrush}"
-                               HorizontalAlignment="Right" />
-                    <TextBlock Grid.Column="3" Classes="cell" Text="{Binding Norad}" Foreground="{StaticResource GsDim}"
-                               HorizontalAlignment="Right" />
-                  </Grid>
-                </DataTemplate>
-              </ListBox.ItemTemplate>
-            </ListBox>
           </Grid>
         </Border>
       </Grid>
@@ -116,7 +120,7 @@
     <!-- ===================== passaggi + dati ===================== -->
     <Grid Grid.Row="4" ColumnDefinitions="*,12,380">
       <Border Classes="panel">
-        <Grid RowDefinitions="Auto,8,Auto,4,*,8,120">
+        <Grid RowDefinitions="Auto,8,Auto,4,*,8,150">
           <Grid ColumnDefinitions="*,Auto">
             <TextBlock Classes="title" Text="PROSSIMI PASSAGGI · PREFERITI · 24 ORE" />
             <TextBlock x:Name="PassesCaption" Grid.Column="1" FontSize="12" Foreground="{StaticResource GsDim}" />
@@ -136,7 +140,7 @@
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="app:PassRow">
                 <Grid ColumnDefinitions="190,72,84,84,72,72,132,*">
-                  <TextBlock Classes="cell" Text="{Binding Name}" Foreground="{Binding Brush}" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Classes="cell" Text="{Binding Name}" Foreground="{Binding NameBrush}" FontWeight="{Binding NameWeight}" TextTrimming="CharacterEllipsis" />
                   <TextBlock Grid.Column="1" Classes="cell" Text="{Binding Date}" Foreground="{StaticResource GsDim}" />
                   <TextBlock Grid.Column="2" Classes="cell" Text="{Binding Aos}" FontFamily="{StaticResource GsMono}" />
                   <TextBlock Grid.Column="3" Classes="cell" Text="{Binding Los}" FontFamily="{StaticResource GsMono}" />
@@ -157,7 +161,7 @@
 
       <!-- dati del satellite selezionato: 7 righe uguali, due coppie per riga -->
       <Border Grid.Column="2" Classes="panel">
-        <Grid RowDefinitions="Auto,6,*">
+        <Grid RowDefinitions="Auto,6,Auto,4,*">
           <Grid ColumnDefinitions="*,Auto">
             <StackPanel Orientation="Horizontal" Spacing="8">
               <TextBlock x:Name="SatName" FontSize="17" FontWeight="Bold" Foreground="{StaticResource GsGreen}" />
@@ -167,7 +171,22 @@
               <TextBlock x:Name="SatStatus" FontSize="11" FontWeight="SemiBold" />
             </Border>
           </Grid>
-          <Grid Grid.Row="2" ColumnDefinitions="78,*,16,78,*" RowDefinitions="*,*,*,*,*,*,*">
+          <!-- beacon e transponder (SatNOGS + file dell'utente) -->
+          <Grid Grid.Row="2" ColumnDefinitions="*,6,Auto">
+            <ComboBox x:Name="TxCombo" HorizontalAlignment="Stretch" Height="28" FontSize="12" Padding="8,0"
+                      PlaceholderText="nessun trasmettitore noto" MaxDropDownHeight="360"
+                      SelectionChanged="OnTxChanged"
+                      ToolTip.Tip="Beacon e transponder (database SatNOGS, come SkyRoof); in verde i transponder attivi, in grigio i non attivi">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="app:TxItem">
+                  <TextBlock Text="{Binding Label}" Foreground="{Binding Brush}" TextTrimming="CharacterEllipsis" FontSize="12" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+            <Button Grid.Column="2" Classes="pill" Content="File" Width="52" Height="28" Padding="0" Click="OnEditTransmitters"
+                    ToolTip.Tip="Apre il file dei trasmettitori dell'utente (aggiunte e correzioni, formato SatNOGS)" />
+          </Grid>
+          <Grid Grid.Row="4" ColumnDefinitions="78,*,16,78,*" RowDefinitions="*,*,*,*,*,*,*">
             <TextBlock Grid.Row="0" Classes="label" Text="Azimut" />
             <TextBlock Grid.Row="0" Grid.Column="1" Classes="value" x:Name="VAz" />
             <TextBlock Grid.Row="0" Grid.Column="3" Classes="label" Text="Elevazione" />
@@ -178,9 +197,9 @@
             <TextBlock Grid.Row="1" Grid.Column="3" Classes="label" Text="Vel. radiale" />
             <TextBlock Grid.Row="1" Grid.Column="4" Classes="value" x:Name="VRate" />
 
-            <TextBlock Grid.Row="2" Classes="label" Text="Doppler 145,9" />
+            <TextBlock Grid.Row="2" Classes="label" x:Name="LDopA" Text="Doppler 145,9" />
             <TextBlock Grid.Row="2" Grid.Column="1" Classes="value" x:Name="VDop2" />
-            <TextBlock Grid.Row="2" Grid.Column="3" Classes="label" Text="Doppler 435,0" />
+            <TextBlock Grid.Row="2" Grid.Column="3" Classes="label" x:Name="LDopB" Text="Doppler 435,0" />
             <TextBlock Grid.Row="2" Grid.Column="4" Classes="value" x:Name="VDop70" />
 
             <TextBlock Grid.Row="3" Classes="label" Text="Quota" />

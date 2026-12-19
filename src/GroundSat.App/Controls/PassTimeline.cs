@@ -21,16 +21,17 @@ public sealed record TimelinePass(int Id, string Name, DateTime Aos, DateTime Lo
 /// </summary>
 public sealed class PassTimeline : Control
 {
-    private const double AxisH = 30;   // asse dei tempi in basso
-    private const double ScaleW = 34;  // scala delle elevazioni a sinistra
-    private const double TopPad = 18;  // spazio per le etichette sopra i 90°
+    private const double AxisH = 20;   // asse dei tempi in basso
+    private const double ScaleW = 30;  // scala delle elevazioni a sinistra
+    private const double TopPad = 1;   // i 90° sul bordo superiore
+    private static readonly TimeSpan DefaultSpan = TimeSpan.FromHours(2);
 
     private static readonly IBrush SkyTop = new SolidColorBrush(Color.Parse("#16263a"));
     private static readonly IBrush SkyBottom = new SolidColorBrush(Color.Parse("#0d1016"));
     private static readonly IBrush AxisBg = new SolidColorBrush(Color.Parse("#111318"));
     private static readonly IPen GridPen = new Pen(new SolidColorBrush(Color.Parse("#2a3a45")), 1);
     private static readonly IPen TickPen = new Pen(new SolidColorBrush(Color.Parse("#5f7a8a")), 1);
-    private static readonly IPen NowPen = new Pen(new SolidColorBrush(Color.Parse("#39ff14")), 1.5);
+    private static readonly IPen NowPen = new Pen(new SolidColorBrush(Color.Parse("#39ff14")), 1);
     private static readonly IBrush Dim = new SolidColorBrush(Color.Parse("#8796a5"));
     private static readonly IBrush Text = new SolidColorBrush(Color.Parse("#e8e8e8"));
     private static readonly Typeface Face = new("Bahnschrift, Segoe UI");
@@ -48,7 +49,7 @@ public sealed class PassTimeline : Control
     private int _selectedId = -1;
     private bool _local;
 
-    private TimeSpan _span = TimeSpan.FromHours(3);
+    private TimeSpan _span = DefaultSpan;
     private DateTime? _start;           // null: segue l'ora attuale
     private Point? _press;
     private Point _last;
@@ -104,7 +105,8 @@ public sealed class PassTimeline : Control
             double y = Y(el);
             ctx.DrawLine(GridPen, new Point(ScaleW, y), new Point(w, y));
             var ft = Ft($"{el:0}°", 10, Dim);
-            ctx.DrawText(ft, new Point(ScaleW - ft.Width - 5, y - ft.Height / 2));
+            double ty = el >= 90 ? y : el <= 0 ? y - ft.Height : y - ft.Height / 2;
+            ctx.DrawText(ft, new Point(ScaleW - ft.Width - 5, ty));
         }
 
         DrawTimeAxis(ctx, w, h);
@@ -152,7 +154,7 @@ public sealed class PassTimeline : Control
                 new GradientStop(Color.FromArgb(25, c.R, c.G, c.B), 1),
             },
         };
-        ctx.DrawGeometry(fill, new Pen(new SolidColorBrush(c), sel ? 2.4 : 1.4), g);
+        ctx.DrawGeometry(fill, new Pen(new SolidColorBrush(c), sel ? 1.3 : 0.8), g);
     }
 
     private void DrawHillLabel(DrawingContext ctx, TimelinePass p, List<Rect> placed)
@@ -161,6 +163,7 @@ public sealed class PassTimeline : Control
         var ft = Ft(p.Name, sel ? 12 : 11, sel ? new SolidColorBrush(ColorFor(p.Id)) : Text);
         double x = X(p.Tca) - ft.Width / 2;
         double y = Y(p.MaxElDeg) - ft.Height - 2;
+        if (y < 0) y = Y(p.MaxElDeg) + 3;
         var r = new Rect(x - 2, y, ft.Width + 4, ft.Height);
         // se tocca un'etichetta già messa la si alza (o, in cima, la si abbassa sotto il culmine)
         for (int k = 0; k < 6 && placed.Any(q => q.Intersects(r)); k++)
@@ -179,6 +182,10 @@ public sealed class PassTimeline : Control
         double minutesPerPx = _span.TotalMinutes / PlotW;
         int[] steps = [5, 10, 15, 20, 30, 60, 120, 180, 360];
         int step = steps.FirstOrDefault(s => s / minutesPerPx >= 90, 720);
+        // in basso a destra: giorno e riferimento orario (le ore che ci finirebbero sotto si saltano)
+        var day = Ft(Disp(Start + _span / 2).ToString("ddd dd/MM", CultureInfo.GetCultureInfo("it-IT")) +
+                     (_local ? " · ora locale" : " · UTC"), 10, Dim);
+        double dayX = w - day.Width - 6;
         DateTime startDisp = Disp(Start);
         var first = new DateTime(startDisp.Year, startDisp.Month, startDisp.Day, startDisp.Hour, 0, 0);
         while (first < startDisp) first = first.AddMinutes(step);
@@ -187,15 +194,12 @@ public sealed class PassTimeline : Control
         for (var td = first; td <= Disp(Start + _span); td = td.AddMinutes(step))
         {
             double x = ScaleW + (td - startDisp).TotalSeconds / _span.TotalSeconds * PlotW;
-            ctx.DrawLine(TickPen, new Point(x, h - AxisH), new Point(x, h - AxisH + 5));
+            ctx.DrawLine(TickPen, new Point(x, h - AxisH), new Point(x, h - AxisH + 3));
             ctx.DrawLine(GridPen, new Point(x, 0), new Point(x, h - AxisH));
             var ft = Ft(td.ToString(td.Hour == 0 && td.Minute == 0 ? "dd/MM" : "HH:mm", CultureInfo.InvariantCulture), 11, Text);
-            ctx.DrawText(ft, new Point(x - ft.Width / 2, h - AxisH + 5));
+            if (x + ft.Width / 2 < dayX - 6) ctx.DrawText(ft, new Point(x - ft.Width / 2, h - AxisH + 3));
         }
-        // in basso a destra: giorno e riferimento orario
-        var day = Ft(Disp(Start + _span / 2).ToString("ddd dd/MM", CultureInfo.GetCultureInfo("it-IT")) +
-                     (_local ? " · ora locale" : " · UTC"), 10, Dim);
-        ctx.DrawText(day, new Point(w - day.Width - 6, h - day.Height - 2));
+        ctx.DrawText(day, new Point(dayX, h - AxisH + 4));
     }
 
     private DateTime Disp(DateTime utc) => _local ? utc.ToLocalTime() : utc;
@@ -227,7 +231,7 @@ public sealed class PassTimeline : Control
         if (e.ClickCount == 2)
         {
             _start = null;
-            _span = TimeSpan.FromHours(3);
+            _span = DefaultSpan;
             InvalidateVisual();
             return;
         }

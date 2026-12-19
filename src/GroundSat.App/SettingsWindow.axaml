@@ -1,13 +1,17 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:app="using:GroundSat.App"
         x:Class="GroundSat.App.SettingsWindow"
         Icon="avares://GroundSat/Assets/Icon/groundsat.ico"
         Title="GroundSat · Impostazioni"
-        Width="460" SizeToContent="Height" CanResize="False"
+        Width="480" Height="640" CanResize="False"
         WindowStartupLocation="CenterOwner">
 
   <!-- etichette 170, campi 240, righe 36, margine 16 -->
-  <StackPanel Margin="16" Spacing="12">
+  <Grid Margin="16" RowDefinitions="*,Auto,12,Auto">
+   <TabControl x:Name="Tabs" Padding="0,10,0,0">
+    <TabItem Header="Stazione" FontSize="15">
+    <StackPanel Spacing="12">
     <Border Classes="panel">
       <StackPanel Spacing="4">
         <TextBlock Classes="title" Text="STAZIONE" Margin="0,0,0,6" />
@@ -46,11 +50,48 @@
       </StackPanel>
     </Border>
 
-    <TextBlock x:Name="ErrorText" Foreground="{StaticResource GsRed}" FontSize="12" TextWrapping="Wrap" IsVisible="False" />
+    </StackPanel>
+    </TabItem>
 
-    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+    <!-- satelliti: preferiti (sulla mappa e nei passaggi) e satellite selezionato -->
+    <TabItem Header="Satelliti" FontSize="15">
+      <Border Classes="panel">
+        <Grid RowDefinitions="Auto,8,Auto,8,*,6,Auto">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock x:Name="SatListTitle" Classes="title" Text="SATELLITI" VerticalAlignment="Center" />
+            <Button x:Name="TleButton" Grid.Column="1" Classes="pill" Content="Aggiorna TLE" Click="OnUpdateTle"
+                    ToolTip.Tip="Scarica TLE (CelesTrak) e trasmettitori (SatNOGS)" />
+          </Grid>
+          <Grid Grid.Row="2" ColumnDefinitions="*,8,Auto">
+            <TextBox x:Name="SearchBox" Watermark="Cerca nome o NORAD" TextChanged="OnSearchChanged" />
+            <ToggleButton x:Name="OnlyFavToggle" Grid.Column="2" Classes="pill" Content="★ Preferiti"
+                          IsChecked="True" IsCheckedChanged="OnOnlyFavorites" />
+          </Grid>
+          <ListBox x:Name="SatList" Grid.Row="4">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="app:SatRow">
+                <Grid ColumnDefinitions="28,*,64">
+                  <CheckBox IsChecked="{Binding IsFavorite}" MinWidth="0" MinHeight="0" Height="20" Padding="0" VerticalAlignment="Center"
+                            ToolTip.Tip="Preferito: sulla mappa e nei passaggi" />
+                  <TextBlock Grid.Column="1" Classes="cell" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Grid.Column="2" Classes="cell" Text="{Binding Norad}" Foreground="{StaticResource GsDim}"
+                             HorizontalAlignment="Right" />
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+          <TextBlock x:Name="SatHint" Grid.Row="6" FontSize="11" Foreground="{StaticResource GsDim}" TextWrapping="Wrap"
+                     Text="Spunta: preferito. Selezione nell'elenco: satellite seguito nella finestra principale." />
+        </Grid>
+      </Border>
+    </TabItem>
+   </TabControl>
+
+    <TextBlock Grid.Row="1" x:Name="ErrorText" Foreground="{StaticResource GsRed}" FontSize="12" TextWrapping="Wrap" IsVisible="False" Margin="0,8,0,0" />
+
+    <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
       <Button Classes="pill" Content="Annulla" MinWidth="96" Click="OnCancel" />
       <Button Classes="pill" Content="Salva" MinWidth="96" Click="OnSave" />
     </StackPanel>
-  </StackPanel>
+  </Grid>
 </Window>

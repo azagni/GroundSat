@@ -6,6 +6,7 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Reflection;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -24,11 +25,16 @@ public partial class MainWindow : Window
     private readonly AppSettings _set = AppSettings.Load();
     private readonly TleCatalog _catalog = new(Path.Combine(AppSettings.Folder, "tle.txt"));
     private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(30) };
+    private readonly TransmitterDb _tx = new(Path.Combine(AppSettings.Folder, "transmitters.json"),
+                                             Path.Combine(AppSettings.Folder, "transmitters-user.json"));
+    private int _txShownFor = -1;
+    private bool _txUpdating;
+    private DopplerMode _dopMode = DopplerMode.Full;
+    private double? _isoRxHz;          // ISO: RX a terra fissato dall'operatore (ora: all'ingresso in ISO)
+    private bool _dopUpdating;
     private readonly DispatcherTimer _timer;
 
     private TimeSpan _offset = TimeSpan.Zero;
-    private readonly List<SatRow> _allRows = [];
-    private readonly ObservableCollection<SatRow> _shownRows = [];
     private readonly ObservableCollection<PassRow> _passRows = [];
     private bool _updatingLists;
     private bool _ready; // falso finché il costruttore non ha finito (gli eventi dei tasti scattano già in InitializeComponent)
@@ -56,7 +62,6 @@ public partial class MainWindow : Window
         Width = _set.WindowWidth;
         Height = _set.WindowHeight;
 
-        SatList.ItemsSource = _shownRows;
         PassList.ItemsSource = _passRows;
         FollowToggle.IsChecked = _set.MapFollow;
         FootprintToggle.IsChecked = _set.MapAllFootprints;
@@ -69,7 +74,12 @@ public partial class MainWindow : Window
         Map.UserPanned += (_, _) => { if (FollowToggle.IsChecked == true) { FollowToggle.IsChecked = false; _set.MapFollow = false; } };
 
         _catalog.LoadCache();
+        // primo avvio senza copia propria: se c'è SkyRoof, la sua copia dello stesso database
+        _tx.Load(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                              "Afreet", "Products", "SkyRoof", "Downloads", "transmitters.json"));
         RebuildSatRows();
+        if (Enum.TryParse(_set.DopplerMode, out DopplerMode dm)) _dopMode = dm;
+        ShowDopplerButtons(null);
 
         _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
         _timer.Tick += (_, _) => Tick();
@@ -77,8 +87,9 @@ public partial class MainWindow : Window
         _ready = true;
         Tick();
 
-        if (_catalog.Count == 0 || _catalog.LastUpdateUtc is not DateTime last ||
-            DateTime.UtcNow - last > TimeSpan.FromHours(_set.TleMaxAgeHours))
+        var maxAge = TimeSpan.FromHours(_set.TleMaxAgeHours);
+        if (_catalog.Count == 0 || _catalog.LastUpdateUtc is not DateTime last || DateTime.UtcNow - last > maxAge ||
+            !File.Exists(_tx.CacheFile) || DateTime.UtcNow - File.GetLastWriteTimeUtc(_tx.CacheFile) > maxAge)
             _ = UpdateTleAsync();
     }
 
@@ -95,7 +106,6 @@ public partial class MainWindow : Window
 
     private async Task UpdateTleAsync()
     {
-        TleButton.IsEnabled = false;
         TleStatusText.Text = "Scaricamento TLE da CelesTrak…";
         try
         {
@@ -110,9 +120,19 @@ public partial class MainWindow : Window
         {
             StatusText.Text = "Aggiornamento TLE non riuscito (" + ex.Message + "): uso la copia locale.";
         }
+        try
+        {
+            TleStatusText.Text = "Scaricamento trasmettitori da SatNOGS…";
+            int m = await _tx.DownloadAsync(_http);
+            _txShownFor = -1;
+            StatusText.Text += $" Trasmettitori: {m} da SatNOGS" + (_tx.UserCount > 0 ? $", {_tx.UserCount} dal file dell'utente." : ".");
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text += " Trasmettitori non aggiornati (" + ex.Message + ").";
+        }
         finally
         {
-            TleButton.IsEnabled = true;
             UpdateTleStatus();
         }
     }
@@ -128,59 +148,17 @@ public partial class MainWindow : Window
         else TleStatusText.Text = "Nessun TLE: premere «Aggiorna TLE»";
     }
 
-    private void OnUpdateTle(object? sender, RoutedEventArgs e) => _ = UpdateTleAsync();
 
     // ---------------------------------------------------------------------------------------
     //  elenco satelliti
     // ---------------------------------------------------------------------------------------
 
+    /// <summary>Dopo un cambio di catalogo: il selezionato deve esistere.</summary>
     private void RebuildSatRows()
     {
-        _allRows.Clear();
-        var fav = _set.Favorites.ToHashSet();
-        foreach (var sat in _catalog.Satellites.OrderBy(s => s.Name, StringComparer.OrdinalIgnoreCase))
-            _allRows.Add(new SatRow(sat, fav.Contains(sat.NoradId), OnFavoriteChanged));
         if (Selected is null && _catalog.Count > 0)
             _set.SelectedId = _set.Favorites.FirstOrDefault(id => _catalog.Find(id) is not null, _catalog.Satellites.First().NoradId);
-        FilterSatRows();
         UpdateTleStatus();
-    }
-
-    private void FilterSatRows()
-    {
-        string q = SearchBox.Text?.Trim() ?? "";
-        bool onlyFav = OnlyFavToggle.IsChecked == true && q.Length == 0;
-        _updatingLists = true;
-        _shownRows.Clear();
-        foreach (var r in _allRows)
-        {
-            if (onlyFav && !r.IsFavorite) continue;
-            if (q.Length > 0 && !r.Name.Contains(q, StringComparison.OrdinalIgnoreCase) && !r.Norad.StartsWith(q)) continue;
-            _shownRows.Add(r);
-        }
-        SatList.SelectedItem = _shownRows.FirstOrDefault(r => r.Sat.NoradId == _set.SelectedId);
-        _updatingLists = false;
-        int favCount = _allRows.Count(r => r.IsFavorite);
-        SatListTitle.Text = $"SATELLITI · ★ {favCount} · {_allRows.Count}";
-    }
-
-    private void OnFavoriteChanged(SatRow row)
-    {
-        if (row.IsFavorite) { if (!_set.Favorites.Contains(row.Sat.NoradId)) _set.Favorites.Add(row.Sat.NoradId); }
-        else _set.Favorites.Remove(row.Sat.NoradId);
-        _passesDirty = true;
-        _set.Save();
-        int favCount = _allRows.Count(r => r.IsFavorite);
-        SatListTitle.Text = $"SATELLITI · ★ {favCount} · {_allRows.Count}";
-    }
-
-    private void OnSearchChanged(object? sender, TextChangedEventArgs e) { if (_ready) FilterSatRows(); }
-    private void OnOnlyFavorites(object? sender, RoutedEventArgs e) { if (_ready) FilterSatRows(); }
-
-    private void OnSatListSelection(object? sender, SelectionChangedEventArgs e)
-    {
-        if (_updatingLists) return;
-        if (SatList.SelectedItem is SatRow r) Select(r.Sat.NoradId);
     }
 
     private void OnPassSelection(object? sender, SelectionChangedEventArgs e)
@@ -193,9 +171,6 @@ public partial class MainWindow : Window
     {
         if (_catalog.Find(id) is null) return;
         _set.SelectedId = id;
-        _updatingLists = true;
-        SatList.SelectedItem = _shownRows.FirstOrDefault(r => r.Sat.NoradId == id);
-        _updatingLists = false;
         Tick();
     }
 
@@ -262,7 +237,6 @@ public partial class MainWindow : Window
 
         UpdateRadar(t, selSat, radarObjs, sunLook, (moonLa.AzDeg, moonLa.ElDeg));
         UpdateData(t, selSat, selState);
-        UpdateSatListElevations(t, qth);
         UpdatePasses(t);
     }
 
@@ -321,10 +295,12 @@ public partial class MainWindow : Window
             foreach (var tb in new[] { VAz, VEl, VRange, VRate, VDop2, VDop70, VAlt, VVel, VLat, VLon, VLoc, VFoot, VSun, VNext })
                 tb.Text = "—";
             SatStatus.Text = sat is null ? "NESSUN TLE" : "NON PROPAGABILE";
+            Rotator.SetState(double.NaN, double.NaN, false, null, null);
             return;
         }
         SatName.Text = sat.Name;
         SatNorad.Text = $"NORAD {sat.NoradId}";
+        RefreshTransmitters(sat.NoradId);
         var la = s.Look;
         bool inView = la.ElDeg > _set.MinElevationDeg;
         SatStatus.Text = inView ? "IN VISTA" : la.ElDeg > 0 ? "SOTTO EL. MIN." : "SOTTO L'ORIZZONTE";
@@ -337,8 +313,8 @@ public partial class MainWindow : Window
         VEl.Text = la.ElDeg.ToString("0.0", It) + "°";
         VRange.Text = la.RangeKm.ToString("#,0", It) + " km";
         VRate.Text = la.RangeRateKmS.ToString("+0.000;−0.000", It) + " km/s";
-        VDop2.Text = (s.DopplerHz(145.9e6) / 1000).ToString("+0.000;−0.000", It) + " kHz";
-        VDop70.Text = (s.DopplerHz(435.0e6) / 1000).ToString("+0.000;−0.000", It) + " kHz";
+        UpdateTransmitterFields(la.RangeRateKmS);
+        Rotator.SetState(la.AzDeg, la.ElDeg, inView, null, null);
         VAlt.Text = s.SubPoint.AltKm.ToString("#,0", It) + " km";
         VVel.Text = s.VelocityKmS.ToString("0.000", It) + " km/s";
         VLat.Text = Math.Abs(s.SubPoint.LatDeg).ToString("0.00", It) + (s.SubPoint.LatDeg >= 0 ? "° N" : "° S");
@@ -357,25 +333,112 @@ public partial class MainWindow : Window
         else { LNext.Text = "AOS fra"; VNext.Text = "—"; }
     }
 
+    // ---------------------------------------------------------------------------------------
+    //  beacon e transponder
+    // ---------------------------------------------------------------------------------------
+
+    /// <summary>Riempie il menu quando cambia il satellite (o dopo un aggiornamento del database).</summary>
+    private void RefreshTransmitters(int noradId)
+    {
+        if (_txShownFor == noradId) return;
+        _txShownFor = noradId;
+        var items = _tx.ForSatellite(noradId).Select(t => new TxItem(t)).ToList();
+        _txUpdating = true;
+        TxCombo.ItemsSource = items;
+        TxItem? pick = null;
+        if (_set.SelectedTransmitter.TryGetValue(noradId, out var uuid))
+            pick = items.FirstOrDefault(i => i.Tx.Uuid == uuid);
+        TxCombo.SelectedItem = pick ?? items.FirstOrDefault(i => i.Tx.IsActive) ?? items.FirstOrDefault();
+        TxCombo.PlaceholderText = items.Count == 0 ? "nessun trasmettitore noto" : "";
+        _txUpdating = false;
+        _isoRxHz = null;
+    }
+
+    private void OnTxChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (_txUpdating || !_ready) return;
+        if (TxCombo.SelectedItem is TxItem i && i.Tx.NoradId is int id)
+            _set.SelectedTransmitter[id] = i.Tx.Uuid;
+        _isoRxHz = null;
+        Tick();
+    }
+
+    /// <summary>
+    /// Riga Doppler del pannello: con un trasmettitore scelto, frequenze RX e TX da impostare secondo
+    /// la strategia (FULL/RX/TX/ISO); senza, lo scostamento a 145,9 e 435,0 MHz.
+    /// </summary>
+    private void UpdateTransmitterFields(double rangeRateKmS)
+    {
+        // kHz con separatore delle migliaia, come sul display della radio: 145.925,3
+        static string K(double hz) => (hz / 1000).ToString("#,0.0", It);
+        var tx = (TxCombo.SelectedItem as TxItem)?.Tx;
+        ShowDopplerButtons(tx);
+        if (tx?.DownlinkHz is not null)
+        {
+            if (DopplerPlan.Effective(tx, _dopMode) == DopplerMode.Iso && _isoRxHz is null)
+                _isoRxHz = Doppler.Downlink(tx.DownlinkHz.Value, rangeRateKmS); // si parte da dove sarebbe in FULL
+            var r = DopplerPlan.Compute(tx, rangeRateKmS, _dopMode, isoRxHz: _isoRxHz);
+            LDopA.Text = r.RxCorrected ? "RX ↓ kHz" : "RX fisso";
+            VDop2.Text = K(r.RxHz);
+            LDopB.Text = r.TxHz is null ? "TX ↑" : r.TxCorrected ? "TX ↑ kHz" : "TX fisso";
+            VDop70.Text = r.TxHz is double t ? K(t) : "—";
+        }
+        else
+        {
+            LDopA.Text = "Doppler 145,9";
+            VDop2.Text = (-145.9e6 * rangeRateKmS / Doppler.C / 1000).ToString("+0.000;−0.000", It) + " kHz";
+            LDopB.Text = "Doppler 435,0";
+            VDop70.Text = (-435.0e6 * rangeRateKmS / Doppler.C / 1000).ToString("+0.000;−0.000", It) + " kHz";
+        }
+    }
+
+    /// <summary>
+    /// Tasti della strategia: acceso quello effettivo; ISO disabilitato dove non si applica (FM,
+    /// beacon), senza cambiare la scelta salvata, che vale di nuovo sul prossimo transponder lineare.
+    /// </summary>
+    private void ShowDopplerButtons(Transmitter? tx)
+    {
+        var eff = tx is null ? _dopMode : DopplerPlan.Effective(tx, _dopMode);
+        _dopUpdating = true;
+        DopFull.IsChecked = eff == DopplerMode.Full;
+        DopRx.IsChecked = eff == DopplerMode.RxFixed;
+        DopTx.IsChecked = eff == DopplerMode.TxFixed;
+        DopIso.IsChecked = eff == DopplerMode.Iso;
+        DopIso.IsEnabled = tx is null || DopplerPlan.SupportsIso(tx);
+        bool hasUp = tx?.UplinkLow is not null;
+        DopRx.IsEnabled = DopTx.IsEnabled = tx is null || hasUp;
+        _dopUpdating = false;
+    }
+
+    private void OnDopplerMode(object? sender, RoutedEventArgs e)
+    {
+        if (_dopUpdating || !_ready || sender is not ToggleButton b) return;
+        if (b.IsChecked != true) { ShowDopplerButtons((TxCombo.SelectedItem as TxItem)?.Tx); return; } // resta acceso
+        if (!Enum.TryParse(b.Tag as string, out DopplerMode m)) return;
+        _dopMode = m;
+        _set.DopplerMode = m.ToString();   // salvata solo per scelta dell'operatore
+        _isoRxHz = null;                   // entrando in ISO l'RX si ferma dove si trova in quell'istante
+        Tick();
+    }
+
+    private void OnEditTransmitters(object? sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (!File.Exists(_tx.UserFile)) _tx.Load();
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(_tx.UserFile) { UseShellExecute = true });
+            StatusText.Text = "File dei trasmettitori dell'utente aperto: salvato, viene riletto con «Aggiorna TLE» o al riavvio.";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "Impossibile aprire " + _tx.UserFile + " (" + ex.Message + ").";
+        }
+    }
+
     private static string Countdown(TimeSpan d)
     {
         if (d < TimeSpan.Zero) d = TimeSpan.Zero;
         return d.TotalHours >= 1 ? $"{(int)d.TotalHours} h {d.Minutes:00} m" : $"{d.Minutes}:{d.Seconds:00}";
-    }
-
-    private DateTime _lastListUpdate;
-
-    private void UpdateSatListElevations(DateTime t, GeoPoint qth)
-    {
-        if ((DateTime.UtcNow - _lastListUpdate).TotalSeconds < 2 && _lastListUpdate != default) return;
-        _lastListUpdate = DateTime.UtcNow;
-        if (_shownRows.Count > 400) return; // elenco completo non filtrato: niente elevazioni
-        foreach (var r in _shownRows)
-        {
-            double el = r.Sat.Elevation(t, qth);
-            r.Elevation = double.IsNaN(el) ? "" : el.ToString("0", It) + "°";
-            r.NameBrush = el > _set.MinElevationDeg ? Palette.Green : Palette.Text;
-        }
     }
 
     private void UpdatePasses(DateTime t)
@@ -418,7 +481,7 @@ public partial class MainWindow : Window
                 _timeline = hills;
                 _updatingLists = false;
                 PassesCaption.Text = $"{passes.Count} passaggi · orari {(_set.UseLocalTime ? "locali" : "UTC")}";
-                foreach (var r in _passRows) r.Update(Now);
+                foreach (var r in _passRows) r.Update(Now, _set.SelectedId);
             }, TaskScheduler.FromCurrentSynchronizationContext());
             return;
         }
@@ -428,7 +491,7 @@ public partial class MainWindow : Window
         for (int i = _passRows.Count - 1; i >= 0; i--)
             if (_passRows[i].Pass.Los < t) _passRows.RemoveAt(i);
         _updatingLists = false;
-        foreach (var r in _passRows) r.Update(t);
+        foreach (var r in _passRows) r.Update(t, _set.SelectedId);
         Timeline.SetData(_timeline, t, _set.SelectedId, _set.UseLocalTime);
     }
 
@@ -481,10 +544,12 @@ public partial class MainWindow : Window
 
     private async void OnSettings(object? sender, RoutedEventArgs e)
     {
-        var dlg = new SettingsWindow(_set);
+        int oldSel = _set.SelectedId;
+        var dlg = new SettingsWindow(_set, _catalog, UpdateTleAsync);
         if (await dlg.ShowDialog<bool>(this))
         {
             _set.Save();
+            if (_set.SelectedId != oldSel) Select(_set.SelectedId);
             Map.SetObserver(_set.Qth, QthLabel());
             _passesDirty = true;
             _radarPass = null;

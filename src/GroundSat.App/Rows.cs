@@ -77,6 +77,13 @@ public sealed class PassRow : Notifier
     private IBrush _brush = Palette.Text;
     public IBrush Brush { get => _brush; set => Set(ref _brush, value); }
 
+    /// <summary>Colore del nome: verde per il satellite selezionato, bianco per gli altri.</summary>
+    private IBrush _nameBrush = Palette.Text;
+    public IBrush NameBrush { get => _nameBrush; set => Set(ref _nameBrush, value); }
+
+    private FontWeight _nameWeight = FontWeight.Normal;
+    public FontWeight NameWeight { get => _nameWeight; set => Set(ref _nameWeight, value); }
+
     public PassRow(SatPass p, bool localTime)
     {
         Pass = p;
@@ -92,8 +99,12 @@ public sealed class PassRow : Notifier
     }
 
     /// <summary>Aggiorna lo stato rispetto all'istante corrente.</summary>
-    public void Update(DateTime utc)
+    public void Update(DateTime utc, int selectedId)
     {
+        bool sel = Pass.Satellite.NoradId == selectedId;
+        NameBrush = sel ? Palette.Green : Palette.Text;
+        NameWeight = sel ? FontWeight.Bold : FontWeight.Normal;
+
         if (Pass.IsActive(utc))
         {
             var left = Pass.Los - utc;
@@ -115,4 +126,13 @@ public sealed class PassRow : Notifier
             }
         }
     }
+}
+
+/// <summary>Voce del menu dei trasmettitori: i non attivi in grigio.</summary>
+public sealed class TxItem(Transmitter tx)
+{
+    public Transmitter Tx { get; } = tx;
+    public string Label => Tx.Label;
+    public IBrush Brush => Tx.IsActive ? (Tx.IsTransponder ? Palette.Green : Palette.Text) : Palette.Dim;
+    public override string ToString() => Label;
 }

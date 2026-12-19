@@ -27,6 +27,10 @@ public sealed class AppSettings
     /// <summary>Satelliti preferiti (numeri NORAD): sulla mappa e nella tabella dei passaggi.</summary>
     public List<int> Favorites { get; set; } = [25544, 27607, 7530, 24278, 44909, 43017, 53106, 39444, 22825, 43678];
     public int SelectedId { get; set; } = 25544;
+    /// <summary>Trasmettitore scelto (uuid SatNOGS) per ogni satellite, numero NORAD → uuid.</summary>
+    public Dictionary<int, string> SelectedTransmitter { get; set; } = [];
+    /// <summary>Strategia Doppler scelta dall'operatore (Full, RxFixed, TxFixed, Iso).</summary>
+    public string DopplerMode { get; set; } = "Full";
 
     // vista della mappa, ritrovata alla riapertura
     public double MapCenterLon { get; set; } = double.NaN;

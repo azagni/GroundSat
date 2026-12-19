@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.1.3 — 19/12/2026
+
+- Pannello ROTORE · CAT al posto dell'elenco satelliti: bussola dell'azimut e quarto di cerchio
+  dell'elevazione (verde il satellite, ambra l'antenna quando il rotore sarà collegato) e i tasti
+  della strategia Doppler FULL / RX / TX / ISO, con i criteri proposti per OscarWatch (PR #351):
+  ISO solo sui transponder lineari SSB/CW, RX fermo dove si trova all'ingresso in ISO e TX che
+  assorbe tutto il Doppler; la scelta è salvata solo quando la fa l'operatore. La riga RX/TX del
+  pannello dati segue la strategia ("RX fisso" / "TX fisso" dove non si corregge).
+- Satelliti e preferiti (ricerca, ★, «Aggiorna TLE», satellite seguito) spostati nella nuova scheda
+  «Satelliti» delle Impostazioni; le modifiche valgono con «Salva».
+- Linea temporale: 2 ore di predefinito, 90° sul bordo superiore, grafico più alto, tratti più sottili.
+- Beacon, transceiver e transponder di ogni satellite dal database SatNOGS (lo stesso di SkyRoof),
+  scaricati con i TLE in `%APPDATA%\GroundSat\transmitters.json`; al primo avvio, se c'è,
+  si usa la copia di SkyRoof.
+- File separato dell'utente `transmitters-user.json` (pulsante «File»), stesso formato: aggiunge
+  trasmettitori o sostituisce quelli di SatNOGS con lo stesso uuid.
+- Menu a tendina nel pannello del satellite (transponder attivi in verde, non attivi in grigio);
+  la scelta è ricordata per ogni satellite. La riga Doppler mostra RX ↓ e TX ↑ già corretti
+  per il trasmettitore scelto.
+- Tabella dei passaggi: nome del satellite selezionato in verde grassetto.
+
 ## 0.1.2 — 19/12/2026
 
 - Ora locale predefinita per tabella dei passaggi, linea temporale e radar; si torna all'UTC

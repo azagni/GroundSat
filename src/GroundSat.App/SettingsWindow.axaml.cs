@@ -2,10 +2,12 @@
 // Copyright (C) 2026 Alberto Zagni I2KBD
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+using System.Collections.ObjectModel;
 using System.Globalization;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using GroundSat.Core.Geo;
+using GroundSat.Core.Tracking;
 
 namespace GroundSat.App;
 
@@ -14,13 +16,32 @@ public partial class SettingsWindow : Window
     private readonly AppSettings _set;
     private bool _syncing;
 
-    /// <summary>Costruttore per il designer.</summary>
-    public SettingsWindow() : this(new AppSettings()) { }
+    // scheda Satelliti: le modifiche valgono solo con «Salva»
+    private readonly TleCatalog? _catalog;
+    private readonly Func<Task>? _updateTle;
+    private readonly HashSet<int> _favorites;
+    private readonly List<SatRow> _allRows = [];
+    private readonly ObservableCollection<SatRow> _shownRows = [];
+    private int _selectedId;
+    private bool _ready;
 
-    public SettingsWindow(AppSettings settings)
+    /// <summary>Costruttore per il designer.</summary>
+    public SettingsWindow() : this(new AppSettings(), null, null) { }
+
+    /// <param name="updateTle">Aggiornamento dei TLE della finestra principale (pulsante della scheda Satelliti).</param>
+    public SettingsWindow(AppSettings settings, TleCatalog? catalog, Func<Task>? updateTle, bool openSatellites = false)
     {
         InitializeComponent();
         _set = settings;
+        _catalog = catalog;
+        _updateTle = updateTle;
+        _favorites = settings.Favorites.ToHashSet();
+        _selectedId = settings.SelectedId;
+        SatList.ItemsSource = _shownRows;
+        SatList.SelectionChanged += (_, _) => { if (_ready && SatList.SelectedItem is SatRow r) _selectedId = r.Sat.NoradId; };
+        TleButton.IsEnabled = updateTle is not null;
+        RebuildRows();
+        if (openSatellites) Tabs.SelectedIndex = 1;
         _syncing = true;
         CallBox.Text = settings.Callsign;
         LatBox.Text = F(settings.QthLat, "0.0000");
@@ -31,6 +52,61 @@ public partial class SettingsWindow : Window
         TleAgeBox.Text = F(settings.TleMaxAgeHours, "0.#");
         LocalTimeBox.IsChecked = settings.UseLocalTime;
         _syncing = false;
+        _ready = true;
+    }
+
+    // ---------------------------------------------------------------------------------------
+    //  scheda Satelliti
+    // ---------------------------------------------------------------------------------------
+
+    private void RebuildRows()
+    {
+        _allRows.Clear();
+        if (_catalog is not null)
+            foreach (var sat in _catalog.Satellites.OrderBy(s => s.Name, StringComparer.OrdinalIgnoreCase))
+                _allRows.Add(new SatRow(sat, _favorites.Contains(sat.NoradId), OnFavoriteChanged));
+        FilterRows();
+    }
+
+    private void FilterRows()
+    {
+        string q = SearchBox.Text?.Trim() ?? "";
+        bool onlyFav = OnlyFavToggle.IsChecked == true && q.Length == 0;
+        bool was = _ready;
+        _ready = false;
+        _shownRows.Clear();
+        foreach (var r in _allRows)
+        {
+            if (onlyFav && !r.IsFavorite) continue;
+            if (q.Length > 0 && !r.Name.Contains(q, StringComparison.OrdinalIgnoreCase) && !r.Norad.StartsWith(q)) continue;
+            _shownRows.Add(r);
+        }
+        SatList.SelectedItem = _shownRows.FirstOrDefault(r => r.Sat.NoradId == _selectedId);
+        _ready = was;
+        UpdateTitle();
+    }
+
+    private void UpdateTitle() => SatListTitle.Text = $"SATELLITI · ★ {_favorites.Count} · {_allRows.Count}";
+
+    private void OnFavoriteChanged(SatRow row)
+    {
+        if (row.IsFavorite) _favorites.Add(row.Sat.NoradId);
+        else _favorites.Remove(row.Sat.NoradId);
+        UpdateTitle();
+    }
+
+    private void OnSearchChanged(object? sender, TextChangedEventArgs e) { if (_ready) FilterRows(); }
+    private void OnOnlyFavorites(object? sender, RoutedEventArgs e) { if (_ready) FilterRows(); }
+
+    private async void OnUpdateTle(object? sender, RoutedEventArgs e)
+    {
+        if (_updateTle is null) return;
+        TleButton.IsEnabled = false;
+        SatHint.Text = "Scaricamento TLE e trasmettitori…";
+        await _updateTle();
+        RebuildRows();
+        SatHint.Text = "Catalogo aggiornato: " + _allRows.Count + " satelliti.";
+        TleButton.IsEnabled = true;
     }
 
     private static string F(double v, string fmt) => v.ToString(fmt, CultureInfo.InvariantCulture);
@@ -92,6 +168,9 @@ public partial class SettingsWindow : Window
             _set.MinElevationDeg = minEl;
             _set.TleMaxAgeHours = age;
             _set.UseLocalTime = LocalTimeBox.IsChecked == true;
+            // preferiti nell'ordine di prima, i nuovi in coda
+            _set.Favorites = _set.Favorites.Where(_favorites.Contains).Concat(_favorites.Except(_set.Favorites)).ToList();
+            _set.SelectedId = _selectedId;
             Close(true);
             return;
         }
