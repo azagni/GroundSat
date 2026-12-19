@@ -17,6 +17,74 @@
     <SolidColorBrush x:Key="GsCyan" Color="#00d9ff" />
     <FontFamily x:Key="GsFont">Bahnschrift, Segoe UI, Inter</FontFamily>
     <FontFamily x:Key="GsMono">Consolas, Cascadia Mono, monospace</FontFamily>
+
+    <!-- slider dello stile GroundSat: binario sottile, parte attiva in verde sfumato, cursore a pallino -->
+    <ControlTheme x:Key="GsSliderFill" TargetType="RepeatButton">
+      <Setter Property="Focusable" Value="False" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Background="Transparent">
+            <Border Height="4" CornerRadius="2,0,0,2" VerticalAlignment="Center">
+              <Border.Background>
+                <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+                  <GradientStop Offset="0" Color="#1d6610" />
+                  <GradientStop Offset="1" Color="#39ff14" />
+                </LinearGradientBrush>
+              </Border.Background>
+            </Border>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </ControlTheme>
+    <ControlTheme x:Key="GsSliderEmpty" TargetType="RepeatButton">
+      <Setter Property="Focusable" Value="False" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Background="Transparent">
+            <Border Height="4" CornerRadius="0,2,2,0" VerticalAlignment="Center" Background="#2a3640" />
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </ControlTheme>
+    <ControlTheme x:Key="GsSliderThumb" TargetType="Thumb">
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Name="dot" Width="14" Height="14" CornerRadius="7" VerticalAlignment="Center"
+                  Background="#39ff14" BorderBrush="#0a0a0d" BorderThickness="2"
+                  BoxShadow="0 0 6 0 #8039ff14" />
+        </ControlTemplate>
+      </Setter>
+      <Style Selector="^:pointerover /template/ Border#dot">
+        <Setter Property="Background" Value="#8dff72" />
+        <Setter Property="BoxShadow" Value="0 0 9 1 #a039ff14" />
+      </Style>
+      <Style Selector="^:pressed /template/ Border#dot">
+        <Setter Property="Background" Value="#2bc40f" />
+      </Style>
+    </ControlTheme>
+    <ControlTheme x:Key="GsSlider" TargetType="Slider">
+      <Setter Property="Height" Value="20" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Grid Background="Transparent">
+            <Track Name="PART_Track" Orientation="Horizontal"
+                   Minimum="{TemplateBinding Minimum}" Maximum="{TemplateBinding Maximum}"
+                   Value="{TemplateBinding Value, Mode=TwoWay}"
+                   IsDirectionReversed="{TemplateBinding IsDirectionReversed}">
+              <Track.DecreaseButton>
+                <RepeatButton Name="PART_DecreaseButton" Theme="{StaticResource GsSliderFill}" />
+              </Track.DecreaseButton>
+              <Track.IncreaseButton>
+                <RepeatButton Name="PART_IncreaseButton" Theme="{StaticResource GsSliderEmpty}" />
+              </Track.IncreaseButton>
+              <Thumb Name="thumb" Width="14" Theme="{StaticResource GsSliderThumb}" />
+            </Track>
+          </Grid>
+        </ControlTemplate>
+      </Setter>
+    </ControlTheme>
   </Application.Resources>
 
   <Application.Styles>
@@ -158,20 +226,6 @@
     </Style>
     <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter">
       <Setter Property="Background" Value="#1a1e27" />
-    </Style>
-    <!-- slider nel verde dello stile (Fluent userebbe il colore d'accento di Windows) -->
-    <Style Selector="Slider">
-      <Style.Resources>
-        <SolidColorBrush x:Key="SliderThumbBackground" Color="#39ff14" />
-        <SolidColorBrush x:Key="SliderThumbBackgroundPointerOver" Color="#7dff63" />
-        <SolidColorBrush x:Key="SliderThumbBackgroundPressed" Color="#2bc40f" />
-        <SolidColorBrush x:Key="SliderTrackValueFill" Color="#2a8f17" />
-        <SolidColorBrush x:Key="SliderTrackValueFillPointerOver" Color="#2a8f17" />
-        <SolidColorBrush x:Key="SliderTrackValueFillPressed" Color="#2a8f17" />
-        <SolidColorBrush x:Key="SliderTrackFill" Color="#3a4a55" />
-        <SolidColorBrush x:Key="SliderTrackFillPointerOver" Color="#3a4a55" />
-        <SolidColorBrush x:Key="SliderTrackFillPressed" Color="#3a4a55" />
-      </Style.Resources>
     </Style>
 
     <!-- elenco compatto (prossimi passaggi): 11,5 pt, righe da 18 px -->

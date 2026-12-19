@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.3 — 19/12/2026
+
+- Slider ridisegnati nello stile GroundSat: binario sottile, parte attiva in verde sfumato,
+  cursore a pallino verde con alone (tema proprio al posto di quello Fluent).
+
 ## 0.5.2 — 19/12/2026
 
 - Demodulatore SDR USB/LSB/CW/FM: canale audio separato a 48 kS/s sul downlink corretto per il

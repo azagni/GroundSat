@@ -96,19 +96,18 @@
             </ComboBox>
             <TextBlock Grid.Column="8" Classes="label" Text="Ampiezza" />
             <Slider x:Name="SdrSpanSlider" Grid.Column="10" Minimum="0" Maximum="9" TickFrequency="1"
-                    IsSnapToTickEnabled="True" VerticalAlignment="Center" Margin="0,-10"
+                    IsSnapToTickEnabled="True" Theme="{StaticResource GsSlider}"
                     ValueChanged="OnSdrSpan" />
             <TextBlock x:Name="SdrSpanText" Grid.Column="12" Classes="label" Foreground="{StaticResource GsText}"
                        HorizontalAlignment="Right" />
             <TextBlock Grid.Column="14" Classes="label" Text="RF" ToolTip.Tip="Guadagno della sorgente (passi del preset)" />
             <Slider x:Name="SdrGainSlider" Grid.Column="16" Minimum="0" Maximum="21" TickFrequency="1"
-                    IsSnapToTickEnabled="True" VerticalAlignment="Center" Margin="0,-10"
+                    IsSnapToTickEnabled="True" Theme="{StaticResource GsSlider}"
                     ValueChanged="OnSdrGain" />
             <TextBlock x:Name="SdrGainText" Grid.Column="18" Classes="label" Foreground="{StaticResource GsText}"
                        HorizontalAlignment="Right" />
             <TextBlock Grid.Column="20" Classes="label" Text="AF" ToolTip.Tip="Volume dell'audio demodulato (a zero: muto)" />
-            <Slider x:Name="SdrVolumeSlider" Grid.Column="22" Minimum="0" Maximum="100" VerticalAlignment="Center"
-                    Margin="0,-10" ValueChanged="OnSdrVolume" />
+            <Slider x:Name="SdrVolumeSlider" Grid.Column="22" Minimum="0" Maximum="100" Theme="{StaticResource GsSlider}" ValueChanged="OnSdrVolume" />
             <Button x:Name="SdrStartButton" Grid.Column="24" Classes="pill small" Content="START" MinWidth="64"
                     Click="OnSdrStartStop" />
           </Grid>
