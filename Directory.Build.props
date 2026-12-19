@@ -1,0 +1,24 @@
+<Project>
+  <!-- Impostazioni comuni a tutti i progetti GroundSat -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <Authors>Alberto Zagni I2KBD</Authors>
+    <Product>GroundSat</Product>
+    <Copyright>Copyright (C) 2026 Alberto Zagni I2KBD</Copyright>
+    <PackageLicenseExpression>AGPL-3.0-or-later</PackageLicenseExpression>
+    <Version>0.0.1</Version>
+  </PropertyGroup>
+
+  <!-- Se il sorgente sta in una cartella sincronizzata (Dropbox, OneDrive) bin/obj vanno
+       fuori, in %USERPROFILE%\build\GroundSat, per non far sincronizzare migliaia di file
+       a ogni compilazione. Su GitHub Actions e altrove restano nella posizione standard. -->
+  <PropertyGroup Condition="$(MSBuildProjectDirectory.Contains('Dropbox')) Or $(MSBuildProjectDirectory.Contains('OneDrive'))">
+    <GroundSatBuildRoot>$(USERPROFILE)\build\GroundSat\</GroundSatBuildRoot>
+    <BaseIntermediateOutputPath>$(GroundSatBuildRoot)obj\$(MSBuildProjectName)\</BaseIntermediateOutputPath>
+    <BaseOutputPath>$(GroundSatBuildRoot)bin\$(MSBuildProjectName)\</BaseOutputPath>
+  </PropertyGroup>
+</Project>

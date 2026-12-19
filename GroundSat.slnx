@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/GroundSat.App/GroundSat.App.csproj" />
+    <Project Path="src/GroundSat.Core/GroundSat.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/GroundSat.Core.Tests/GroundSat.Core.Tests.csproj" />
+  </Folder>
+</Solution>

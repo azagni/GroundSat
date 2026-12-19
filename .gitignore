@@ -1,0 +1,19 @@
+# Output di compilazione (in Dropbox finiscono comunque in %USERPROFILE%\build\GroundSat)
+bin/
+obj/
+publish/
+artifacts/
+TestResults/
+
+# IDE
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+
+# Sistema
+Thumbs.db
+desktop.ini
+.dropbox
+.dropbox.attr

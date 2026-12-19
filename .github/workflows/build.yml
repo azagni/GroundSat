@@ -1,0 +1,28 @@
+name: build
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Test (incluso il confronto SGP4 con Vallado)
+        run: dotnet test GroundSat.slnx -c Release "-p:Platform=Any CPU" --logger "console;verbosity=normal"
+
+      - name: Pubblica GroundSat.exe
+        run: dotnet publish src/GroundSat.App/GroundSat.App.csproj -c Release -r win-x64 "-p:Platform=Any CPU" -o publish
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GroundSat-win-x64
+          path: publish/GroundSat.exe

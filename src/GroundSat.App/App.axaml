@@ -1,0 +1,65 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="GroundSat.App.App"
+             RequestedThemeVariant="Dark">
+
+  <!-- Palette comune ai programmi di I2KBD (riferimento: finestra CW di FT8Pilota) -->
+  <Application.Resources>
+    <SolidColorBrush x:Key="GsBg" Color="#0a0a0d" />
+    <SolidColorBrush x:Key="GsPanel" Color="#111318" />
+    <SolidColorBrush x:Key="GsPanel2" Color="#1a1e27" />
+    <SolidColorBrush x:Key="GsLine" Color="#3a4a55" />
+    <SolidColorBrush x:Key="GsText" Color="#e8e8e8" />
+    <SolidColorBrush x:Key="GsDim" Color="#8796a5" />
+    <SolidColorBrush x:Key="GsGreen" Color="#39ff14" />
+    <SolidColorBrush x:Key="GsRed" Color="#ff1744" />
+    <SolidColorBrush x:Key="GsAmber" Color="#ff9500" />
+    <SolidColorBrush x:Key="GsCyan" Color="#00d9ff" />
+    <FontFamily x:Key="GsFont">Bahnschrift, Segoe UI, Inter</FontFamily>
+  </Application.Resources>
+
+  <Application.Styles>
+    <FluentTheme />
+
+    <Style Selector="Window">
+      <Setter Property="Background" Value="{StaticResource GsBg}" />
+      <Setter Property="FontFamily" Value="{StaticResource GsFont}" />
+      <Setter Property="Foreground" Value="{StaticResource GsText}" />
+    </Style>
+
+    <!-- Pannello scuro con bordo sottile -->
+    <Style Selector="Border.panel">
+      <Setter Property="Background" Value="{StaticResource GsPanel}" />
+      <Setter Property="BorderBrush" Value="{StaticResource GsLine}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Padding" Value="14" />
+    </Style>
+
+    <!-- Tasto a pillola -->
+    <Style Selector="Button.pill">
+      <Setter Property="Background" Value="{StaticResource GsPanel2}" />
+      <Setter Property="BorderBrush" Value="{StaticResource GsLine}" />
+      <Setter Property="BorderThickness" Value="1.5" />
+      <Setter Property="CornerRadius" Value="14" />
+      <Setter Property="Padding" Value="18,5" />
+      <Setter Property="MinWidth" Value="96" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="Foreground" Value="{StaticResource GsText}" />
+    </Style>
+    <Style Selector="Button.pill:pointerover /template/ ContentPresenter">
+      <Setter Property="BorderBrush" Value="{StaticResource GsGreen}" />
+      <Setter Property="Background" Value="#14551a" />
+    </Style>
+
+    <Style Selector="TextBlock.label">
+      <Setter Property="Foreground" Value="{StaticResource GsDim}" />
+      <Setter Property="FontSize" Value="12" />
+    </Style>
+    <Style Selector="TextBlock.value">
+      <Setter Property="Foreground" Value="{StaticResource GsGreen}" />
+      <Setter Property="FontSize" Value="20" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+  </Application.Styles>
+</Application>

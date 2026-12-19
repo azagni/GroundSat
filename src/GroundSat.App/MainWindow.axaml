@@ -1,0 +1,53 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="GroundSat.App.MainWindow"
+        Title="GroundSat"
+        Width="900" Height="520"
+        MinWidth="900" MinHeight="520"
+        WindowStartupLocation="CenterScreen">
+
+  <Grid RowDefinitions="Auto,*,Auto" Margin="20">
+
+    <!-- Intestazione: nome + versione piccola a sinistra, orologio UTC a destra -->
+    <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,16">
+      <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom" Spacing="10">
+        <TextBlock Text="GroundSat" FontSize="30" FontWeight="SemiBold" />
+        <TextBlock x:Name="VersionText" Classes="label" VerticalAlignment="Bottom" Margin="0,0,0,6" />
+      </StackPanel>
+      <TextBlock Grid.Column="1" x:Name="HeaderClock" Foreground="{StaticResource GsGreen}"
+                 FontSize="22" VerticalAlignment="Bottom" />
+    </Grid>
+
+    <!-- Tre pannelli uguali e simmetrici -->
+    <Grid Grid.Row="1" ColumnDefinitions="*,16,*,16,*" VerticalAlignment="Top">
+      <Border Grid.Column="0" Classes="panel">
+        <StackPanel Spacing="6">
+          <TextBlock Classes="label" Text="DATA E ORA UTC" />
+          <TextBlock Classes="value" x:Name="UtcText" />
+          <TextBlock Classes="label" x:Name="JdText" />
+        </StackPanel>
+      </Border>
+      <Border Grid.Column="2" Classes="panel">
+        <StackPanel Spacing="6">
+          <TextBlock Classes="label" Text="TEMPO SIDERALE DI GREENWICH" />
+          <TextBlock Classes="value" x:Name="GmstText" />
+          <TextBlock Classes="label" Text="IAU-82, come SGP4" />
+        </StackPanel>
+      </Border>
+      <Border Grid.Column="4" Classes="panel">
+        <StackPanel Spacing="6">
+          <TextBlock Classes="label" Text="NUCLEO ORBITALE" />
+          <TextBlock Classes="value" Text="SGP4 / SDP4" />
+          <TextBlock Classes="label" Text="Verifica Vallado: 33 satelliti, 666 stati" />
+        </StackPanel>
+      </Border>
+    </Grid>
+
+    <!-- Piede: stato a sinistra, tasto a destra -->
+    <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Margin="0,16,0,0">
+      <TextBlock Classes="label" VerticalAlignment="Center"
+                 Text="Fase 0: struttura del progetto. Mappa, radar e passaggi arrivano con la fase 1." />
+      <Button Grid.Column="1" Classes="pill" Content="Esci" Click="OnExit" />
+    </Grid>
+  </Grid>
+</Window>

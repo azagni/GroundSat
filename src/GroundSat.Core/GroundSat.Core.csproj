@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>GroundSat.Core</RootNamespace>
+    <Description>Nucleo di GroundSat: propagazione orbitale, tempo, Doppler, previsione passaggi.</Description>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="GroundSat.Core.Tests" />
+  </ItemGroup>
+
+</Project>
