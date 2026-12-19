@@ -4,16 +4,17 @@
         xmlns:app="using:GroundSat.App"
         x:Class="GroundSat.App.MainWindow"
         Title="GroundSat"
-        Width="1440" Height="900" MinWidth="1100" MinHeight="720"
+        Width="1560" Height="1000" MinWidth="1180" MinHeight="860"
         WindowStartupLocation="CenterScreen">
 
   <!--
     Griglia di impaginazione (misure fisse, tutte multiple di 4):
       margine esterno 12, spazio fra pannelli 12;
       colonna destra 380 sia nella fascia della mappa sia in quella in basso;
-      fascia bassa 236, intestazione 44, piede 20.
+      fascia bassa 330 (tabella + linea temporale 120), intestazione 44, piede 20;
+      radar 280.
   -->
-  <Grid Margin="12" RowDefinitions="44,12,*,12,236,8,20">
+  <Grid Margin="12" RowDefinitions="44,12,*,12,330,8,20">
 
     <!-- ===================== intestazione ===================== -->
     <Grid Grid.Row="0" ColumnDefinitions="380,*,380">
@@ -66,7 +67,7 @@
         </Grid>
       </Border>
 
-      <Grid Grid.Column="2" RowDefinitions="340,12,*">
+      <Grid Grid.Column="2" RowDefinitions="280,12,*">
         <!-- radar -->
         <Border Classes="panel">
           <Grid RowDefinitions="Auto,*">
@@ -114,7 +115,7 @@
     <!-- ===================== passaggi + dati ===================== -->
     <Grid Grid.Row="4" ColumnDefinitions="*,12,380">
       <Border Classes="panel">
-        <Grid RowDefinitions="Auto,8,Auto,4,*">
+        <Grid RowDefinitions="Auto,8,Auto,4,*,8,120">
           <Grid ColumnDefinitions="*,Auto">
             <TextBlock Classes="title" Text="PROSSIMI PASSAGGI · PREFERITI · 24 ORE" />
             <TextBlock x:Name="PassesCaption" Grid.Column="1" FontSize="12" Foreground="{StaticResource GsDim}" />
@@ -146,10 +147,14 @@
               </DataTemplate>
             </ListBox.ItemTemplate>
           </ListBox>
+          <Border Grid.Row="6" CornerRadius="6" ClipToBounds="True" BorderBrush="{StaticResource GsLine}" BorderThickness="1">
+            <c:PassTimeline x:Name="Timeline"
+                            ToolTip.Tip="Rotella: intervallo · trascina: scorri nel tempo · doppio clic: adesso · clic: seleziona" />
+          </Border>
         </Grid>
       </Border>
 
-      <!-- dati del satellite selezionato: 7 righe da 26, due coppie per riga -->
+      <!-- dati del satellite selezionato: 7 righe uguali, due coppie per riga -->
       <Border Grid.Column="2" Classes="panel">
         <Grid RowDefinitions="Auto,6,*">
           <Grid ColumnDefinitions="*,Auto">
@@ -161,7 +166,7 @@
               <TextBlock x:Name="SatStatus" FontSize="11" FontWeight="SemiBold" />
             </Border>
           </Grid>
-          <Grid Grid.Row="2" ColumnDefinitions="78,*,16,78,*" RowDefinitions="26,26,26,26,26,26,26">
+          <Grid Grid.Row="2" ColumnDefinitions="78,*,16,78,*" RowDefinitions="*,*,*,*,*,*,*">
             <TextBlock Grid.Row="0" Classes="label" Text="Azimut" />
             <TextBlock Grid.Row="0" Grid.Column="1" Classes="value" x:Name="VAz" />
             <TextBlock Grid.Row="0" Grid.Column="3" Classes="label" Text="Elevazione" />

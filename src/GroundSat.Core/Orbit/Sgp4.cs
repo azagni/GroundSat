@@ -110,14 +110,21 @@ public sealed class Sgp4
     }
 
     /// <summary>Propaga a <paramref name="tsince"/> minuti dall'epoca del TLE.</summary>
-    public Sgp4Error Propagate(double tsince, out Vec3 r, out Vec3 v) => Sgp4Core(tsince, out r, out v);
+    public Sgp4Error Propagate(double tsince, out Vec3 r, out Vec3 v)
+    {
+        // Sgp4Core usa campi dell'oggetto come appoggio (t, aycof, xlcof, integratore delle
+        // risonanze): due thread sullo stesso satellite si corromperebbero i risultati
+        lock (_sync) return Sgp4Core(tsince, out r, out v);
+    }
+
+    private readonly object _sync = new();
 
     /// <summary>Propaga a un istante UTC.</summary>
     public Sgp4Error Propagate(DateTime utc, out Vec3 r, out Vec3 v)
     {
         (double jd, double fr) = JulianDate.FromDateTime(utc);
         double tsince = ((jd - Tle.JdEpoch) + (fr - Tle.JdEpochFraction)) * 1440.0;
-        return Sgp4Core(tsince, out r, out v);
+        return Propagate(tsince, out r, out v);
     }
 
     // =====================================================================================

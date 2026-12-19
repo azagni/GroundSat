@@ -37,6 +37,7 @@ public partial class MainWindow : Window
     private int _passesVersion;
     private bool _passesDirty = true;
     private DateTime _passesFrom = DateTime.MinValue;
+    private IReadOnlyList<TimelinePass> _timeline = [];
 
     // traccia al suolo e passaggio sul radar del satellite selezionato (cache)
     private (int Id, DateTime T) _trackKey = (-1, DateTime.MinValue);
@@ -64,6 +65,7 @@ public partial class MainWindow : Window
         Map.SetObserver(_set.Qth, QthLabel());
         Map.SetView(double.IsNaN(_set.MapCenterLon) ? _set.QthLon : _set.MapCenterLon, _set.MapCenterLat, _set.MapZoom);
         Map.SatelliteClicked += (_, id) => Select(id);
+        Timeline.PassClicked += (_, id) => Select(id);
         Map.UserPanned += (_, _) => { if (FollowToggle.IsChecked == true) { FollowToggle.IsChecked = false; _set.MapFollow = false; } };
 
         _catalog.LoadCache();
@@ -395,15 +397,27 @@ public partial class MainWindow : Window
                 var all = new List<SatPass>();
                 foreach (var s in sats)
                     all.AddRange(PassPredictor.Predict(s, qth, t, TimeSpan.FromHours(24), minEl));
-                return all.OrderBy(p => p.Aos).ToList();
+                all.Sort((a, b) => a.Aos.CompareTo(b.Aos));
+                // curve d'elevazione per la linea temporale: ~80 campioni a passaggio
+                var hills = all.Select(p =>
+                {
+                    var step = TimeSpan.FromSeconds(Math.Clamp(p.Duration.TotalSeconds / 80, 5, 60));
+                    var pts = new List<(DateTime, double)>();
+                    for (var u = p.Aos; u < p.Los; u += step) pts.Add((u, Math.Max(0, p.Satellite.Elevation(u, qth))));
+                    pts.Add((p.Los, 0));
+                    return new TimelinePass(p.Satellite.NoradId, p.Satellite.Name, p.Aos, p.Los, p.Tca, p.MaxElDeg, pts.ToArray());
+                }).ToList();
+                return (all, hills);
             }).ContinueWith(task =>
             {
                 if (version != _passesVersion || task.IsFaulted) return;
                 _updatingLists = true;
                 _passRows.Clear();
-                foreach (var p in task.Result) _passRows.Add(new PassRow(p, _set.LocalTimeInTables));
+                var (passes, hills) = task.Result;
+                foreach (var p in passes) _passRows.Add(new PassRow(p, _set.LocalTimeInTables));
+                _timeline = hills;
                 _updatingLists = false;
-                PassesCaption.Text = $"{task.Result.Count} passaggi · orari {(_set.LocalTimeInTables ? "locali" : "UTC")}";
+                PassesCaption.Text = $"{passes.Count} passaggi · orari {(_set.LocalTimeInTables ? "locali" : "UTC")}";
                 foreach (var r in _passRows) r.Update(Now);
             }, TaskScheduler.FromCurrentSynchronizationContext());
             return;
@@ -415,6 +429,7 @@ public partial class MainWindow : Window
             if (_passRows[i].Pass.Los < t) _passRows.RemoveAt(i);
         _updatingLists = false;
         foreach (var r in _passRows) r.Update(t);
+        Timeline.SetData(_timeline, t, _set.SelectedId, _set.LocalTimeInTables);
     }
 
     // ---------------------------------------------------------------------------------------

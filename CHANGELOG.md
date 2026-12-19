@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.1 — 19/12/2026
+
+- Linea temporale dei passaggi sotto la tabella (idea di SkyRoof): una collina per passaggio con
+  l'elevazione nel tempo e il nome al culmine, colori fissi per satellite, linea dell'ora attuale;
+  rotella per l'intervallo (30 min – 24 h), trascinamento nel tempo, doppio clic per tornare
+  all'ora attuale, clic per selezionare il satellite.
+- Corretto: il propagatore SGP4 usava campi interni come appoggio, e il calcolo dei passaggi in
+  background poteva corrompere i risultati mostrati in tempo reale; ora ogni satellite è protetto.
+- Finestra iniziale 1560×1000; radar 280 px; pannello dati su tutta l'altezza disponibile.
+
 ## 0.1.0 — 19/12/2026 — Fase 1, tracker visuale
 
 - Mappa del mondo che si avvolge su se stessa: trascinamento in ogni direzione, zoom con la rotella

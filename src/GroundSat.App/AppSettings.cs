@@ -31,8 +31,8 @@ public sealed class AppSettings
     public bool MapFollow { get; set; }
     public bool MapAllFootprints { get; set; } = true;
 
-    public double WindowWidth { get; set; } = 1440;
-    public double WindowHeight { get; set; } = 900;
+    public double WindowWidth { get; set; } = 1560;
+    public double WindowHeight { get; set; } = 1000;
 
     public GeoPoint Qth => new(QthLat, QthLon, QthAltM / 1000);
 
