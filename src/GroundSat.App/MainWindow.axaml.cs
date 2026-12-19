@@ -15,6 +15,7 @@ using GroundSat.Core.Astro;
 using GroundSat.Core.Geo;
 using GroundSat.Core.Orbit;
 using GroundSat.Core.Cat;
+using GroundSat.Core.Net;
 using GroundSat.Core.Rotator;
 using GroundSat.Core.Tracking;
 
@@ -43,6 +44,13 @@ public partial class MainWindow : Window
     private int _dialSeen;
     private string? _catTxUuid;
     private string _catStatusShown = "";
+    private double _lastRangeRate;
+    private volatile RigSnapshot? _netRig;
+    private volatile RotatorSnapshot? _netRot;
+    private RigctldServer? _rigctld;
+    private RotctldServer? _rotctld;
+    private PstUdpServer? _pstServer;
+    private string _netKey = "";
     private bool _dopUpdating;
     private readonly DispatcherTimer _timer;
 
@@ -94,6 +102,7 @@ public partial class MainWindow : Window
         ShowDopplerButtons(null);
         StartRotator();
         StartCat();
+        StartServers();
 
         _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
         _timer.Tick += (_, _) => Tick();
@@ -311,6 +320,7 @@ public partial class MainWindow : Window
             SatStatus.Text = sat is null ? "NESSUN TLE" : "NON PROPAGABILE";
             Rotator.SetState(double.NaN, double.NaN, false, _rot?.Position?.AzDeg, _rot?.Position?.ElDeg);
             UpdateCat(null, null);
+            _netRig = null;
             return;
         }
         SatName.Text = sat.Name;
@@ -388,6 +398,7 @@ public partial class MainWindow : Window
     /// </summary>
     private void UpdateTransmitterFields(double rangeRateKmS)
     {
+        _lastRangeRate = rangeRateKmS;
         // kHz con separatore delle migliaia, come sul display della radio: 145.925,3
         static string K(double hz) => (hz / 1000).ToString("#,0.0", It);
         var tx = (TxCombo.SelectedItem as TxItem)?.Tx;
@@ -400,6 +411,7 @@ public partial class MainWindow : Window
             FollowDial(eff, rangeRateKmS);
             var r = DopplerPlan.Compute(tx, rangeRateKmS, _dopMode, _satDownHz, _isoRxHz);
             UpdateCat(tx, r);
+            PublishRig(tx, r);
             LDopA.Text = r.RxCorrected ? "RX ↓ kHz" : "RX fisso";
             VDop2.Text = K(r.RxHz);
             LDopB.Text = r.TxHz is null ? "TX ↑" : r.TxCorrected ? "TX ↑ kHz" : "TX fisso";
@@ -408,6 +420,7 @@ public partial class MainWindow : Window
         else
         {
             UpdateCat(null, null);
+            _netRig = null;
             LDopA.Text = "Doppler 145,9";
             VDop2.Text = (-145.9e6 * rangeRateKmS / Doppler.C / 1000).ToString("+0.000;−0.000", It) + " kHz";
             LDopB.Text = "Doppler 435,0";
@@ -462,11 +475,14 @@ public partial class MainWindow : Window
     //  rotore
     // ---------------------------------------------------------------------------------------
 
+    private bool UsesPst => _set.RotatorType == "PstRotator";
+    private string RotWhere => UsesPst ? $"PstRotator {_set.RotatorPstHost}" : _set.RotatorPort;
+
     private RotatorConfig RotConfig() => new()
     {
         HasElevation = _set.RotatorHasElevation,
         MinAzDeg = 0,
-        MaxAzDeg = _set.RotatorMaxAz,
+        MaxAzDeg = UsesPst ? 360 : _set.RotatorMaxAz,   // il fine corsa lo gestisce PstRotator
         ToleranceDeg = _set.RotatorToleranceDeg,
         PrepositionMinutes = _set.RotatorPrepositionMin,
     };
@@ -474,7 +490,8 @@ public partial class MainWindow : Window
     /// <summary>Apre (o riapre, se sono cambiate porta, velocità o tipo) il collegamento al rotore.</summary>
     private void StartRotator()
     {
-        string key = _set.RotatorEnabled ? $"{_set.RotatorPort}|{_set.RotatorBaud}|{_set.RotatorHasElevation}" : "";
+        string key = _set.RotatorEnabled
+            ? $"{_set.RotatorType}|{_set.RotatorPort}|{_set.RotatorBaud}|{_set.RotatorHasElevation}|{_set.RotatorPstHost}|{_set.RotatorPstPort}" : "";
         if (_rotTracker is null) _rotTracker = new RotatorTracker(RotConfig());
         else _rotTracker.Config = RotConfig();
         if (key == _rotKey) return;
@@ -483,20 +500,31 @@ public partial class MainWindow : Window
         _rot?.Dispose();
         _rot = null;
         if (!_set.RotatorEnabled) return;
-        string port = _set.RotatorPort;
-        int baud = _set.RotatorBaud;
-        _rot = new RotatorService(() => new SerialRotatorLink(port, baud), _set.RotatorHasElevation);
+        bool el = _set.RotatorHasElevation;
+        if (UsesPst)
+        {
+            string host = _set.RotatorPstHost;
+            int pport = _set.RotatorPstPort;
+            _rot = new RotatorService(() => new PstRotatorBackend(host, pport, el));
+        }
+        else
+        {
+            string port = _set.RotatorPort;
+            int baud = _set.RotatorBaud;
+            _rot = new RotatorService(() => new SerialRotatorLink(port, baud), el);
+        }
     }
 
     private void UpdateRotator(DateTime t, LookAngles la)
     {
+        _netRot = _rot?.Position is RotatorPosition np ? new RotatorSnapshot(np.AzDeg, np.ElDeg, TrackToggle.IsChecked == true) : null;
         if (_rot is null)
         {
             Rotator.SetStatus("rotore non attivo (Impostazioni › Rotore)", false);
             return;
         }
         bool sim = Math.Abs(_offset.TotalSeconds) >= 1;
-        string where = $"{_set.RotatorPort} · ";
+        string where = $"{RotWhere} · ";
         if (!_rot.Connected || _rot.Position is not RotatorPosition pos)
         {
             Rotator.SetStatus(where + _rot.Status, false);
@@ -638,6 +666,107 @@ public partial class MainWindow : Window
         Tick();
     }
 
+    // ---------------------------------------------------------------------------------------
+    //  server per altri programmi: rigctld, rotctld, UDP di PstRotator
+    // ---------------------------------------------------------------------------------------
+
+    /// <summary>Ponte fra i thread dei server e la finestra: letture dalle istantanee, comandi sul thread UI.</summary>
+    private sealed class Endpoints(MainWindow w) : IRigEndpoint, IRotatorEndpoint
+    {
+        RigSnapshot? IRigEndpoint.Snapshot => w._netRig;
+        RotatorSnapshot? IRotatorEndpoint.Snapshot => w._netRot;
+
+        public bool SetRxHz(long hz)
+        {
+            if (w._netRig is null) return false;
+            Dispatcher.UIThread.Post(() => w.ExternalTune(hz));
+            return true;
+        }
+
+        public bool SetPosition(double azDeg, double? elDeg)
+        {
+            if (w._rot is null) return false;
+            Dispatcher.UIThread.Post(() => w.ExternalMove(azDeg, elDeg));
+            return true;
+        }
+
+        public void Stop() => Dispatcher.UIThread.Post(() => w.OnRotStop(null, new RoutedEventArgs()));
+        public void Park() => Dispatcher.UIThread.Post(() => w.OnPark(null, new RoutedEventArgs()));
+        public void SetTracking(bool on) => Dispatcher.UIThread.Post(() => w.TrackToggle.IsChecked = on);
+    }
+
+    private static readonly Dictionary<CatMode, (string Name, int Passband)> HamlibModes = new()
+    {
+        [CatMode.Usb] = ("USB", 2400), [CatMode.Lsb] = ("LSB", 2400), [CatMode.Cw] = ("CW", 500),
+        [CatMode.Fm] = ("FM", 15000), [CatMode.Am] = ("AM", 8000),
+    };
+
+    private void PublishRig(Transmitter tx, DopplerResult r)
+    {
+        var (rxMode, _) = CatModes.For(tx);
+        var (name, pb) = HamlibModes[rxMode ?? CatMode.Usb];
+        _netRig = new RigSnapshot((long)Math.Round(r.RxHz), r.TxHz is double t ? (long)Math.Round(t) : null, name, pb);
+    }
+
+    /// <summary>Un programma esterno ha sintonizzato: come la manopola della radio.</summary>
+    private void ExternalTune(long hz)
+    {
+        if ((TxCombo.SelectedItem as TxItem)?.Tx is not { } tx) return;
+        var eff = DopplerPlan.Effective(tx, _dopMode);
+        if (eff == DopplerMode.Iso) _isoRxHz = hz;
+        else if (eff == DopplerMode.RxFixed) _satDownHz = hz;
+        else _satDownHz = hz / (1 - _lastRangeRate / Doppler.C);
+        _cat?.Invalidate();
+        Tick();
+    }
+
+    private void ExternalMove(double azDeg, double? elDeg)
+    {
+        if (_rot is null) return;
+        TrackToggle.IsChecked = false;
+        _lastMove = null;
+        double az = _rotTracker?.IntoTravel(azDeg, _rot.Position?.AzDeg ?? 0) ?? azDeg;
+        double? el = _set.RotatorHasElevation ? elDeg : null;
+        _rot.Move(az, el);
+        StatusText.Text = $"Rotore: comando esterno AZ {az:0}°" + (el is double e ? $" EL {e:0}°" : "");
+    }
+
+    private void StartServers()
+    {
+        string key = $"{_set.NetRigctld}|{_set.NetRigctldPort}|{_set.NetRotctld}|{_set.NetRotctldPort}|{_set.NetPstServer}|{_set.NetPstPort}|{_set.NetLocalOnly}|{_set.RotatorMaxAz}|{_set.RotatorType}";
+        if (key == _netKey) return;
+        _netKey = key;
+        StopServers();
+        var ep = new Endpoints(this);
+        bool local = _set.NetLocalOnly;
+        var errors = new List<string>();
+        void Try(string what, int port, Action start)
+        {
+            try { start(); }
+            catch (System.Net.Sockets.SocketException) { errors.Add($"{what} porta {port} già occupata"); }
+        }
+        if (_set.NetRigctld) Try("rigctld", _set.NetRigctldPort, () => _rigctld = new RigctldServer(ep, _set.NetRigctldPort, local));
+        if (_set.NetRotctld)
+        {
+            var lim = new RotatorLimits(0, UsesPst ? 360 : _set.RotatorMaxAz, 0, _set.RotatorHasElevation ? 180 : 90);
+            Try("rotctld", _set.NetRotctldPort, () => _rotctld = new RotctldServer(ep, lim, _set.NetRotctldPort, local));
+        }
+        if (_set.NetPstServer)
+        {
+            if (UsesPst && _set.NetPstPort == _set.RotatorPstPort)
+                errors.Add("UDP PstRotator: porta uguale a quella del PstRotator che comanda il rotore");
+            else Try("UDP PstRotator", _set.NetPstPort, () => _pstServer = new PstUdpServer(ep, _set.NetPstPort, local));
+        }
+        if (errors.Count > 0) StatusText.Text = "Server non avviati: " + string.Join("; ", errors) + ".";
+    }
+
+    private void StopServers()
+    {
+        _rigctld?.Dispose(); _rigctld = null;
+        _rotctld?.Dispose(); _rotctld = null;
+        _pstServer?.Dispose(); _pstServer = null;
+    }
+
     private static string Countdown(TimeSpan d)
     {
         if (d < TimeSpan.Zero) d = TimeSpan.Zero;
@@ -755,6 +884,7 @@ public partial class MainWindow : Window
             if (_set.SelectedId != oldSel) Select(_set.SelectedId);
             StartRotator();
             StartCat();
+            StartServers();
             Map.SetObserver(_set.Qth, QthLabel());
             _passesDirty = true;
             _radarPass = null;
@@ -782,6 +912,7 @@ public partial class MainWindow : Window
         _timer.Stop();
         _rot?.Dispose();
         _cat?.Dispose();
+        StopServers();
         _http.Dispose();
         base.OnClosed(e);
     }

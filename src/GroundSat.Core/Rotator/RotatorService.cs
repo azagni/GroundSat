@@ -11,13 +11,12 @@ namespace GroundSat.Core.Rotator;
 /// </summary>
 public sealed class RotatorService : IDisposable
 {
-    private readonly Func<IRotatorLink> _open;
-    private readonly bool _readElevation;
+    private readonly Func<IRotatorBackend> _open;
     private readonly Thread _thread;
     private readonly ManualResetEventSlim _wake = new(false);
     private readonly object _sync = new();
     private volatile bool _quit;
-    private string? _pending;           // movimento da inviare
+    private (double Az, double? El)? _pending;   // movimento da inviare
     private bool _stopPending;
 
     public RotatorPosition? Position { get; private set; }
@@ -29,9 +28,12 @@ public sealed class RotatorService : IDisposable
     /// <param name="open">Apre il collegamento (es. porta seriale); chiamato di nuovo dopo un errore.</param>
     /// <param name="readElevation">Legge con <c>C2</c> (azimut+elevazione) invece che con <c>C</c>.</param>
     public RotatorService(Func<IRotatorLink> open, bool readElevation)
+        : this(() => new Gs232Backend(open(), readElevation)) { }
+
+    /// <param name="open">Apre il rotore (GS-232, PstRotator…); chiamato di nuovo dopo un errore.</param>
+    public RotatorService(Func<IRotatorBackend> open)
     {
         _open = open;
-        _readElevation = readElevation;
         _thread = new Thread(Run) { IsBackground = true, Name = "GroundSat rotore" };
         _thread.Start();
     }
@@ -39,7 +41,7 @@ public sealed class RotatorService : IDisposable
     /// <summary>Chiede un movimento (gradi); l'ARCO e l'ERC-M accettano l'azimut fino a 450.</summary>
     public void Move(double azDeg, double? elDeg)
     {
-        lock (_sync) _pending = Gs232.Move(azDeg, elDeg);
+        lock (_sync) _pending = (azDeg, elDeg);
         _wake.Set();
     }
 
@@ -52,7 +54,7 @@ public sealed class RotatorService : IDisposable
 
     private void Run()
     {
-        IRotatorLink? link = null;
+        IRotatorBackend? link = null;
         while (!_quit)
         {
             try
@@ -65,21 +67,20 @@ public sealed class RotatorService : IDisposable
                     Status = "collegato";
                 }
 
-                string? cmd;
+                (double Az, double? El)? cmd;
                 bool stop;
                 lock (_sync) { cmd = _pending; stop = _stopPending; _pending = null; _stopPending = false; }
-                if (stop) Send(link, Gs232.Stop);
-                else if (cmd is not null) Send(link, cmd);
+                if (stop) Sent(link.Stop());
+                else if (cmd is { } c) Sent(link.Move(c.Az, c.El));
 
-                string? reply = link.Exchange(_readElevation ? Gs232.ReadBoth : Gs232.ReadAz, true);
-                if (Gs232.TryParse(reply, out var pos))
+                if (link.Read() is RotatorPosition pos)
                 {
-                    Position = _readElevation ? pos : pos with { ElDeg = null };
+                    Position = pos;
                     Status = "collegato";
                 }
-                else Status = "risposta non riconosciuta: " + reply;
+                else Status = "risposta non riconosciuta: " + link.LastReply;
             }
-            catch (Exception ex) when (ex is IOException or TimeoutException or UnauthorizedAccessException or InvalidOperationException or ArgumentException)
+            catch (Exception ex) when (ex is IOException or TimeoutException or UnauthorizedAccessException or InvalidOperationException or ArgumentException or System.Net.Sockets.SocketException)
             {
                 Connected = false;
                 Position = null;
@@ -103,9 +104,8 @@ public sealed class RotatorService : IDisposable
         Connected = false;
     }
 
-    private void Send(IRotatorLink link, string cmd)
+    private void Sent(string cmd)
     {
-        link.Exchange(cmd, false);
         LastCommand = cmd;
         LastCommandUtc = DateTime.UtcNow;
         Thread.Sleep(100); // un attimo all'interfaccia prima della lettura

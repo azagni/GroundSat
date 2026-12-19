@@ -4,7 +4,7 @@
         x:Class="GroundSat.App.SettingsWindow"
         Icon="avares://GroundSat/Assets/Icon/groundsat.ico"
         Title="GroundSat · Impostazioni"
-        Width="480" Height="640" CanResize="False"
+        Width="480" Height="700" CanResize="False"
         WindowStartupLocation="CenterOwner">
 
   <!-- etichette 170, campi 240, righe 36, margine 16 -->
@@ -91,20 +91,35 @@
       <StackPanel Spacing="12">
         <Border Classes="panel">
           <StackPanel Spacing="4">
-            <TextBlock Classes="title" Text="ROTORE GS-232" Margin="0,0,0,6" />
-            <Grid ColumnDefinitions="170,*" RowDefinitions="36,36,36,36">
+            <TextBlock Classes="title" Text="ROTORE" Margin="0,0,0,6" />
+            <Grid ColumnDefinitions="170,*" RowDefinitions="36,36,36,36,36,36">
               <TextBlock Classes="label" Text="Collegamento" />
               <CheckBox Grid.Column="1" x:Name="RotEnabledBox" Content="attivo" />
 
-              <TextBlock Grid.Row="1" Classes="label" Text="Porta" />
-              <ComboBox Grid.Row="1" Grid.Column="1" x:Name="RotPortBox" HorizontalAlignment="Stretch" VerticalAlignment="Center" />
+              <TextBlock Grid.Row="1" Classes="label" Text="Controller" />
+              <ComboBox Grid.Row="1" Grid.Column="1" x:Name="RotTypeBox" HorizontalAlignment="Stretch" VerticalAlignment="Center"
+                        SelectionChanged="OnRotTypeChanged">
+                <ComboBoxItem Content="GS-232 su porta seriale" />
+                <ComboBoxItem Content="PstRotator (UDP Control)" />
+              </ComboBox>
 
-              <TextBlock Grid.Row="2" Classes="label" Text="Velocità (baud)" />
-              <TextBox Grid.Row="2" Grid.Column="1" x:Name="RotBaudBox" VerticalAlignment="Center"
+              <TextBlock Grid.Row="2" Classes="label" Text="Porta" />
+              <ComboBox Grid.Row="2" Grid.Column="1" x:Name="RotPortBox" HorizontalAlignment="Stretch" VerticalAlignment="Center" />
+
+              <TextBlock Grid.Row="3" Classes="label" Text="Velocità (baud)" />
+              <TextBox Grid.Row="3" Grid.Column="1" x:Name="RotBaudBox" VerticalAlignment="Center"
                        ToolTip.Tip="Irrilevante sulle porte USB CDC come l'ARCO; per l'ERC-M quella impostata nell'interfaccia" />
 
-              <TextBlock Grid.Row="3" Classes="label" Text="Elevazione" />
-              <CheckBox Grid.Row="3" Grid.Column="1" x:Name="RotElBox" Content="il rotore muove anche l'elevazione"
+              <TextBlock Grid.Row="4" Classes="label" Text="PstRotator (host : porta)" />
+              <Grid Grid.Row="4" Grid.Column="1" ColumnDefinitions="*,8,80">
+                <TextBox x:Name="RotPstHostBox" VerticalAlignment="Center"
+                         ToolTip.Tip="PC dove gira PstRotator (127.0.0.1 se è questo); in PstRotator attivare Setup › UDP Control" />
+                <TextBox Grid.Column="2" x:Name="RotPstPortBox" VerticalAlignment="Center"
+                         ToolTip.Tip="Porta UDP Control di PstRotator (12000); le risposte arrivano sulla successiva" />
+              </Grid>
+
+              <TextBlock Grid.Row="5" Classes="label" Text="Elevazione" />
+              <CheckBox Grid.Row="5" Grid.Column="1" x:Name="RotElBox" Content="il rotore muove anche l'elevazione"
                         ToolTip.Tip="ERC-M o G-5500: comandi W/C2. Spento per l'ARCO solo azimut: comandi M/C" />
             </Grid>
           </StackPanel>
@@ -184,6 +199,39 @@
           </StackPanel>
         </Border>
         <TextBlock x:Name="CatHint" FontSize="11" Foreground="{StaticResource GsDim}" TextWrapping="Wrap" />
+      </StackPanel>
+    </TabItem>
+
+    <!-- server per altri programmi -->
+    <TabItem Header="Rete" FontSize="15">
+      <StackPanel Spacing="12">
+        <Border Classes="panel">
+          <StackPanel Spacing="4">
+            <TextBlock Classes="title" Text="SERVER PER ALTRI PROGRAMMI" Margin="0,0,0,6" />
+            <Grid ColumnDefinitions="170,*,8,80" RowDefinitions="36,36,36,36">
+              <TextBlock Classes="label" Text="rigctld (radio)" />
+              <CheckBox Grid.Column="1" x:Name="NetRigBox" Content="attivo"
+                        ToolTip.Tip="Hamlib NET rigctl: SDR++, SDR Console, WSJT-X… leggono la frequenza RX corretta per il Doppler e, sintonizzando, scelgono dove ascoltare nel transponder" />
+              <TextBox Grid.Column="3" x:Name="NetRigPortBox" VerticalAlignment="Center" />
+
+              <TextBlock Grid.Row="1" Classes="label" Text="rotctld (rotore)" />
+              <CheckBox Grid.Row="1" Grid.Column="1" x:Name="NetRotBox" Content="attivo"
+                        ToolTip.Tip="Hamlib NET rotctl: Gpredict, Look4Sat… leggono e muovono il rotore di GroundSat (spegne TRACK)" />
+              <TextBox Grid.Row="1" Grid.Column="3" x:Name="NetRotPortBox" VerticalAlignment="Center" />
+
+              <TextBlock Grid.Row="2" Classes="label" Text="UDP come PstRotator" />
+              <CheckBox Grid.Row="2" Grid.Column="1" x:Name="NetPstBox" Content="attivo"
+                        ToolTip.Tip="I programmi che comandano PstRotator via UDP comandano il rotore di GroundSat: AZIMUTH, ELEVATION, STOP, PARK, TRACK, AZ?, EL?, MODE?" />
+              <TextBox Grid.Row="2" Grid.Column="3" x:Name="NetPstPortBox" VerticalAlignment="Center" />
+
+              <TextBlock Grid.Row="3" Classes="label" Text="Accesso" />
+              <CheckBox Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="3" x:Name="NetLocalBox" Content="solo da questo PC"
+                        ToolTip.Tip="Spento: anche dagli altri PC della rete locale (Windows può chiedere il permesso del firewall)" />
+            </Grid>
+          </StackPanel>
+        </Border>
+        <TextBlock FontSize="11" Foreground="{StaticResource GsDim}" TextWrapping="Wrap"
+                   Text="I server sono spenti di predefinito. La trasmissione (PTT) e l'uplink non si comandano da fuori. Le porte standard sono 4532 (rigctld), 4533 (rotctld) e 12000 (PstRotator, risposte sulla 12001)." />
       </StackPanel>
     </TabItem>
    </TabControl>

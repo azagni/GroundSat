@@ -32,8 +32,12 @@ public sealed class AppSettings
     /// <summary>Strategia Doppler scelta dall'operatore (Full, RxFixed, TxFixed, Iso).</summary>
     public string DopplerMode { get; set; } = "Full";
 
-    // rotore GS-232 (ARCO, ERC-M, Yaesu…)
+    // rotore GS-232 (ARCO, ERC-M, Yaesu…) o attraverso PstRotator
     public bool RotatorEnabled { get; set; }
+    /// <summary>Gs232 (porta seriale) o PstRotator (UDP Control).</summary>
+    public string RotatorType { get; set; } = "Gs232";
+    public string RotatorPstHost { get; set; } = "127.0.0.1";
+    public int RotatorPstPort { get; set; } = 12000;
     public string RotatorPort { get; set; } = "COM3";
     public int RotatorBaud { get; set; } = 9600;
     /// <summary>Il rotore muove anche l'elevazione (ERC-M); falso per l'ARCO solo azimut.</summary>
@@ -59,6 +63,16 @@ public sealed class AppSettings
     public bool CatFollowDial { get; set; } = true;
     /// <summary>Imposta anche i modi (USB/LSB/FM/CW) al cambio di trasmettitore.</summary>
     public bool CatSetModes { get; set; } = true;
+
+    // server per altri programmi (fase 4)
+    public bool NetRigctld { get; set; }
+    public int NetRigctldPort { get; set; } = 4532;
+    public bool NetRotctld { get; set; }
+    public int NetRotctldPort { get; set; } = 4533;
+    public bool NetPstServer { get; set; }
+    public int NetPstPort { get; set; } = 12000;
+    /// <summary>I server accettano solo connessioni da questo PC.</summary>
+    public bool NetLocalOnly { get; set; } = true;
 
     // vista della mappa, ritrovata alla riapertura
     public double MapCenterLon { get; set; } = double.NaN;

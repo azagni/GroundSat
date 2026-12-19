@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.4.0 — 19/12/2026 · fase 4: server e PstRotator
+
+- Server compatibile **rigctld** di Hamlib (TCP 4532): gli altri programmi leggono la frequenza RX
+  già corretta per il Doppler, il modo, lo split e il TX; sintonizzando da fuori (`F`) si sceglie
+  dove ascoltare nel transponder, come con la manopola. PTT e uplink non si comandano da fuori.
+  Risposte ricalcate su rigctld 4.7 e provate con il client Hamlib vero (`rigctld -m 2`,
+  NET rigctl), compreso il `dump_state` con la chiusura `done`.
+- Server compatibile **rotctld** (TCP 4533): `p`, `P`, `S`, `K` con i limiti del rotore;
+  un movimento chiesto da fuori spegne TRACK.
+- Server **UDP come PstRotator** (porta 12000, risposte sulla 12001): AZIMUTH, ELEVATION, STOP,
+  PARK, TRACK, AZ?, EL?, MODE?, dal manuale di PstRotator («UDP Control»).
+- Rotore **attraverso PstRotator**: nuovo controller nella scheda Rotore, GroundSat manda azimut ed
+  elevazione all'UDP Control di PstRotator e legge la posizione con AZ?/EL?, così pilota ogni
+  rotore che PstRotator conosce.
+- Nuova scheda «Rete» nelle Impostazioni (server spenti di predefinito, accesso solo da questo PC
+  o dalla rete locale); avviso se una porta è già occupata.
+
 ## 0.3.0 — 19/12/2026 · fase 3: CAT
 
 - Controllo della radio con scelta fra Icom IC-7000 (predefinita), Kenwood TS-2000 e Icom IC-9700,

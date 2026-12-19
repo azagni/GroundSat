@@ -59,6 +59,17 @@ public partial class SettingsWindow : Window
         RotPortBox.SelectedItem = settings.RotatorPort;
         RotBaudBox.Text = settings.RotatorBaud.ToString(CultureInfo.InvariantCulture);
         RotElBox.IsChecked = settings.RotatorHasElevation;
+        RotTypeBox.SelectedIndex = settings.RotatorType == "PstRotator" ? 1 : 0;
+        RotPstHostBox.Text = settings.RotatorPstHost;
+        RotPstPortBox.Text = settings.RotatorPstPort.ToString(CultureInfo.InvariantCulture);
+        ShowRotType();
+        NetRigBox.IsChecked = settings.NetRigctld;
+        NetRigPortBox.Text = settings.NetRigctldPort.ToString(CultureInfo.InvariantCulture);
+        NetRotBox.IsChecked = settings.NetRotctld;
+        NetRotPortBox.Text = settings.NetRotctldPort.ToString(CultureInfo.InvariantCulture);
+        NetPstBox.IsChecked = settings.NetPstServer;
+        NetPstPortBox.Text = settings.NetPstPort.ToString(CultureInfo.InvariantCulture);
+        NetLocalBox.IsChecked = settings.NetLocalOnly;
         RotMaxAzBox.Text = F(settings.RotatorMaxAz, "0");
         RotTolBox.Text = F(settings.RotatorToleranceDeg, "0.#");
         RotPreBox.Text = F(settings.RotatorPrepositionMin, "0.#");
@@ -177,6 +188,25 @@ public partial class SettingsWindow : Window
         }
     }
 
+    private bool PstSelected => RotTypeBox.SelectedIndex == 1;
+
+    private void OnRotTypeChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (RotPortBox is null) return;
+        ShowRotType();
+    }
+
+    /// <summary>Con PstRotator la porta seriale e il fine corsa li gestisce lui.</summary>
+    private void ShowRotType()
+    {
+        bool pst = PstSelected;
+        RotPortBox.IsEnabled = RotBaudBox.IsEnabled = !pst;
+        RotPstHostBox.IsEnabled = RotPstPortBox.IsEnabled = pst;
+        RotMaxAzBox.IsEnabled = !pst;
+    }
+
+    private static bool TryPort(string? text, out int port) => int.TryParse(text, out port) && port is > 0 and < 65535;
+
     private RadioModel SelectedRadio => CatRadioBox.SelectedIndex >= 0 ? (RadioModel)CatRadioBox.SelectedIndex : RadioModel.Ic7000;
 
     /// <summary>Scelta un'altra radio: velocità e indirizzo CI-V tornano ai valori di fabbrica.</summary>
@@ -215,6 +245,10 @@ public partial class SettingsWindow : Window
         else if (!TryNum(RotPreBox.Text, out double pre) || pre < 0 || pre > 30) err = "Rotore: anticipo tra 0 e 30 minuti.";
         else if (!TryNum(RotParkAzBox.Text, out double parkAz) || parkAz < 0 || parkAz > maxAz) err = "Rotore: azimut di parcheggio fuori corsa.";
         else if (!TryNum(RotParkElBox.Text, out double parkEl) || parkEl < 0 || parkEl > 90) err = "Rotore: elevazione di parcheggio tra 0 e 90°.";
+        else if (PstSelected && string.IsNullOrWhiteSpace(RotPstHostBox.Text)) err = "Rotore: indirizzo di PstRotator mancante.";
+        else if (!TryPort(RotPstPortBox.Text, out int pstPort)) err = "Rotore: porta UDP di PstRotator non valida.";
+        else if (!TryPort(NetRigPortBox.Text, out int rigPort) || !TryPort(NetRotPortBox.Text, out int rotPort) || !TryPort(NetPstPortBox.Text, out int netPstPort))
+            err = "Rete: porta non valida (1-65534).";
         else if (!int.TryParse(CatBaudBox.Text, out int catBaud) || catBaud < 300) err = "Radio: velocità non valida.";
         else if (SelectedRadio != RadioModel.Ts2000 && !byte.TryParse(CatCivBox.Text, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out _))
             err = "Radio: indirizzo CI-V esadecimale (es. 70, A2).";
@@ -235,6 +269,16 @@ public partial class SettingsWindow : Window
             _set.RotatorPort = RotPortBox.SelectedItem as string ?? _set.RotatorPort;
             _set.RotatorBaud = baud;
             _set.RotatorHasElevation = RotElBox.IsChecked == true;
+            _set.RotatorType = PstSelected ? "PstRotator" : "Gs232";
+            _set.RotatorPstHost = (RotPstHostBox.Text ?? "").Trim();
+            _set.RotatorPstPort = pstPort;
+            _set.NetRigctld = NetRigBox.IsChecked == true;
+            _set.NetRigctldPort = rigPort;
+            _set.NetRotctld = NetRotBox.IsChecked == true;
+            _set.NetRotctldPort = rotPort;
+            _set.NetPstServer = NetPstBox.IsChecked == true;
+            _set.NetPstPort = netPstPort;
+            _set.NetLocalOnly = NetLocalBox.IsChecked == true;
             _set.RotatorMaxAz = maxAz;
             _set.RotatorToleranceDeg = tol;
             _set.RotatorPrepositionMin = pre;
