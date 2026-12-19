@@ -12,10 +12,11 @@
     Griglia di impaginazione (misure fisse, tutte multiple di 4):
       margine esterno 12, spazio fra pannelli 12;
       colonna destra 380 sia nella fascia della mappa sia in quella in basso;
-      fascia bassa 330 (tabella + linea temporale 120), intestazione 44, piede 20;
-      radar 280.
+      fascia bassa 330 (tabella + linea temporale 150), intestazione 44;
+      radar 240. I messaggi compaiono per 10 s in basso a sinistra sulla mappa.
+      Con l'SDR acceso la colonna sinistra è divisa 3:1 fra mappa e cascata (mappa −25%).
   -->
-  <Grid Margin="12" RowDefinitions="44,12,*,12,330,8,20">
+  <Grid Margin="12" RowDefinitions="44,12,*,12,330">
 
     <!-- ===================== intestazione ===================== -->
     <Grid Grid.Row="0" ColumnDefinitions="380,*,380">
@@ -38,14 +39,15 @@
                      Foreground="{StaticResource GsGreen}" HorizontalAlignment="Right" />
           <TextBlock x:Name="LocalClockText" FontSize="11" Foreground="{StaticResource GsDim}" HorizontalAlignment="Right" />
         </StackPanel>
-        <Button Classes="pill" Content="SDR" Click="OnSdr"
-                ToolTip.Tip="Spettro e cascata del downlink con il Doppler corretto (Airspy R2 / Mini)" />
+        <ToggleButton x:Name="SdrToggle" Classes="pill" Content="SDR" IsCheckedChanged="OnSdrToggle"
+                      ToolTip.Tip="Cascata del downlink con il Doppler corretto, sotto la mappa (Impostazioni › SDR)" />
         <Button Classes="pill" Content="Impostazioni" Click="OnSettings" />
       </StackPanel>
     </Grid>
 
     <!-- ===================== mappa + colonna destra ===================== -->
     <Grid Grid.Row="2" ColumnDefinitions="*,12,380">
+     <Grid x:Name="LeftColumn" RowDefinitions="*,0,0">
       <Border Classes="panel" Padding="0" ClipToBounds="True">
         <Grid>
           <c:WorldMap x:Name="Map" />
@@ -62,13 +64,55 @@
                           ToolTip.Tip="Footprint di tutti i satelliti / solo del selezionato" />
           </StackPanel>
 
+          <!-- suggerimento d'uso; al suo posto, per 10 s, l'ultimo messaggio del programma -->
           <Border HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="10" Padding="8,3"
-                  Background="#b0101318" CornerRadius="4">
-            <TextBlock FontSize="11" Foreground="{StaticResource GsDim}"
-                       Text="Trascina per spostare · rotella: zoom · doppio clic: tutto il mondo · frecce: sposta" />
+                  Background="#d0101318" CornerRadius="4">
+            <Panel>
+              <TextBlock x:Name="HintText" FontSize="11" Foreground="{StaticResource GsDim}"
+                         Text="Trascina per spostare · rotella: zoom · doppio clic: tutto il mondo · frecce: sposta" />
+              <TextBlock x:Name="StatusText" FontSize="12" Foreground="{StaticResource GsText}" IsVisible="False"
+                         TextTrimming="CharacterEllipsis" />
+            </Panel>
           </Border>
         </Grid>
       </Border>
+
+      <!-- cascata SDR: una sola, ampiezza regolabile, segnale del satellite fermo al centro -->
+      <Border x:Name="SdrPanel" Grid.Row="2" Classes="panel" Padding="12,8,12,10" IsVisible="False">
+        <Grid RowDefinitions="24,6,*">
+          <Grid ColumnDefinitions="Auto,12,*,16,Auto,8,112,16,Auto,8,100,8,52,16,Auto,8,80,8,28,16,Auto">
+            <TextBlock Classes="title" Text="SDR" VerticalAlignment="Center" />
+            <TextBlock x:Name="SdrCaption" Grid.Column="2" FontSize="12" Foreground="{StaticResource GsDim}"
+                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            <TextBlock Grid.Column="4" Classes="label" Text="Modo" />
+            <ComboBox x:Name="SdrModeBox" Grid.Column="6" Height="24" MinHeight="24" FontSize="12" Padding="8,0"
+                      HorizontalAlignment="Stretch" VerticalAlignment="Center" SelectionChanged="OnSdrMode"
+                      ToolTip.Tip="Auto: il modo del trasmettitore SatNOGS. Una scelta a mano vale per questo trasmettitore e si ricorda">
+              <ComboBoxItem x:Name="SdrModeAuto" Content="Auto" Tag="" />
+              <ComboBoxItem Content="USB" Tag="Usb" />
+              <ComboBoxItem Content="LSB" Tag="Lsb" />
+              <ComboBoxItem Content="CW" Tag="Cw" />
+              <ComboBoxItem Content="FM" Tag="Fm" />
+            </ComboBox>
+            <TextBlock Grid.Column="8" Classes="label" Text="Ampiezza" />
+            <Slider x:Name="SdrSpanSlider" Grid.Column="10" Minimum="0" Maximum="9" TickFrequency="1"
+                    IsSnapToTickEnabled="True" VerticalAlignment="Center" Margin="0,-10"
+                    ValueChanged="OnSdrSpan" />
+            <TextBlock x:Name="SdrSpanText" Grid.Column="12" Classes="label" Foreground="{StaticResource GsText}"
+                       HorizontalAlignment="Right" />
+            <TextBlock Grid.Column="14" Classes="label" Text="Guadagno" />
+            <Slider x:Name="SdrGainSlider" Grid.Column="16" Minimum="0" Maximum="21" TickFrequency="1"
+                    IsSnapToTickEnabled="True" VerticalAlignment="Center" Margin="0,-10"
+                    ValueChanged="OnSdrGain" />
+            <TextBlock x:Name="SdrGainText" Grid.Column="18" Classes="label" Foreground="{StaticResource GsText}"
+                       HorizontalAlignment="Right" />
+            <Button x:Name="SdrStartButton" Grid.Column="20" Classes="pill small" Content="START" MinWidth="64"
+                    Click="OnSdrStartStop" />
+          </Grid>
+          <c:WaterfallView x:Name="Waterfall" Grid.Row="2" RangeDb="45" ShowSpectrum="False" />
+        </Grid>
+      </Border>
+     </Grid>
 
       <Grid Grid.Column="2" RowDefinitions="240,12,*">
         <!-- radar -->
@@ -122,26 +166,26 @@
     <!-- ===================== passaggi + dati ===================== -->
     <Grid Grid.Row="4" ColumnDefinitions="*,12,380">
       <Border Classes="panel">
-        <Grid RowDefinitions="Auto,8,Auto,4,*,8,150">
+        <Grid RowDefinitions="Auto,6,Auto,2,*,8,150">
           <Grid ColumnDefinitions="*,Auto">
             <TextBlock Classes="title" Text="PROSSIMI PASSAGGI · PREFERITI · 24 ORE" />
             <TextBlock x:Name="PassesCaption" Grid.Column="1" FontSize="12" Foreground="{StaticResource GsDim}" />
           </Grid>
           <!-- intestazione: stesse colonne delle righe (margine 6 = padding delle righe) -->
-          <Grid Grid.Row="2" Margin="6,0" ColumnDefinitions="190,72,84,84,72,72,132,*">
-            <TextBlock Classes="label" Text="Satellite" />
-            <TextBlock Grid.Column="1" Classes="label" Text="Data" />
-            <TextBlock Grid.Column="2" Classes="label" Text="AOS" />
-            <TextBlock Grid.Column="3" Classes="label" Text="LOS" />
-            <TextBlock Grid.Column="4" Classes="label" Text="Durata" />
-            <TextBlock Grid.Column="5" Classes="label" Text="Max el." />
-            <TextBlock Grid.Column="6" Classes="label" Text="Az AOS → LOS" />
-            <TextBlock Grid.Column="7" Classes="label" Text="Stato" />
+          <Grid Grid.Row="2" Margin="6,0" ColumnDefinitions="176,64,76,76,64,64,120,*">
+            <TextBlock Classes="label small" Text="Satellite" />
+            <TextBlock Grid.Column="1" Classes="label small" Text="Data" />
+            <TextBlock Grid.Column="2" Classes="label small" Text="AOS" />
+            <TextBlock Grid.Column="3" Classes="label small" Text="LOS" />
+            <TextBlock Grid.Column="4" Classes="label small" Text="Durata" />
+            <TextBlock Grid.Column="5" Classes="label small" Text="Max el." />
+            <TextBlock Grid.Column="6" Classes="label small" Text="Az AOS → LOS" />
+            <TextBlock Grid.Column="7" Classes="label small" Text="Stato" />
           </Grid>
-          <ListBox x:Name="PassList" Grid.Row="4" SelectionChanged="OnPassSelection">
+          <ListBox x:Name="PassList" Grid.Row="4" Classes="compact" SelectionChanged="OnPassSelection">
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="app:PassRow">
-                <Grid ColumnDefinitions="190,72,84,84,72,72,132,*">
+                <Grid ColumnDefinitions="176,64,76,76,64,64,120,*">
                   <TextBlock Classes="cell" Text="{Binding Name}" Foreground="{Binding NameBrush}" FontWeight="{Binding NameWeight}" TextTrimming="CharacterEllipsis" />
                   <TextBlock Grid.Column="1" Classes="cell" Text="{Binding Date}" Foreground="{StaticResource GsDim}" />
                   <TextBlock Grid.Column="2" Classes="cell" Text="{Binding Aos}" FontFamily="{StaticResource GsMono}" />
@@ -226,12 +270,6 @@
           </Grid>
         </Grid>
       </Border>
-    </Grid>
-
-    <!-- ===================== piede ===================== -->
-    <Grid Grid.Row="6" ColumnDefinitions="*,Auto">
-      <TextBlock x:Name="StatusText" FontSize="12" Foreground="{StaticResource GsDim}" VerticalAlignment="Center" />
-      <TextBlock x:Name="TleStatusText" Grid.Column="1" FontSize="12" Foreground="{StaticResource GsDim}" VerticalAlignment="Center" />
     </Grid>
   </Grid>
 </Window>

@@ -70,6 +70,10 @@ public partial class SettingsWindow : Window
         NetPstBox.IsChecked = settings.NetPstServer;
         NetPstPortBox.Text = settings.NetPstPort.ToString(CultureInfo.InvariantCulture);
         NetLocalBox.IsChecked = settings.NetLocalOnly;
+        SelectTag(SdrSourceBox, settings.SdrSource);
+        SelectTag(SdrRateBox, settings.SdrSampleRate.ToString(CultureInfo.InvariantCulture));
+        SelectTag(SdrGainModeBox, settings.SdrGainMode);
+        SdrBiasBox.IsChecked = settings.SdrBiasTee;
         RotMaxAzBox.Text = F(settings.RotatorMaxAz, "0");
         RotTolBox.Text = F(settings.RotatorToleranceDeg, "0.#");
         RotPreBox.Text = F(settings.RotatorPrepositionMin, "0.#");
@@ -85,6 +89,7 @@ public partial class SettingsWindow : Window
         CatBaudBox.Text = settings.CatBaud.ToString(CultureInfo.InvariantCulture);
         CatCivBox.Text = settings.CatCivAddress;
         CatStepBox.Text = settings.CatStepHz.ToString(CultureInfo.InvariantCulture);
+        CatTxStepBox.Text = settings.CatTxStepHz.ToString(CultureInfo.InvariantCulture);
         CatDialBox.IsChecked = settings.CatFollowDial;
         CatModesBox.IsChecked = settings.CatSetModes;
         ShowCatHint();
@@ -253,6 +258,7 @@ public partial class SettingsWindow : Window
         else if (SelectedRadio != RadioModel.Ts2000 && !byte.TryParse(CatCivBox.Text, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out _))
             err = "Radio: indirizzo CI-V esadecimale (es. 70, A2).";
         else if (!int.TryParse(CatStepBox.Text, out int catStep) || catStep < 1 || catStep > 1000) err = "Radio: passo tra 1 e 1000 Hz.";
+        else if (!int.TryParse(CatTxStepBox.Text, out int catTxStep) || catTxStep < 1 || catTxStep > 1000) err = "Radio: passo TX tra 1 e 1000 Hz.";
         else
         {
             _set.Callsign = (CallBox.Text ?? "").Trim().ToUpperInvariant();
@@ -290,8 +296,13 @@ public partial class SettingsWindow : Window
             _set.CatBaud = catBaud;
             if (SelectedRadio != RadioModel.Ts2000) _set.CatCivAddress = (CatCivBox.Text ?? "").Trim().ToUpperInvariant();
             _set.CatStepHz = catStep;
+            _set.CatTxStepHz = catTxStep;
             _set.CatFollowDial = CatDialBox.IsChecked == true;
             _set.CatSetModes = CatModesBox.IsChecked == true;
+            _set.SdrSource = TagOf(SdrSourceBox) ?? _set.SdrSource;
+            if (int.TryParse(TagOf(SdrRateBox), out int rate)) _set.SdrSampleRate = rate;
+            _set.SdrGainMode = TagOf(SdrGainModeBox) ?? _set.SdrGainMode;
+            _set.SdrBiasTee = SdrBiasBox.IsChecked == true;
             Close(true);
             return;
         }
@@ -300,4 +311,13 @@ public partial class SettingsWindow : Window
     }
 
     private void OnCancel(object? sender, RoutedEventArgs e) => Close(false);
+
+    private static void SelectTag(ComboBox box, string tag)
+    {
+        foreach (var o in box.Items)
+            if (o is ComboBoxItem i && (string?)i.Tag == tag) { box.SelectedItem = i; return; }
+        box.SelectedIndex = 0;
+    }
+
+    private static string? TagOf(ComboBox box) => (box.SelectedItem as ComboBoxItem)?.Tag as string;
 }

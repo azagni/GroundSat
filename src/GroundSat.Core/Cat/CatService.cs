@@ -19,6 +19,14 @@ public sealed class CatOptions
     public int StepHz { get; init; } = 10;
     /// <summary>Scarto fra RX letto e RX scritto oltre il quale si considera mossa la manopola.</summary>
     public int DialToleranceHz { get; init; } = 50;
+    /// <summary>
+    /// Solo radio half duplex (IC-7000): il VFO B si scrive solo selezionandolo, e per quell'istante
+    /// la radio riceve sul TX e lo mostra. Il TX si riscrive quindi solo quando si è spostato di
+    /// almeno tanto (uplink SSB/CW); in FM vale <see cref="HalfDuplexTxStepFmHz"/>.
+    /// </summary>
+    public int HalfDuplexTxStepHz { get; init; } = 50;
+    /// <summary>Come sopra per l'uplink FM, che tollera molto di più.</summary>
+    public int HalfDuplexTxStepFmHz { get; init; } = 500;
     /// <summary>Imposta anche i modi (USB/LSB/FM/CW) al cambio di trasmettitore.</summary>
     public bool SetModes { get; init; } = true;
 }
@@ -168,7 +176,9 @@ public sealed class CatService : IDisposable
             long tx = Round(txHz);
             CatMode? txMode = _opt.SetModes ? t.TxMode : null;
             bool txModeDue = txMode is not null && _txModeSet != txMode;
-            if (txW is null || Math.Abs(tx - txW.Value) >= _opt.StepHz || txModeDue)
+            int txStep = Radios.FullDuplex(_drv.Model) ? _opt.StepHz
+                       : Math.Max(_opt.StepHz, t.TxMode == CatMode.Fm ? _opt.HalfDuplexTxStepFmHz : _opt.HalfDuplexTxStepHz);
+            if (txW is null || Math.Abs(tx - txW.Value) >= txStep || txModeDue)
             {
                 _drv.SetTx(port, tx, txModeDue ? txMode : null);
                 lock (_sync) { _txWritten = tx; if (txModeDue) _txModeSet = txMode; }

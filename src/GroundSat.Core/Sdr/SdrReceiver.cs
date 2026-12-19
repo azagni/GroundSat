@@ -35,6 +35,9 @@ public sealed class SdrReceiver : IDisposable
         set => _nco.OffsetHz = value;
     }
 
+    /// <param name="source">Sorgente dei campioni I/Q (ne diventa proprietario: la chiude con Dispose).</param>
+    /// <param name="zoomRate">Frequenza di campionamento voluta per lo zoom (si arrotonda al decimatore intero).</param>
+    /// <param name="zoomFft">Righe dello spettro dello zoom (potenza di 2).</param>
     /// <param name="wideBinHz">Risoluzione voluta dello spettro largo (la FFT è la potenza di 2 più vicina).</param>
     public SdrReceiver(ISdrSource source, double zoomRate = 48000, int zoomFft = 2048, double wideBinHz = 300)
     {

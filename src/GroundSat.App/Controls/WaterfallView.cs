@@ -53,6 +53,8 @@ public sealed class WaterfallView : Control
     public double RangeDb { get; set; } = 50;
     /// <summary>Scala in kHz relativi al centro (zoom) invece che in MHz assoluti.</summary>
     public bool RelativeScale { get; set; }
+    /// <summary>Spettro dell'ultima riga sopra la cascata (spento: solo cascata e scala).</summary>
+    public bool ShowSpectrum { get; set; } = true;
     /// <summary>Frequenza assoluta della sintonia e larghezza della banda passante (NaN = nessuna).</summary>
     public double MarkerHz { get; set; } = double.NaN;
     public double MarkerWidthHz { get; set; }
@@ -134,7 +136,7 @@ public sealed class WaterfallView : Control
     {
         double w = Bounds.Width, h = Bounds.Height;
         if (w < 20 || h < 40) return;
-        double specH = Math.Round((h - ScaleH) * 0.32);
+        double specH = ShowSpectrum ? Math.Round((h - ScaleH) * 0.32) : 0;
         double wfY = ScaleH + specH, wfH = h - wfY;
         ctx.FillRectangle(Face, new Rect(0, 0, w, h));
 
@@ -152,7 +154,7 @@ public sealed class WaterfallView : Control
                 double rel = Math.Round((f - CenterHz) / step) * step;
                 string s = RelativeScale
                     ? (rel / 1000).ToString("+0.#;−0.#;0", It)
-                    : (f / 1e6).ToString(step % 100_000 == 0 ? "0.0" : step % 10_000 == 0 ? "0.00" : "0.000", It);
+                    : (f / 1e6).ToString(step % 100_000 == 0 ? "0.0" : step % 10_000 == 0 ? "0.00" : step % 1_000 == 0 ? "0.000" : "0.0000", It);
                 var ft = new FormattedText(s, It, FlowDirection.LeftToRight, Font, 10, Dim);
                 double tx = Math.Clamp(x - ft.Width / 2, 1, w - ft.Width - 1);
                 ctx.DrawText(ft, new Point(tx, (ScaleH - 4 - ft.Height) / 2));
@@ -160,7 +162,7 @@ public sealed class WaterfallView : Control
         }
 
         // ---- spettro: livelli a 10 dB, stessa scala della cascata
-        if (!double.IsNaN(_floor))
+        if (ShowSpectrum && !double.IsNaN(_floor))
         {
             double lo = _floor - 6, hi = lo + RangeDb + 12;
             for (double d = Math.Ceiling(lo / 10) * 10; d < hi; d += 10)

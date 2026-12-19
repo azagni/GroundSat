@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.5.1 — 19/12/2026
+
+- Cascata SDR nella finestra principale, fra mappa e prossimi passaggi: il tasto «SDR» la apre
+  (la mappa cede il 25% dell'altezza) e avvia il ricevitore. Una sola cascata, con l'ampiezza
+  scelta da uno slider fra 3 kHz e tutta la banda: fino a 40 kHz dallo zoom corretto per il
+  Doppler, oltre dal ritaglio dello spettro largo centrato sul downlink. Guadagno e START/STOP
+  sul pannello; sorgente, velocità, preset e bias-tee nella nuova scheda Impostazioni › SDR.
+  La finestra SDR separata non c'è più.
+- Cascata come in SkyRoof: il riquadro di frequenze resta fermo, centrato sul downlink nominale,
+  e il Doppler muove il cursore del downlink; scala sempre in MHz assoluti (100 Hz nelle ampiezze
+  strette). Se il cursore arriva al 40% dal centro (ampiezze sotto il Doppler) il riquadro salta
+  una volta, lasciandolo dal lato da cui la deriva lo farà riattraversare.
+- Pannello SDR: selettore del modo (Auto, USB, LSB, CW, FM). Auto segue il modo SatNOGS del
+  trasmettitore; una scelta a mano vale per quel trasmettitore e si ricorda. Il modo, con la sua
+  banda e la provenienza, è scritto nella riga del pannello e regola la banda grigia della cascata.
+- Prossimi passaggi più compatti: 11,5 pt, righe da 18 px.
+- Tolto il piede: i messaggi compaiono per 10 s in basso a sinistra sulla mappa, al posto del
+  suggerimento d'uso; lo stato del catalogo TLE è anche nel suggerimento della versione.
+- Slider nel verde dello stile.
+- IC-7000: il display saltava ogni pochi secondi fra RX e TX. Il TX (VFO B) si scrive solo
+  selezionandolo, perché la radio non accetta il comando 25 (letto: FA); ora si riscrive a
+  passi più larghi, 50 Hz in SSB/CW (regolabile in Impostazioni › Radio) e 500 Hz in FM,
+  mentre l'RX resta al passo normale.
+- Mappa: allo zoom minimo il mondo riempie la larghezza una volta sola; con la cascata aperta
+  (vista più larga di 2:1) non compaiono più due copie affiancate.
+- Mappa: tolta la linea verticale spuria sui footprint che contengono un polo (era la chiusura
+  del poligono, ora usata solo per il riempimento).
+
 ## 0.5.0 — 19/12/2026
 
 Fase 5: SDR.

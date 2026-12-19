@@ -52,7 +52,6 @@ public partial class MainWindow : Window
     private PstUdpServer? _pstServer;
     private string _netKey = "";
     private bool _dopUpdating;
-    private SdrWindow? _sdrWin;
     private readonly DispatcherTimer _timer;
 
     private TimeSpan _offset = TimeSpan.Zero;
@@ -77,6 +76,9 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        StatusText.PropertyChanged += (_, e) => { if (e.Property == TextBlock.TextProperty) ShowMessage(); };
+        _msgTimer = new DispatcherTimer(TimeSpan.FromSeconds(10), DispatcherPriority.Background, (_, _) => HideMessage());
+        _msgTimer.Stop();
 
         var version = Assembly.GetExecutingAssembly().GetName().Version;
         VersionText.Text = version is null ? "" : $"v{version.Major}.{version.Minor}.{version.Build}";
@@ -89,7 +91,7 @@ public partial class MainWindow : Window
         Map.ShowAllFootprints = _set.MapAllFootprints;
 
         Map.SetObserver(_set.Qth, QthLabel());
-        Map.SetView(double.IsNaN(_set.MapCenterLon) ? _set.QthLon : _set.MapCenterLon, _set.MapCenterLat, _set.MapZoom);
+        Map.SetView(double.IsNaN(_set.MapCenterLon) ? _set.QthLon : _set.MapCenterLon, _set.MapCenterLat, _set.MapZoom, _set.MapFitWorld);
         Map.SatelliteClicked += (_, id) => Select(id);
         Timeline.PassClicked += (_, id) => Select(id);
         Map.UserPanned += (_, _) => { if (FollowToggle.IsChecked == true) { FollowToggle.IsChecked = false; _set.MapFollow = false; } };
@@ -110,6 +112,7 @@ public partial class MainWindow : Window
         _timer.Start();
         _ready = true;
         Tick();
+        InitSdr();
 
         var maxAge = TimeSpan.FromHours(_set.TleMaxAgeHours);
         if (_catalog.Count == 0 || _catalog.LastUpdateUtc is not DateTime last || DateTime.UtcNow - last > maxAge ||
@@ -130,7 +133,7 @@ public partial class MainWindow : Window
 
     private async Task UpdateTleAsync()
     {
-        TleStatusText.Text = "Scaricamento TLE da CelesTrak…";
+        StatusText.Text = "Scaricamento TLE da CelesTrak…";
         try
         {
             if (!_http.DefaultRequestHeaders.UserAgent.Any())
@@ -146,8 +149,9 @@ public partial class MainWindow : Window
         }
         try
         {
-            TleStatusText.Text = "Scaricamento trasmettitori da SatNOGS…";
+            string tleMsg = StatusText.Text ?? "";
             int m = await _tx.DownloadAsync(_http);
+            StatusText.Text = tleMsg;
             _txShownFor = -1;
             StatusText.Text += $" Trasmettitori: {m} da SatNOGS" + (_tx.UserCount > 0 ? $", {_tx.UserCount} dal file dell'utente." : ".");
         }
@@ -161,15 +165,44 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>Stato del catalogo: nel suggerimento sulla versione e, all'avvio, come messaggio.</summary>
     private void UpdateTleStatus()
     {
+        string info;
         if (_catalog.LastUpdateUtc is DateTime d)
         {
             var age = DateTime.UtcNow - d;
             string a = age.TotalHours < 1 ? $"{(int)age.TotalMinutes} min" : age.TotalDays < 2 ? $"{(int)age.TotalHours} h" : $"{(int)age.TotalDays} giorni";
-            TleStatusText.Text = $"Catalogo: {_catalog.Count} satelliti · TLE di {a} fa";
+            info = $"Catalogo: {_catalog.Count} satelliti · TLE di {a} fa";
         }
-        else TleStatusText.Text = "Nessun TLE: premere «Aggiorna TLE»";
+        else info = "Nessun TLE: premere «Aggiorna TLE» in Impostazioni";
+        ToolTip.SetTip(VersionText, info);
+        if (!_catalogShown) { _catalogShown = true; StatusText.Text = info; }
+    }
+
+    // ---------------------------------------------------------------------------------------
+    //  messaggi: 10 s in basso a sinistra sulla mappa, al posto del suggerimento d'uso
+    // ---------------------------------------------------------------------------------------
+
+    private readonly DispatcherTimer _msgTimer;
+    private bool _catalogShown;
+
+    private void ShowMessage()
+    {
+        bool any = !string.IsNullOrEmpty(StatusText.Text);
+        StatusText.MaxWidth = Math.Max(200, Map.Bounds.Width - 80);   // non sotto i tasti della mappa
+        StatusText.IsVisible = any;
+        HintText.IsVisible = !any;
+        ToolTip.SetTip(StatusText, any ? StatusText.Text : null);
+        _msgTimer.Stop();
+        if (any) _msgTimer.Start();
+    }
+
+    private void HideMessage()
+    {
+        _msgTimer.Stop();
+        StatusText.IsVisible = false;
+        HintText.IsVisible = true;
     }
 
 
@@ -215,6 +248,7 @@ public partial class MainWindow : Window
         DateTime t = Now;
         var qth = _set.Qth;
         UpdateClock(t);
+        SyncSdrMode((TxCombo.SelectedItem as TxItem)?.Tx.Uuid);   // anche a SDR fermo
 
         var (jd, fr) = JulianDate.FromDateTime(t);
         double gmst = JulianDate.Gmst(jd + fr);
@@ -585,7 +619,7 @@ public partial class MainWindow : Window
     /// <summary>(Ri)apre il collegamento con la radio se è cambiata la configurazione; CAT resta spento.</summary>
     private void StartCat()
     {
-        string key = _set.CatEnabled ? $"{_set.CatRadio}|{_set.CatPort}|{_set.CatBaud}|{_set.CatCivAddress}|{_set.CatStepHz}|{_set.CatSetModes}" : "";
+        string key = _set.CatEnabled ? $"{_set.CatRadio}|{_set.CatPort}|{_set.CatBaud}|{_set.CatCivAddress}|{_set.CatStepHz}|{_set.CatTxStepHz}|{_set.CatSetModes}" : "";
         if (key == _catKey && (_cat is not null || key == "")) return;
         _catKey = key;
         _cat?.Dispose();
@@ -599,7 +633,7 @@ public partial class MainWindow : Window
         int baud = _set.CatBaud;
         bool rts = model == RadioModel.Ts2000;
         _cat = new CatService(() => new SerialCatPort(port, baud, rts), RadioDrivers.Create(model, civ),
-                              new CatOptions { StepHz = Math.Max(1, _set.CatStepHz), SetModes = _set.CatSetModes });
+                              new CatOptions { StepHz = Math.Max(1, _set.CatStepHz), HalfDuplexTxStepHz = Math.Max(1, _set.CatTxStepHz), SetModes = _set.CatSetModes });
         ShowCatState();
     }
 
@@ -881,7 +915,7 @@ public partial class MainWindow : Window
         var dlg = new SettingsWindow(_set, _catalog, UpdateTleAsync);
         if (await dlg.ShowDialog<bool>(this))
         {
-            _set.Save();
+            if (_set.Save() is string err) StatusText.Text = "Impostazioni non salvate: " + err;
             if (_set.SelectedId != oldSel) Select(_set.SelectedId);
             StartRotator();
             StartCat();
@@ -899,6 +933,7 @@ public partial class MainWindow : Window
         _set.MapCenterLon = Map.CenterLon;
         _set.MapCenterLat = Map.CenterLat;
         _set.MapZoom = Map.Zoom;
+        _set.MapFitWorld = Map.FitWorld;
         if (WindowState == WindowState.Normal)
         {
             _set.WindowWidth = Width;
@@ -908,21 +943,8 @@ public partial class MainWindow : Window
         base.OnClosing(e);
     }
 
-    private void OnSdr(object? sender, RoutedEventArgs e)
-    {
-        if (_sdrWin is { } w)
-        {
-            if (w.WindowState == WindowState.Minimized) w.WindowState = WindowState.Normal;
-            w.Activate();
-            return;
-        }
-        _sdrWin = new SdrWindow(_set, SdrTargetNow, SdrTune);
-        _sdrWin.Closed += (_, _) => { _sdrWin = null; _set.Save(); };
-        _sdrWin.Show(this);
-    }
-
     /// <summary>
-    /// Per la finestra SDR, ricalcolato ogni 50 ms: la frequenza ascoltata lato satellite (quella della
+    /// Per la cascata SDR, ricalcolato ogni 50 ms: la frequenza ascoltata lato satellite (quella della
     /// strategia FULL/RX/TX/ISO in uso) riportata a terra con il range-rate di questo istante.
     /// </summary>
     private SdrTarget? SdrTargetNow()
@@ -933,11 +955,16 @@ public partial class MainWindow : Window
         double rr = st.Look.RangeRateKmS;
         var r = DopplerPlan.Compute(tx, rr, _dopMode, _satDownHz, _isoRxHz);
         var (rxMode, _) = CatModes.For(tx);
-        var mode = rxMode ?? CatMode.Usb;
+        bool manual = _set.SdrModeByTx.TryGetValue(tx.Uuid, out var m) && Enum.TryParse(m, out CatMode chosen);
+        var mode = manual ? Enum.Parse<CatMode>(m!) : rxMode ?? CatMode.Usb;
         double pb = HamlibModes[mode].Passband;
         double shift = mode == CatMode.Usb ? 1500 : mode == CatMode.Lsb ? -1500 : 0;   // audio 300…2700 Hz
+        string modeText = $"{HamlibModes[mode].Name} {(pb >= 1000 ? (pb / 1000).ToString("0.#", It) + " kHz" : pb.ToString("0", It) + " Hz")}";
+        string autoName = HamlibModes[rxMode ?? CatMode.Usb].Name;
+        string modeWhy = manual ? "scelto a mano" : string.IsNullOrWhiteSpace(tx.Mode) ? "SatNOGS non indica il modo: USB"
+                                                                                       : $"SatNOGS: {tx.Mode} → {autoName}";
         return new SdrTarget($"{sat.Name} · {tx.Label}", nominal, Doppler.Downlink(r.SatDownHz, rr), pb, shift,
-                             st.Look.ElDeg > _set.MinElevationDeg);
+                             st.Look.ElDeg > _set.MinElevationDeg, tx.Uuid, modeText, autoName, modeWhy);
     }
 
     /// <summary>Clic sulla cascata: come la manopola della radio (la frequenza è a terra).</summary>
@@ -945,7 +972,7 @@ public partial class MainWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
-        _sdrWin?.Close();
+        StopSdr();
         _timer.Stop();
         _rot?.Dispose();
         _cat?.Dispose();

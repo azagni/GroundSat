@@ -173,7 +173,6 @@ public sealed class SpectrumAnalyzer
     private int _fill;
     private long _skip;
     private readonly long _samplesPerRow;
-    private long _sinceRow;
 
     public int Size { get; }
     public double SampleRate { get; }

@@ -59,6 +59,8 @@ public sealed class AppSettings
     public string CatCivAddress { get; set; } = "70";
     /// <summary>Passo di aggiornamento delle frequenze (Hz).</summary>
     public int CatStepHz { get; set; } = 10;
+    /// <summary>Radio half duplex (IC-7000): passo del TX sul VFO B in SSB/CW (in FM 500 Hz).</summary>
+    public int CatTxStepHz { get; set; } = 50;
     /// <summary>La manopola della radio sposta la frequenza ascoltata nel transponder.</summary>
     public bool CatFollowDial { get; set; } = true;
     /// <summary>Imposta anche i modi (USB/LSB/FM/CW) al cambio di trasmettitore.</summary>
@@ -83,13 +85,19 @@ public sealed class AppSettings
     public string SdrGainMode { get; set; } = "Linearity";
     public int SdrGain { get; set; } = 14;
     public bool SdrBiasTee { get; set; }
-    public double SdrWindowWidth { get; set; } = 1100;
-    public double SdrWindowHeight { get; set; } = 760;
+    /// <summary>Ampiezza della cascata: indice in MainWindow.SdrSpans.</summary>
+    public int SdrSpanIndex { get; set; } = 3;
+    /// <summary>Cascata aperta sotto la mappa.</summary>
+    public bool SdrPanel { get; set; }
+    /// <summary>Modo della cascata scelto a mano per trasmettitore (uuid SatNOGS → USB/LSB/CW/FM); assente = automatico.</summary>
+    public Dictionary<string, string> SdrModeByTx { get; set; } = [];
 
     // vista della mappa, ritrovata alla riapertura
     public double MapCenterLon { get; set; } = double.NaN;
     public double MapCenterLat { get; set; }
     public double MapZoom { get; set; } = 1;
+    /// <summary>Mappa a tutto il mondo: lo zoom si adatta alla forma della vista.</summary>
+    public bool MapFitWorld { get; set; } = true;
     public bool MapFollow { get; set; }
     public bool MapAllFootprints { get; set; } = true;
 
@@ -120,13 +128,26 @@ public sealed class AppSettings
         return new AppSettings();
     }
 
-    public void Save()
+    /// <summary>
+    /// Salva su disco. In caso di errore lo scrive in save-error.txt accanto alle impostazioni e
+    /// lo restituisce (null se tutto bene), così non passa più inosservato.
+    /// </summary>
+    public string? Save()
     {
         try
         {
             Directory.CreateDirectory(Folder);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(this, Json));
+            string json = JsonSerializer.Serialize(this, Json);
+            string tmp = FilePath + ".tmp";
+            File.WriteAllText(tmp, json);
+            File.Move(tmp, FilePath, overwrite: true);
+            return null;
         }
-        catch (Exception) { }
+        catch (Exception ex)
+        {
+            try { File.AppendAllText(Path.Combine(Folder, "save-error.txt"), $"{DateTime.Now:yyyy-MM-dd HH:mm:ss}  {ex}\n\n"); }
+            catch (Exception) { }
+            return ex.Message;
+        }
     }
 }

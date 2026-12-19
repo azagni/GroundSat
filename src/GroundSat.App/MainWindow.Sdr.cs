@@ -1,0 +1,326 @@
+// GroundSat - satellite tracking for radio amateurs
+// Copyright (C) 2026 Alberto Zagni I2KBD
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+using System.Globalization;
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.Threading;
+using GroundSat.Core.Sdr;
+
+namespace GroundSat.App;
+
+/// <summary>
+/// Cosa deve ascoltare l'SDR in questo istante: <paramref name="RxHz"/> è il downlink già corretto per
+/// il Doppler (frequenza a terra), <paramref name="NominalHz"/> quella del trasmettitore a bordo;
+/// <paramref name="PassbandShiftHz"/> è il centro della banda passante rispetto a RxHz (USB +1500, LSB −1500).
+/// </summary>
+/// <paramref name="TxUuid"/> identifica il trasmettitore (per il modo scelto a mano), <paramref name="ModeText"/> è
+/// il modo con la sua banda e da dove viene, per la didascalia.
+public sealed record SdrTarget(string Label, double NominalHz, double RxHz, double PassbandHz, double PassbandShiftHz, bool InView,
+                               string TxUuid = "", string ModeText = "", string AutoMode = "", string ModeWhy = "");
+
+/// <summary>
+/// Cascata SDR sotto la mappa: una sola, con l'ampiezza scelta dallo slider. Fino a 40 kHz usa lo zoom
+/// (48 kS/s, ~23 Hz per riga); oltre, un ritaglio dello spettro largo; all'ultimo scatto tutta la banda.
+/// Come in SkyRoof il riquadro di frequenze sta fermo (centrato sul downlink nominale) e il Doppler muove
+/// il cursore del downlink; se il cursore arriva vicino al bordo il riquadro salta una volta, lasciandolo
+/// dal lato da cui la deriva lo farà riattraversare. Un clic sintonizza come la manopola della radio.
+/// </summary>
+public partial class MainWindow
+{
+    /// <summary>Ampiezze dello slider (Hz); 0 = tutta la banda della sorgente.</summary>
+    private static readonly double[] SdrSpans = [3e3, 6e3, 12e3, 24e3, 40e3, 100e3, 250e3, 500e3, 1e6, 0];
+    private const double ZoomMaxSpan = 40e3;
+
+    /// <summary>Istantanea per il thread dei campioni: dove ritagliare.</summary>
+    private sealed record SdrView(double FrameHz, long CenterHz, double SpanHz, bool UseZoom);
+
+    private SdrReceiver? _sdr;
+    private SimSource? _sim;
+    private DispatcherTimer? _sdrTimer;
+    private volatile SdrView? _sdrView;
+    private double _sdrNominal = double.NaN;
+    /// <summary>Centro del riquadro della cascata (fermo durante il passaggio) e chi l'ha deciso.</summary>
+    private double _sdrFrame = double.NaN, _sdrFrameSpan, _sdrFrameNominal = double.NaN, _sdrLastRx = double.NaN;
+    private int _sdrDrift = -1;     // verso del Doppler: −1 in discesa (il caso tipico), +1 in salita
+    private string _sdrInfo = "";
+    private bool _sdrUpdating;
+    private string? _sdrModeTx;     // trasmettitore a cui si riferisce la scelta mostrata nel selettore
+
+    /// <summary>Dopo InitializeComponent: valori salvati e pannello come alla chiusura.</summary>
+    private void InitSdr()
+    {
+        _sdrUpdating = true;
+        SdrSpanSlider.Maximum = SdrSpans.Length - 1;
+        SdrSpanSlider.Value = Math.Clamp(_set.SdrSpanIndex, 0, SdrSpans.Length - 1);
+        SdrGainSlider.Value = Math.Clamp(_set.SdrGain, 0, 21);
+        SdrGainText.Text = _set.SdrGain.ToString(It);
+        SdrSpanText.Text = SpanLabel(SdrSpans[(int)SdrSpanSlider.Value], _set.SdrSampleRate);
+        _sdrUpdating = false;
+        Waterfall.Tuned += hz => ExternalTune((long)Math.Round(hz / 10) * 10);
+        SdrToggle.IsChecked = _set.SdrPanel;
+    }
+
+    private void OnSdrToggle(object? sender, RoutedEventArgs e)
+    {
+        bool on = SdrToggle.IsChecked == true;
+        // mappa −25%: la colonna sinistra si divide 3:1 fra mappa e cascata
+        LeftColumn.RowDefinitions = RowDefinitions.Parse(on ? "3*,12,*" : "*,0,0");
+        SdrPanel.IsVisible = on;
+        // la mappa più bassa mostra meno latitudini: la fascia del QTH resta in vista
+        Dispatcher.UIThread.Post(() => Map.CenterOn(Map.CenterLon, _set.Qth.LatDeg), DispatcherPriority.Loaded);
+        if (!_ready && !on) return;
+        _set.SdrPanel = on;
+        if (on) StartSdr();
+        else StopSdr();
+    }
+
+    private void OnSdrStartStop(object? sender, RoutedEventArgs e)
+    {
+        if (_sdr is null) StartSdr();
+        else StopSdr();
+    }
+
+    private void OnSdrSpan(object? sender, Avalonia.Controls.Primitives.RangeBaseValueChangedEventArgs e)
+    {
+        if (_sdrUpdating) return;
+        _set.SdrSpanIndex = (int)SdrSpanSlider.Value;
+        SdrSpanText.Text = SpanLabel(SdrSpans[_set.SdrSpanIndex], _sdr?.Source.SampleRate ?? _set.SdrSampleRate);
+        Waterfall.Clear();
+        SdrFollow();
+    }
+
+    /// <summary>Scelta del modo: vale per il trasmettitore in uso; Auto la toglie.</summary>
+    private void OnSdrMode(object? sender, SelectionChangedEventArgs e)
+    {
+        if (_sdrUpdating || _sdrModeTx is null) return;
+        string tag = (SdrModeBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "";
+        if (tag.Length == 0) _set.SdrModeByTx.Remove(_sdrModeTx);
+        else _set.SdrModeByTx[_sdrModeTx] = tag;
+        SdrFollow();
+    }
+
+    /// <summary>Il selettore mostra la scelta del trasmettitore corrente (Auto se non ce n'è).</summary>
+    private void SyncSdrMode(string? txUuid)
+    {
+        if (txUuid == _sdrModeTx) return;
+        _sdrModeTx = txUuid;
+        _sdrUpdating = true;
+        string tag = txUuid is not null && _set.SdrModeByTx.TryGetValue(txUuid, out var m) ? m : "";
+        SdrModeBox.SelectedItem = SdrModeBox.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (i.Tag as string) == tag);
+        SdrModeBox.IsEnabled = txUuid is not null;
+        _sdrUpdating = false;
+    }
+
+    private void OnSdrGain(object? sender, Avalonia.Controls.Primitives.RangeBaseValueChangedEventArgs e)
+    {
+        if (_sdrUpdating) return;
+        _set.SdrGain = (int)SdrGainSlider.Value;
+        SdrGainText.Text = _set.SdrGain.ToString(It);
+        try { _sdr?.Source.SetGain(_set.SdrGain); }
+        catch (Exception ex) { StatusText.Text = ex.Message; }
+    }
+
+    private void StartSdr()
+    {
+        if (_sdr is not null) return;
+        ISdrSource src;
+        try
+        {
+            if (_set.SdrSource == "Sim")
+            {
+                src = _sim = new SimSource(_set.SdrSampleRate);
+                _sdrInfo = $"Simulazione · {Rate(src.SampleRate)}";
+            }
+            else
+            {
+                var mode = _set.SdrGainMode == "Sensitivity" ? AirspyGainMode.Sensitivity : AirspyGainMode.Linearity;
+                var a = new AirspySource((uint)_set.SdrSampleRate, mode, _set.SdrGain, _set.SdrBiasTee);
+                src = a;
+                _sdrInfo = $"{a.Name} · libairspy {AirspySource.LibraryVersion()} · {Rate(a.SampleRate)}"
+                           + (_set.SdrBiasTee ? " · bias-tee acceso" : "");
+            }
+        }
+        catch (DllNotFoundException)
+        {
+            StatusText.Text = "SDR: airspy.dll non trovata accanto a GroundSat.exe.";
+            return;
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "SDR: " + ex.Message.Replace("Airspy: ", "")
+                              + (ex.Message.Contains("collegato") ? ". Controlla il cavo USB e che nessun altro programma lo usi." : "");
+            return;
+        }
+
+        _sdr = new SdrReceiver(src);
+        _sdr.Zoom.Row += OnZoomRow;
+        _sdr.Wide.Row += OnWideRow;
+        _sdrNominal = double.NaN;
+        Waterfall.Clear();
+        SdrFollow();
+        try
+        {
+            _sdr.Start();
+        }
+        catch (Exception ex)
+        {
+            StopSdr();
+            StatusText.Text = "SDR: " + ex.Message;
+            return;
+        }
+        _sdrTimer ??= new DispatcherTimer(TimeSpan.FromMilliseconds(50), DispatcherPriority.Background, (_, _) => SdrFollow());
+        _sdrTimer.Start();
+        SdrStartButton.Content = "STOP";
+        SdrStartButton.Classes.Add("stop");
+        SdrSpanText.Text = SpanLabel(SdrSpans[_set.SdrSpanIndex], src.SampleRate);
+        ToolTip.SetTip(SdrCaption, _sdrInfo);
+        StatusText.Text = "SDR: " + _sdrInfo;
+    }
+
+    private void StopSdr()
+    {
+        _sdrTimer?.Stop();
+        var rx = _sdr;
+        _sdr = null;
+        _sim = null;
+        _sdrView = null;
+        rx?.Dispose();
+        SdrStartButton.Content = "START";
+        SdrStartButton.Classes.Remove("stop");
+        SdrCaption.Text = "fermo · Impostazioni › SDR per sorgente e preset";
+    }
+
+    /// <summary>Ogni 50 ms: centro dell'SDR, NCO, ritaglio, scala e didascalia.</summary>
+    private void SdrFollow()
+    {
+        if (_sdr is not { } rx) return;
+        var t = SdrTargetNow();
+        double fs = rx.Source.SampleRate;
+        double span = SdrSpans[Math.Clamp(_set.SdrSpanIndex, 0, SdrSpans.Length - 1)];
+
+        try
+        {
+            if (t is not null)
+            {
+                // centro fisso a un decimo della banda sotto il downlink nominale: lontano dalla riga in
+                // continua, e il Doppler (±10 kHz in UHF) non porta mai il segnale fuori banda
+                double off = t.RxHz - rx.Source.CenterHz;
+                if (t.NominalHz != _sdrNominal || off < 0.02 * fs || off > 0.4 * fs)
+                {
+                    rx.Source.SetCenter((long)(Math.Round((t.NominalHz - 0.1 * fs) / 1000) * 1000));
+                    _sdrNominal = t.NominalHz;
+                    Waterfall.Clear();
+                }
+                if (_sim is { } sim)
+                {
+                    sim.SetSignal("sat", t.RxHz, 0.02);                          // il satellite, con il suo Doppler
+                    sim.SetSignal("qrm", t.NominalHz + 12_000, 0.005);           // un disturbo terrestre fisso
+                    sim.SetSignal("beacon", rx.Source.CenterHz - 0.25 * fs, 0.05);
+                }
+            }
+            else if (rx.Source.CenterHz == 0)
+                rx.Source.SetCenter(145_900_000);                                // nessun downlink: banda satelliti 2 m
+        }
+        catch (Exception ex)
+        {
+            StopSdr();
+            StatusText.Text = "SDR: " + ex.Message;
+            return;
+        }
+
+        long center = rx.Source.CenterHz;
+        bool full = span <= 0 || span >= fs;
+        bool zoom = !full && span <= ZoomMaxSpan && t is not null;
+        double shown = full ? fs : span;
+        double frame = full || t is null ? center : Frame(t, shown);
+        if (zoom) rx.ZoomOffsetHz = frame - center;
+        _sdrView = new SdrView(frame, center, shown, zoom);
+
+        Waterfall.CenterHz = frame;
+        Waterfall.SpanHz = shown;
+        Waterfall.RelativeScale = false;
+        if (t is not null)
+        {
+            ToolTip.SetTip(SdrCaption, t.Label + "\nModo " + t.ModeText + " · " + t.ModeWhy + "\n" + _sdrInfo);
+            string auto = $"Auto ({t.AutoMode})";
+            if (SdrModeAuto.Content as string != auto) SdrModeAuto.Content = auto;
+            Waterfall.MarkerHz = t.RxHz;
+            Waterfall.MarkerWidthHz = t.PassbandHz;
+            Waterfall.MarkerShiftHz = t.PassbandShiftHz;
+            double dop = t.RxHz - t.NominalHz;
+            SdrCaption.Text = $"RX {(t.RxHz / 1000).ToString("#,0.0", It)} · Doppler "
+                              + (dop / 1000).ToString("+0.000;−0.000", It) + " kHz · " + t.ModeText + (t.InView ? "" : " · sotto l'orizzonte")
+                              + (rx.DroppedSamples > 0 ? $" · campioni persi {rx.DroppedSamples:N0}" : "");
+        }
+        else
+        {
+            Waterfall.MarkerHz = double.NaN;
+            SdrCaption.Text = "nessun downlink: scegli un satellite e un trasmettitore";
+        }
+    }
+
+    /// <summary>
+    /// Centro del riquadro: il downlink nominale se il Doppler ci sta comodo, altrimenti un punto che
+    /// lascia il cursore al 30% dal centro, dal lato da cui la deriva lo porterà ad attraversare la
+    /// finestra. Si ricalcola solo al cambio di trasmettitore o di ampiezza, o col cursore oltre il 40%.
+    /// </summary>
+    private double Frame(SdrTarget t, double shown)
+    {
+        if (!double.IsNaN(_sdrLastRx) && Math.Abs(t.RxHz - _sdrLastRx) > 0.5)
+            _sdrDrift = t.RxHz > _sdrLastRx ? 1 : -1;
+        _sdrLastRx = t.RxHz;
+
+        bool stale = double.IsNaN(_sdrFrame) || shown != _sdrFrameSpan || t.NominalHz != _sdrFrameNominal;
+        if (!stale && Math.Abs(t.RxHz - _sdrFrame) <= 0.4 * shown) return _sdrFrame;
+
+        double step = Math.Max(100, shown / 20);
+        double f = stale && Math.Abs(t.RxHz - t.NominalHz) <= 0.35 * shown
+            ? t.NominalHz
+            : Math.Round((t.RxHz + _sdrDrift * 0.3 * shown) / step) * step;
+        if (!stale) Waterfall.Clear();          // salto del riquadro: le righe vecchie non sono più allineate
+        _sdrFrame = f;
+        _sdrFrameSpan = shown;
+        _sdrFrameNominal = t.NominalHz;
+        return f;
+    }
+
+    // ---- nel thread dei campioni: ritaglio della riga secondo l'ampiezza scelta
+
+    private void OnZoomRow(float[] row)
+    {
+        if (_sdrView is not { UseZoom: true } v || _sdr is not { } rx) return;
+        int n = row.Length;
+        int keep = Math.Clamp((int)Math.Round(v.SpanHz / rx.ZoomRate * n), 16, n);
+        Waterfall.PushRow(row.AsSpan(n / 2 - keep / 2, keep).ToArray());
+    }
+
+    private void OnWideRow(float[] row)
+    {
+        if (_sdrView is not { UseZoom: false } v || _sdr is not { } rx) return;
+        double fs = rx.Source.SampleRate;
+        if (v.SpanHz >= fs) { Waterfall.PushRow(row); return; }
+        int n = row.Length;
+        double binHz = fs / n;
+        int keep = Math.Max(16, (int)Math.Round(v.SpanHz / binHz));
+        int first = (int)Math.Round(n / 2 + (v.FrameHz - v.CenterHz) / binHz) - keep / 2;
+        var outRow = new float[keep];
+        float floor = row.Min();
+        for (int i = 0; i < keep; i++)
+        {
+            int j = first + i;
+            outRow[i] = j >= 0 && j < n ? row[j] : floor;      // oltre il bordo della banda: rumore minimo
+        }
+        Waterfall.PushRow(outRow);
+    }
+
+    private static string Rate(double sps) =>
+        sps >= 1e6 ? (sps / 1e6).ToString("0.###", It) + " MS/s" : (sps / 1e3).ToString("0.#", It) + " kS/s";
+
+    private static string SpanLabel(double span, double fs)
+    {
+        double s = span <= 0 ? fs : span;
+        return s >= 1e6 ? (s / 1e6).ToString("0.##", It) + " MHz" : (s / 1e3).ToString("0", It) + " kHz";
+    }
+}

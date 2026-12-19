@@ -183,10 +183,14 @@
         <Border Classes="panel">
           <StackPanel Spacing="4">
             <TextBlock Classes="title" Text="DOPPLER" Margin="0,0,0,6" />
-            <Grid ColumnDefinitions="170,*" RowDefinitions="36,36,36">
+            <Grid ColumnDefinitions="170,*" RowDefinitions="36,36,36,36">
               <TextBlock Classes="label" Text="Passo (Hz)" />
               <TextBox Grid.Column="1" x:Name="CatStepBox" VerticalAlignment="Center"
                        ToolTip.Tip="Le frequenze si riscrivono quando cambiano di almeno tanto: 10 Hz per SSB/CW" />
+
+              <TextBlock Grid.Row="3" Classes="label" Text="Passo TX IC-7000 (Hz)" />
+              <TextBox Grid.Row="3" Grid.Column="1" x:Name="CatTxStepBox" VerticalAlignment="Center"
+                       ToolTip.Tip="L'IC-7000 scrive il TX (VFO B) solo selezionandolo: per un attimo riceve sul TX. Per farlo di rado il TX si riscrive a passi più larghi: 50 Hz in SSB/CW, 500 Hz in FM" />
 
               <TextBlock Grid.Row="1" Classes="label" Text="Manopola" />
               <CheckBox Grid.Row="1" Grid.Column="1" x:Name="CatDialBox" Content="sintonizza nel transponder"
@@ -232,6 +236,46 @@
         </Border>
         <TextBlock FontSize="11" Foreground="{StaticResource GsDim}" TextWrapping="Wrap"
                    Text="I server sono spenti di predefinito. La trasmissione (PTT) e l'uplink non si comandano da fuori. Le porte standard sono 4532 (rigctld), 4533 (rotctld) e 12000 (PstRotator, risposte sulla 12001)." />
+      </StackPanel>
+    </TabItem>
+
+    <!-- ricevitore SDR (cascata nella finestra principale) -->
+    <TabItem Header="SDR" FontSize="15">
+      <StackPanel Spacing="12">
+        <Border Classes="panel">
+          <StackPanel Spacing="4">
+            <TextBlock Classes="title" Text="RICEVITORE SDR" Margin="0,0,0,6" />
+            <Grid ColumnDefinitions="170,*" RowDefinitions="36,36,36,36">
+              <TextBlock Classes="label" Text="Sorgente" />
+              <ComboBox Grid.Column="1" x:Name="SdrSourceBox" HorizontalAlignment="Stretch" VerticalAlignment="Center">
+                <ComboBoxItem Content="Airspy R2 / Mini" Tag="Airspy" />
+                <ComboBoxItem Content="Simulazione (senza hardware)" Tag="Sim" />
+              </ComboBox>
+
+              <TextBlock Grid.Row="1" Classes="label" Text="Campioni I/Q" />
+              <ComboBox Grid.Row="1" Grid.Column="1" x:Name="SdrRateBox" HorizontalAlignment="Stretch" VerticalAlignment="Center"
+                        ToolTip.Tip="R2: 2,5 o 10 MS/s; Mini: 3 o 6 MS/s. Per i satelliti basta la più bassa">
+                <ComboBoxItem Content="2,5 MS/s" Tag="2500000" />
+                <ComboBoxItem Content="3 MS/s" Tag="3000000" />
+                <ComboBoxItem Content="6 MS/s" Tag="6000000" />
+                <ComboBoxItem Content="10 MS/s" Tag="10000000" />
+              </ComboBox>
+
+              <TextBlock Grid.Row="2" Classes="label" Text="Preset di guadagno" />
+              <ComboBox Grid.Row="2" Grid.Column="1" x:Name="SdrGainModeBox" HorizontalAlignment="Stretch" VerticalAlignment="Center"
+                        ToolTip.Tip="Linearity con segnali forti vicini, Sensitivity per il minimo rumore; il passo 0…21 si regola sulla cascata">
+                <ComboBoxItem Content="Linearity" Tag="Linearity" />
+                <ComboBoxItem Content="Sensitivity" Tag="Sensitivity" />
+              </ComboBox>
+
+              <TextBlock Grid.Row="3" Classes="label" Text="Bias-tee" />
+              <CheckBox Grid.Row="3" Grid.Column="1" x:Name="SdrBiasBox" Content="4,5 V in antenna"
+                        ToolTip.Tip="Solo per alimentare un LNA in antenna" />
+            </Grid>
+          </StackPanel>
+        </Border>
+        <TextBlock FontSize="11" Foreground="{StaticResource GsDim}" TextWrapping="Wrap"
+                   Text="La cascata si apre con il tasto «SDR» in alto a destra. Le modifiche valgono al prossimo START." />
       </StackPanel>
     </TabItem>
    </TabControl>

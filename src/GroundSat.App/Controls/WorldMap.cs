@@ -101,12 +101,14 @@ public sealed class WorldMap : Control
     public double CenterLon => _centerLon;
     public double CenterLat => _centerLat;
     public double Zoom => _zoom;
+    public bool FitWorld => _fitWorld;
 
-    public void SetView(double centerLon, double centerLat, double zoom)
+    public void SetView(double centerLon, double centerLat, double zoom, bool fitWorld = false)
     {
         _centerLon = Geodesy.NormalizeLon(centerLon);
         _centerLat = centerLat;
         _zoom = zoom;
+        _fitWorld = fitWorld;
         ClampView();
         InvalidateVisual();
     }
@@ -143,8 +145,9 @@ public sealed class WorldMap : Control
     /// <summary>Tutto il mondo, centrato sulla longitudine indicata.</summary>
     public void ResetView(double centerLon)
     {
-        _zoom = 1;
-        _centerLat = 0;
+        _zoom = MinZoom;
+        _fitWorld = true;
+        _centerLat = _qth.LatDeg;      // se la vista è più larga di 2:1 si vede la fascia del QTH
         _centerLon = Geodesy.NormalizeLon(centerLon);
         ClampView();
         InvalidateVisual();
@@ -155,8 +158,11 @@ public sealed class WorldMap : Control
     //  proiezione
     // ---------------------------------------------------------------------------------------
 
-    /// <summary>Zoom minimo: tutto il mondo in larghezza (finestra più stretta di 2:1) oppure 1.</summary>
-    private double MinZoom => Bounds.Height <= 0 ? 1 : Math.Min(1, Bounds.Width / (2 * Bounds.Height));
+    /// <summary>
+    /// Zoom minimo: il mondo riempie esattamente la larghezza, una sola copia. Con la vista più larga di
+    /// 2:1 (cascata SDR aperta) si perde un po' delle calotte polari, raggiungibili trascinando.
+    /// </summary>
+    private double MinZoom => Bounds.Height <= 0 ? 1 : Bounds.Width / (2 * Bounds.Height);
 
     /// <summary>Pixel per grado.</summary>
     private double Scale => Bounds.Height / 180 * _zoom;
@@ -165,10 +171,15 @@ public sealed class WorldMap : Control
     private double Y(double lat) => Bounds.Height / 2 - (lat - _centerLat) * Scale;
     private Point P(GeoPoint g) => new(X(g.LonDeg), Y(g.LatDeg));
 
+    /// <summary>Vista a tutto il mondo: resta tale anche quando la mappa cambia forma (cascata aperta o chiusa).</summary>
+    private bool _fitWorld = true;
+
     private void ClampView()
     {
         if (Bounds.Height <= 0) return;
+        if (_fitWorld) _zoom = MinZoom;
         _zoom = Math.Clamp(_zoom, MinZoom, MaxZoom);
+        _fitWorld = _zoom <= MinZoom * 1.0001;
         double halfLat = Bounds.Height / 2 / Scale;
         _centerLat = halfLat >= 90 ? 0 : Math.Clamp(_centerLat, -90 + halfLat, 90 - halfLat);
         _centerLon = Geodesy.NormalizeLon(_centerLon);
@@ -277,7 +288,7 @@ public sealed class WorldMap : Control
         return g;
     }
 
-    private void DrawPolyline(DrawingContext ctx, GeoPoint[] pts, IPen pen, IBrush? fill = null, bool closed = false)
+    private void DrawPolyline(DrawingContext ctx, GeoPoint[] pts, IPen? pen, IBrush? fill = null, bool closed = false)
     {
         if (pts.Length < 2) return;
         var g = Polyline(pts, closed);
@@ -305,15 +316,22 @@ public sealed class WorldMap : Control
             // se il footprint contiene un polo la linea srotolata copre 360°: si chiude lungo il bordo
             double span = outline.Max(p => p.LonDeg) - outline.Min(p => p.LonDeg);
             bool polar = span > 359;
+            var pen = sat.Selected ? FootSelPen : sat.InView ? FootInViewPen : FootPen;
             if (polar)
             {
+                // la chiusura lungo il bordo (salita e discesa alla stessa longitudine) serve solo al
+                // riempimento: se si traccia, compare una linea verticale sulla cucitura
                 double edge = sat.SubPoint.LatDeg > 0 ? 90 : -90;
-                var list = outline.ToList();
-                list.Add(new GeoPoint(edge, outline[^1].LonDeg));
-                list.Add(new GeoPoint(edge, outline[0].LonDeg));
-                outline = list.ToArray();
+                if (sat.Selected)
+                {
+                    var list = outline.ToList();
+                    list.Add(new GeoPoint(edge, outline[^1].LonDeg));
+                    list.Add(new GeoPoint(edge, outline[0].LonDeg));
+                    DrawPolyline(ctx, list.ToArray(), null, FootFill, closed: true);
+                }
+                DrawPolyline(ctx, outline, pen);
+                continue;
             }
-            var pen = sat.Selected ? FootSelPen : sat.InView ? FootInViewPen : FootPen;
             DrawPolyline(ctx, outline, pen, sat.Selected ? FootFill : null, closed: true);
         }
     }
@@ -404,6 +422,7 @@ public sealed class WorldMap : Control
         double lon = _centerLon + (at.X - Bounds.Width / 2) / s0;
         double lat = _centerLat - (at.Y - Bounds.Height / 2) / s0;
         _zoom = Math.Clamp(_zoom * factor, MinZoom, MaxZoom);
+        _fitWorld = _zoom <= MinZoom * 1.0001;
         double s1 = Scale;
         // il punto sotto il cursore resta fermo
         _centerLon = lon - (at.X - Bounds.Width / 2) / s1;

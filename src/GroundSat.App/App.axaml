@@ -133,6 +133,10 @@
       <Setter Property="FontSize" Value="13" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
+    <Style Selector="TextBlock.label.small">
+      <Setter Property="FontSize" Value="11" />
+    </Style>
+
 
     <Style Selector="TextBox">
       <Setter Property="Background" Value="{StaticResource GsPanel2}" />
@@ -154,6 +158,29 @@
     </Style>
     <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter">
       <Setter Property="Background" Value="#1a1e27" />
+    </Style>
+    <!-- slider nel verde dello stile (Fluent userebbe il colore d'accento di Windows) -->
+    <Style Selector="Slider">
+      <Style.Resources>
+        <SolidColorBrush x:Key="SliderThumbBackground" Color="#39ff14" />
+        <SolidColorBrush x:Key="SliderThumbBackgroundPointerOver" Color="#7dff63" />
+        <SolidColorBrush x:Key="SliderThumbBackgroundPressed" Color="#2bc40f" />
+        <SolidColorBrush x:Key="SliderTrackValueFill" Color="#2a8f17" />
+        <SolidColorBrush x:Key="SliderTrackValueFillPointerOver" Color="#2a8f17" />
+        <SolidColorBrush x:Key="SliderTrackValueFillPressed" Color="#2a8f17" />
+        <SolidColorBrush x:Key="SliderTrackFill" Color="#3a4a55" />
+        <SolidColorBrush x:Key="SliderTrackFillPointerOver" Color="#3a4a55" />
+        <SolidColorBrush x:Key="SliderTrackFillPressed" Color="#3a4a55" />
+      </Style.Resources>
+    </Style>
+
+    <!-- elenco compatto (prossimi passaggi): 11,5 pt, righe da 18 px -->
+    <Style Selector="ListBox.compact ListBoxItem">
+      <Setter Property="Padding" Value="6,0" />
+      <Setter Property="MinHeight" Value="18" />
+    </Style>
+    <Style Selector="ListBox.compact TextBlock.cell">
+      <Setter Property="FontSize" Value="11.5" />
     </Style>
   </Application.Styles>
 </Application>

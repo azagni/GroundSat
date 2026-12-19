@@ -266,4 +266,41 @@ public class CatTests
         p.Tx = false;
         Assert.True(WaitFor(() => p.Freq == 436_795_000 && p.TxFreq == 145_850_000 && p.Cmds.Contains("0F01")));
     }
+
+    /// <summary>
+    /// IC-7000: ogni scrittura del TX passa per il VFO B (la radio per un attimo riceve sul TX),
+    /// quindi il TX si riscrive solo a 50 Hz di scarto in SSB e 500 Hz in FM; l'RX resta a 10 Hz.
+    /// </summary>
+    [Fact]
+    public void Ic7000_rewrites_vfo_b_only_on_coarser_tx_steps()
+    {
+        var p = new FakeIcom(0x70);
+        using var cat = new CatService(() => p, RadioDrivers.Create(RadioModel.Ic7000),
+                                       new CatOptions { IntervalMs = 20, StepHz = 10 });
+        cat.SetTarget(new CatTarget(435_640_000, 145_960_000, CatMode.Usb, CatMode.Lsb));
+        Assert.True(WaitFor(() => p.Freq == 435_640_000 && p.TxFreq == 145_960_000));
+        int VfoB() => p.Cmds.Count(c => c == "0701");
+        int b0 = VfoB();
+
+        // 30 Hz di Doppler sul TX: l'RX si aggiorna, il VFO B no
+        cat.SetTarget(new CatTarget(435_640_090, 145_960_030, CatMode.Usb, CatMode.Lsb));
+        Assert.True(WaitFor(() => p.Freq == 435_640_090));
+        Thread.Sleep(100);
+        Assert.Equal(145_960_000, p.TxFreq);
+        Assert.Equal(b0, VfoB());
+
+        // 60 Hz: ora sì
+        cat.SetTarget(new CatTarget(435_640_180, 145_960_060, CatMode.Usb, CatMode.Lsb));
+        Assert.True(WaitFor(() => p.TxFreq == 145_960_060));
+        Assert.Equal(b0 + 1, VfoB());
+
+        // uplink FM: 400 Hz non bastano, 600 sì
+        cat.SetTarget(new CatTarget(436_795_000, 145_850_000, CatMode.Fm, CatMode.Fm));
+        Assert.True(WaitFor(() => p.TxFreq == 145_850_000));
+        cat.SetTarget(new CatTarget(436_795_000, 145_850_400, CatMode.Fm, CatMode.Fm));
+        Thread.Sleep(150);
+        Assert.Equal(145_850_000, p.TxFreq);
+        cat.SetTarget(new CatTarget(436_795_000, 145_850_600, CatMode.Fm, CatMode.Fm));
+        Assert.True(WaitFor(() => p.TxFreq == 145_850_600));
+    }
 }
