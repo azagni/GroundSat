@@ -61,6 +61,15 @@
       <Setter Property="Foreground" Value="{StaticResource GsGreen}" />
     </Style>
 
+    <!-- CAT: radio non collegata (rosso) o non attiva (spento) -->
+    <Style Selector="ToggleButton.pill.caterr /template/ ContentPresenter">
+      <Setter Property="Foreground" Value="{StaticResource GsRed}" />
+      <Setter Property="BorderBrush" Value="{StaticResource GsRed}" />
+    </Style>
+    <Style Selector="ToggleButton.pill.catoff /template/ ContentPresenter">
+      <Setter Property="Foreground" Value="{StaticResource GsDim}" />
+    </Style>
+
     <!-- tasti piccoli (riga del titolo di un pannello) e STOP rosso -->
     <Style Selector="Button.pill.small, ToggleButton.pill.small">
       <Setter Property="MinHeight" Value="22" />

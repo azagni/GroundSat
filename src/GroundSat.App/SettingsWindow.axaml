@@ -137,6 +137,55 @@
                    Text="Il rotore si muove solo con TRACK acceso o con PARK; all'avvio TRACK è sempre spento. STOP ferma subito." />
       </StackPanel>
     </TabItem>
+
+    <!-- radio CAT -->
+    <TabItem Header="Radio" FontSize="15">
+      <StackPanel Spacing="12">
+        <Border Classes="panel">
+          <StackPanel Spacing="4">
+            <TextBlock Classes="title" Text="RADIO CAT" Margin="0,0,0,6" />
+            <Grid ColumnDefinitions="170,*" RowDefinitions="36,36,36,36,36">
+              <TextBlock Classes="label" Text="Collegamento" />
+              <CheckBox Grid.Column="1" x:Name="CatEnabledBox" Content="attivo" />
+
+              <TextBlock Grid.Row="1" Classes="label" Text="Radio" />
+              <ComboBox Grid.Row="1" Grid.Column="1" x:Name="CatRadioBox" HorizontalAlignment="Stretch" VerticalAlignment="Center"
+                        SelectionChanged="OnCatRadioChanged" />
+
+              <TextBlock Grid.Row="2" Classes="label" Text="Porta" />
+              <ComboBox Grid.Row="2" Grid.Column="1" x:Name="CatPortBox" HorizontalAlignment="Stretch" VerticalAlignment="Center" />
+
+              <TextBlock Grid.Row="3" Classes="label" Text="Velocità (baud)" />
+              <TextBox Grid.Row="3" Grid.Column="1" x:Name="CatBaudBox" VerticalAlignment="Center"
+                       ToolTip.Tip="La stessa impostata nella radio (CI-V, menu PC del TS-2000) o nel router dell'interfaccia" />
+
+              <TextBlock Grid.Row="4" Classes="label" Text="Indirizzo CI-V (hex)" />
+              <TextBox Grid.Row="4" Grid.Column="1" x:Name="CatCivBox" VerticalAlignment="Center"
+                       ToolTip.Tip="Solo Icom: 70 per l'IC-7000, A2 per l'IC-9700" />
+            </Grid>
+          </StackPanel>
+        </Border>
+        <Border Classes="panel">
+          <StackPanel Spacing="4">
+            <TextBlock Classes="title" Text="DOPPLER" Margin="0,0,0,6" />
+            <Grid ColumnDefinitions="170,*" RowDefinitions="36,36,36">
+              <TextBlock Classes="label" Text="Passo (Hz)" />
+              <TextBox Grid.Column="1" x:Name="CatStepBox" VerticalAlignment="Center"
+                       ToolTip.Tip="Le frequenze si riscrivono quando cambiano di almeno tanto: 10 Hz per SSB/CW" />
+
+              <TextBlock Grid.Row="1" Classes="label" Text="Manopola" />
+              <CheckBox Grid.Row="1" Grid.Column="1" x:Name="CatDialBox" Content="sintonizza nel transponder"
+                        ToolTip.Tip="Girando la manopola dell'RX si sceglie dove ascoltare nel passabanda; il TX segue. In ISO fissa il nuovo RX" />
+
+              <TextBlock Grid.Row="2" Classes="label" Text="Modi" />
+              <CheckBox Grid.Row="2" Grid.Column="1" x:Name="CatModesBox" Content="imposta USB/LSB/FM/CW"
+                        ToolTip.Tip="Al cambio di trasmettitore, secondo il database SatNOGS (il TS-2000 usa i modi della memoria satellite)" />
+            </Grid>
+          </StackPanel>
+        </Border>
+        <TextBlock x:Name="CatHint" FontSize="11" Foreground="{StaticResource GsDim}" TextWrapping="Wrap" />
+      </StackPanel>
+    </TabItem>
    </TabControl>
 
     <TextBlock Grid.Row="1" x:Name="ErrorText" Foreground="{StaticResource GsRed}" FontSize="12" TextWrapping="Wrap" IsVisible="False" Margin="0,8,0,0" />

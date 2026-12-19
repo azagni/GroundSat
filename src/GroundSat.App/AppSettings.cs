@@ -45,6 +45,21 @@ public sealed class AppSettings
     public double RotatorParkAz { get; set; }
     public double RotatorParkEl { get; set; }
 
+    // CAT radio (IC-7000, TS-2000, IC-9700)
+    public bool CatEnabled { get; set; }
+    /// <summary>Ic7000 (predefinita), Ts2000, Ic9700.</summary>
+    public string CatRadio { get; set; } = "Ic7000";
+    public string CatPort { get; set; } = "COM4";
+    public int CatBaud { get; set; } = 19200;
+    /// <summary>Indirizzo CI-V esadecimale (solo Icom): 70 per l'IC-7000, A2 per l'IC-9700.</summary>
+    public string CatCivAddress { get; set; } = "70";
+    /// <summary>Passo di aggiornamento delle frequenze (Hz).</summary>
+    public int CatStepHz { get; set; } = 10;
+    /// <summary>La manopola della radio sposta la frequenza ascoltata nel transponder.</summary>
+    public bool CatFollowDial { get; set; } = true;
+    /// <summary>Imposta anche i modi (USB/LSB/FM/CW) al cambio di trasmettitore.</summary>
+    public bool CatSetModes { get; set; } = true;
+
     // vista della mappa, ritrovata alla riapertura
     public double MapCenterLon { get; set; } = double.NaN;
     public double MapCenterLat { get; set; }

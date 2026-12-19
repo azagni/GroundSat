@@ -6,6 +6,7 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using GroundSat.Core.Cat;
 using GroundSat.Core.Geo;
 using GroundSat.Core.Tracking;
 
@@ -63,6 +64,19 @@ public partial class SettingsWindow : Window
         RotPreBox.Text = F(settings.RotatorPrepositionMin, "0.#");
         RotParkAzBox.Text = F(settings.RotatorParkAz, "0");
         RotParkElBox.Text = F(settings.RotatorParkEl, "0");
+        CatEnabledBox.IsChecked = settings.CatEnabled;
+        CatRadioBox.ItemsSource = Enum.GetValues<RadioModel>().Select(Radios.Name).ToList();
+        var catPorts = System.IO.Ports.SerialPort.GetPortNames().OrderBy(p => p.Length).ThenBy(p => p).ToList();
+        if (!catPorts.Contains(settings.CatPort)) catPorts.Insert(0, settings.CatPort);
+        CatPortBox.ItemsSource = catPorts;
+        CatPortBox.SelectedItem = settings.CatPort;
+        CatRadioBox.SelectedIndex = (int)(Enum.TryParse(settings.CatRadio, out RadioModel rm) ? rm : RadioModel.Ic7000);
+        CatBaudBox.Text = settings.CatBaud.ToString(CultureInfo.InvariantCulture);
+        CatCivBox.Text = settings.CatCivAddress;
+        CatStepBox.Text = settings.CatStepHz.ToString(CultureInfo.InvariantCulture);
+        CatDialBox.IsChecked = settings.CatFollowDial;
+        CatModesBox.IsChecked = settings.CatSetModes;
+        ShowCatHint();
         _syncing = false;
         _ready = true;
     }
@@ -163,6 +177,30 @@ public partial class SettingsWindow : Window
         }
     }
 
+    private RadioModel SelectedRadio => CatRadioBox.SelectedIndex >= 0 ? (RadioModel)CatRadioBox.SelectedIndex : RadioModel.Ic7000;
+
+    /// <summary>Scelta un'altra radio: velocità e indirizzo CI-V tornano ai valori di fabbrica.</summary>
+    private void OnCatRadioChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (_syncing || CatBaudBox is null) return;
+        var m = SelectedRadio;
+        CatBaudBox.Text = Radios.DefaultBaud(m).ToString(CultureInfo.InvariantCulture);
+        CatCivBox.Text = m == RadioModel.Ts2000 ? "" : Radios.DefaultCivAddress(m).ToString("X2", CultureInfo.InvariantCulture);
+        ShowCatHint();
+    }
+
+    private void ShowCatHint()
+    {
+        var m = SelectedRadio;
+        CatCivBox.IsEnabled = m != RadioModel.Ts2000;
+        CatHint.Text = m switch
+        {
+            RadioModel.Ic9700 => "IC-9700: GroundSat la mette in modo satellite; MAIN = uplink, SUB = downlink. Porta USB della radio, velocità uguale a quella del menu CI-V USB.",
+            RadioModel.Ts2000 => "TS-2000: GroundSat accende il modo satellite e spegne il TRACE; FA = downlink, FB = uplink. Porta COM della radio in modo PC (non TNC), RTS alto.",
+            _ => "IC-7000: half duplex. RX sul VFO A, TX sul VFO B in split; il VFO B non si aggiorna mentre trasmetti. Con la USB Interface III usare la porta CAT del router.",
+        } + " Il CAT si accende con il tasto CAT del pannello; all'avvio è spento.";
+    }
+
     private void OnSave(object? sender, RoutedEventArgs e)
     {
         string? err = null;
@@ -177,6 +215,10 @@ public partial class SettingsWindow : Window
         else if (!TryNum(RotPreBox.Text, out double pre) || pre < 0 || pre > 30) err = "Rotore: anticipo tra 0 e 30 minuti.";
         else if (!TryNum(RotParkAzBox.Text, out double parkAz) || parkAz < 0 || parkAz > maxAz) err = "Rotore: azimut di parcheggio fuori corsa.";
         else if (!TryNum(RotParkElBox.Text, out double parkEl) || parkEl < 0 || parkEl > 90) err = "Rotore: elevazione di parcheggio tra 0 e 90°.";
+        else if (!int.TryParse(CatBaudBox.Text, out int catBaud) || catBaud < 300) err = "Radio: velocità non valida.";
+        else if (SelectedRadio != RadioModel.Ts2000 && !byte.TryParse(CatCivBox.Text, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out _))
+            err = "Radio: indirizzo CI-V esadecimale (es. 70, A2).";
+        else if (!int.TryParse(CatStepBox.Text, out int catStep) || catStep < 1 || catStep > 1000) err = "Radio: passo tra 1 e 1000 Hz.";
         else
         {
             _set.Callsign = (CallBox.Text ?? "").Trim().ToUpperInvariant();
@@ -198,6 +240,14 @@ public partial class SettingsWindow : Window
             _set.RotatorPrepositionMin = pre;
             _set.RotatorParkAz = parkAz;
             _set.RotatorParkEl = parkEl;
+            _set.CatEnabled = CatEnabledBox.IsChecked == true;
+            _set.CatRadio = SelectedRadio.ToString();
+            _set.CatPort = CatPortBox.SelectedItem as string ?? _set.CatPort;
+            _set.CatBaud = catBaud;
+            if (SelectedRadio != RadioModel.Ts2000) _set.CatCivAddress = (CatCivBox.Text ?? "").Trim().ToUpperInvariant();
+            _set.CatStepHz = catStep;
+            _set.CatFollowDial = CatDialBox.IsChecked == true;
+            _set.CatSetModes = CatModesBox.IsChecked == true;
             Close(true);
             return;
         }

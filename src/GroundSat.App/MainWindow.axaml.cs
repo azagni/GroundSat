@@ -14,6 +14,7 @@ using GroundSat.App.Controls;
 using GroundSat.Core.Astro;
 using GroundSat.Core.Geo;
 using GroundSat.Core.Orbit;
+using GroundSat.Core.Cat;
 using GroundSat.Core.Rotator;
 using GroundSat.Core.Tracking;
 
@@ -36,6 +37,12 @@ public partial class MainWindow : Window
     private string _rotKey = "";
     private (double Az, double? El, DateTime Utc)? _lastMove;
     private double? _isoRxHz;          // ISO: RX a terra fissato dall'operatore (ora: all'ingresso in ISO)
+    private double? _satDownHz;        // frequenza ascoltata lato satellite scelta con la manopola (null = centro)
+    private CatService? _cat;
+    private string _catKey = "";
+    private int _dialSeen;
+    private string? _catTxUuid;
+    private string _catStatusShown = "";
     private bool _dopUpdating;
     private readonly DispatcherTimer _timer;
 
@@ -86,6 +93,7 @@ public partial class MainWindow : Window
         if (Enum.TryParse(_set.DopplerMode, out DopplerMode dm)) _dopMode = dm;
         ShowDopplerButtons(null);
         StartRotator();
+        StartCat();
 
         _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
         _timer.Tick += (_, _) => Tick();
@@ -302,6 +310,7 @@ public partial class MainWindow : Window
                 tb.Text = "—";
             SatStatus.Text = sat is null ? "NESSUN TLE" : "NON PROPAGABILE";
             Rotator.SetState(double.NaN, double.NaN, false, _rot?.Position?.AzDeg, _rot?.Position?.ElDeg);
+            UpdateCat(null, null);
             return;
         }
         SatName.Text = sat.Name;
@@ -360,6 +369,7 @@ public partial class MainWindow : Window
         TxCombo.PlaceholderText = items.Count == 0 ? "nessun trasmettitore noto" : "";
         _txUpdating = false;
         _isoRxHz = null;
+        _satDownHz = null;
     }
 
     private void OnTxChanged(object? sender, SelectionChangedEventArgs e)
@@ -368,6 +378,7 @@ public partial class MainWindow : Window
         if (TxCombo.SelectedItem is TxItem i && i.Tx.NoradId is int id)
             _set.SelectedTransmitter[id] = i.Tx.Uuid;
         _isoRxHz = null;
+        _satDownHz = null;
         Tick();
     }
 
@@ -383,9 +394,12 @@ public partial class MainWindow : Window
         ShowDopplerButtons(tx);
         if (tx?.DownlinkHz is not null)
         {
-            if (DopplerPlan.Effective(tx, _dopMode) == DopplerMode.Iso && _isoRxHz is null)
-                _isoRxHz = Doppler.Downlink(tx.DownlinkHz.Value, rangeRateKmS); // si parte da dove sarebbe in FULL
-            var r = DopplerPlan.Compute(tx, rangeRateKmS, _dopMode, isoRxHz: _isoRxHz);
+            var eff = DopplerPlan.Effective(tx, _dopMode);
+            if (eff == DopplerMode.Iso && _isoRxHz is null)   // si parte da dove sarebbe in FULL
+                _isoRxHz = Doppler.Downlink(_satDownHz ?? tx.DownlinkHz.Value, rangeRateKmS);
+            FollowDial(eff, rangeRateKmS);
+            var r = DopplerPlan.Compute(tx, rangeRateKmS, _dopMode, _satDownHz, _isoRxHz);
+            UpdateCat(tx, r);
             LDopA.Text = r.RxCorrected ? "RX ↓ kHz" : "RX fisso";
             VDop2.Text = K(r.RxHz);
             LDopB.Text = r.TxHz is null ? "TX ↑" : r.TxCorrected ? "TX ↑ kHz" : "TX fisso";
@@ -393,6 +407,7 @@ public partial class MainWindow : Window
         }
         else
         {
+            UpdateCat(null, null);
             LDopA.Text = "Doppler 145,9";
             VDop2.Text = (-145.9e6 * rangeRateKmS / Doppler.C / 1000).ToString("+0.000;−0.000", It) + " kHz";
             LDopB.Text = "Doppler 435,0";
@@ -532,6 +547,97 @@ public partial class MainWindow : Window
         StatusText.Text = $"Rotore: parcheggio AZ {az:0}°" + (_set.RotatorHasElevation ? $" EL {_set.RotatorParkEl:0}°" : "");
     }
 
+    // ---------------------------------------------------------------------------------------
+    //  CAT radio
+    // ---------------------------------------------------------------------------------------
+
+    private RadioModel CatModel() => Enum.TryParse(_set.CatRadio, out RadioModel m) ? m : RadioModel.Ic7000;
+
+    /// <summary>(Ri)apre il collegamento con la radio se è cambiata la configurazione; CAT resta spento.</summary>
+    private void StartCat()
+    {
+        string key = _set.CatEnabled ? $"{_set.CatRadio}|{_set.CatPort}|{_set.CatBaud}|{_set.CatCivAddress}|{_set.CatStepHz}|{_set.CatSetModes}" : "";
+        if (key == _catKey && (_cat is not null || key == "")) return;
+        _catKey = key;
+        _cat?.Dispose();
+        _cat = null;
+        CatToggle.IsChecked = false;
+        _catStatusShown = "";
+        if (!_set.CatEnabled) { ShowCatState(); return; }
+        var model = CatModel();
+        byte? civ = byte.TryParse(_set.CatCivAddress, System.Globalization.NumberStyles.HexNumber, It, out byte a) ? a : null;
+        string port = _set.CatPort;
+        int baud = _set.CatBaud;
+        bool rts = model == RadioModel.Ts2000;
+        _cat = new CatService(() => new SerialCatPort(port, baud, rts), RadioDrivers.Create(model, civ),
+                              new CatOptions { StepHz = Math.Max(1, _set.CatStepHz), SetModes = _set.CatSetModes });
+        ShowCatState();
+    }
+
+    /// <summary>
+    /// Giro di manopola sulla radio: in ISO diventa il nuovo RX fisso; negli altri modi sposta la
+    /// frequenza ascoltata lato satellite (togliendo il Doppler se l'RX è corretto), e il TX la segue.
+    /// </summary>
+    private void FollowDial(DopplerMode eff, double rangeRateKmS)
+    {
+        if (_cat?.Dial is not { } d || d.Seq == _dialSeen) return;
+        _dialSeen = d.Seq;
+        if (!_set.CatFollowDial || CatToggle.IsChecked != true || Math.Abs(_offset.TotalSeconds) >= 1) return;
+        if (eff == DopplerMode.Iso) _isoRxHz = d.Hz;
+        else if (eff == DopplerMode.RxFixed) _satDownHz = d.Hz;
+        else _satDownHz = d.Hz / (1 - rangeRateKmS / Doppler.C);
+        StatusText.Text = $"CAT: sintonia dalla radio {(d.Hz / 1000.0).ToString("#,0.0", It)} kHz";
+    }
+
+    /// <summary>Manda alla radio le frequenze calcolate; in pausa senza trasmettitore, con CAT spento o in tempo simulato.</summary>
+    private void UpdateCat(Transmitter? tx, DopplerResult? r)
+    {
+        ShowCatState();
+        if (_cat is null) return;
+        bool sim = Math.Abs(_offset.TotalSeconds) >= 1;
+        if (tx is null || r is null || CatToggle.IsChecked != true || sim) { _cat.SetTarget(null); return; }
+        if (tx.Uuid != _catTxUuid) { _catTxUuid = tx.Uuid; _cat.Invalidate(); }
+        var (rxMode, txMode) = CatModes.For(tx);
+        _cat.SetTarget(new CatTarget((long)Math.Round(r.RxHz), r.TxHz is double t ? (long)Math.Round(t) : null,
+                                     rxMode, txMode, _dialSeen));
+    }
+
+    private void ShowCatState()
+    {
+        if (_cat is null)
+        {
+            CatToggle.Classes.Set("catoff", true);
+            CatToggle.Classes.Set("caterr", false);
+            ToolTip.SetTip(CatToggle, "Radio non attiva: Impostazioni › Radio");
+            return;
+        }
+        string where = $"{Radios.Name(_cat.Model)} {_set.CatPort}";
+        string st = _cat.Status;
+        if (Math.Abs(_offset.TotalSeconds) >= 1 && CatToggle.IsChecked == true) st = "CAT sospeso: tempo simulato";
+        CatToggle.Classes.Set("catoff", false);
+        CatToggle.Classes.Set("caterr", !_cat.Connected);
+        string rx = _cat.RadioRxHz is long hz ? $" · RX radio {(hz / 1000.0).ToString("#,0.0", It)} kHz" : "";
+        ToolTip.SetTip(CatToggle, $"{where}: {st}{rx}");
+        string shown = $"{where}: {st}";
+        if (shown != _catStatusShown && !st.StartsWith("collegata, CAT attivo", StringComparison.Ordinal) && !st.StartsWith("sintonia", StringComparison.Ordinal))
+            StatusText.Text = "CAT " + shown;
+        _catStatusShown = shown;
+    }
+
+    private void OnCat(object? sender, RoutedEventArgs e)
+    {
+        if (!_ready) return;
+        if (CatToggle.IsChecked == true && _cat is null)
+        {
+            CatToggle.IsChecked = false;
+            StatusText.Text = "Radio non attiva: collegarla in Impostazioni › Radio.";
+            return;
+        }
+        _cat?.Invalidate();
+        _catTxUuid = null;
+        Tick();
+    }
+
     private static string Countdown(TimeSpan d)
     {
         if (d < TimeSpan.Zero) d = TimeSpan.Zero;
@@ -648,6 +754,7 @@ public partial class MainWindow : Window
             _set.Save();
             if (_set.SelectedId != oldSel) Select(_set.SelectedId);
             StartRotator();
+            StartCat();
             Map.SetObserver(_set.Qth, QthLabel());
             _passesDirty = true;
             _radarPass = null;
@@ -674,6 +781,7 @@ public partial class MainWindow : Window
     {
         _timer.Stop();
         _rot?.Dispose();
+        _cat?.Dispose();
         _http.Dispose();
         base.OnClosed(e);
     }

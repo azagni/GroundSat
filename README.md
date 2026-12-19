@@ -14,15 +14,20 @@ Autore: Alberto Zagni, I2KBD.
 
 ## Stato
 
-**Fase 1, tracker visuale (v0.1.0).**
+**Fase 3, Doppler e CAT (v0.3.0).**
 
 - Mappa del mondo trascinabile in ogni direzione, che si avvolge su se stessa, con zoom,
   inseguimento del satellite e giorno/notte dalle foto NASA.
-- Footprint e traccia al suolo, radar del cielo dal QTH, pannello dati con Doppler,
-  tabella dei passaggi nelle 24 ore, tempo simulato.
-- TLE scaricati da CelesTrak con copia locale; elenco satelliti con ricerca e preferiti.
+- Footprint e traccia al suolo, radar del cielo dal QTH, pannello dati, tabella e grafico dei
+  passaggi, tempo simulato, ora locale o UTC.
+- Beacon e transponder di ogni satellite dal database SatNOGS, più un file dell'utente;
+  strategia Doppler FULL / RX / TX / ISO (isofrequenza).
+- Rotore GS-232 (ARCO, ERC-M) con TRACK, PARK e STOP.
+- CAT per Icom IC-7000 (half duplex, split VFO A/B), Kenwood TS-2000 e Icom IC-9700
+  (modo satellite, full duplex); la manopola della radio sceglie dove ascoltare nel transponder.
 - Nucleo `GroundSat.Core`: SGP4/SDP4 verificato sui 33 casi ufficiali di Vallado
-  (scarto massimo 1,2·10⁻⁷ km), coordinate, Sole e Luna, passaggi, locatore; 24 test automatici.
+  (scarto massimo 1,2·10⁻⁷ km), coordinate, Sole e Luna, passaggi, locatore, Doppler, rotore, CAT;
+  62 test automatici.
 
 | Fase | Contenuto |
 |---|---|

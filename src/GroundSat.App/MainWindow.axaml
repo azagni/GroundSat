@@ -95,7 +95,7 @@
             </Grid>
             <c:RotatorView x:Name="Rotator" Grid.Row="2"
                            ToolTip.Tip="Verde: posizione del satellite · ambra: antenna (con il rotore collegato)" />
-            <Grid Grid.Row="4" ColumnDefinitions="*,6,*,6,*,6,*">
+            <Grid Grid.Row="4" ColumnDefinitions="*,6,*,6,*,6,*,10,*">
               <ToggleButton x:Name="DopFull" Classes="pill" Content="FULL" HorizontalAlignment="Stretch"
                             HorizontalContentAlignment="Center" Tag="Full" IsCheckedChanged="OnDopplerMode"
                             ToolTip.Tip="RX e TX corretti per il Doppler" />
@@ -108,6 +108,9 @@
               <ToggleButton x:Name="DopIso" Grid.Column="6" Classes="pill" Content="ISO" HorizontalAlignment="Stretch"
                             HorizontalContentAlignment="Center" Tag="Iso" IsCheckedChanged="OnDopplerMode"
                             ToolTip.Tip="Isofrequenza (come UP/UP-DV di PstRotator): RX fermo dove lo sintonizzi, il TX assorbe tutto il Doppler. Solo transponder lineari SSB/CW" />
+              <ToggleButton x:Name="CatToggle" Grid.Column="8" Classes="pill" Content="CAT" HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Center" IsCheckedChanged="OnCat"
+                            ToolTip.Tip="Manda alla radio le frequenze RX/TX corrette (Impostazioni › Radio)" />
             </Grid>
           </Grid>
         </Border>

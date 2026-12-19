@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.3.0 — 19/12/2026 · fase 3: CAT
+
+- Controllo della radio con scelta fra Icom IC-7000 (predefinita), Kenwood TS-2000 e Icom IC-9700,
+  scheda «Radio» nelle Impostazioni (porta, velocità, indirizzo CI-V, passo, manopola, modi) e tasto
+  CAT nel pannello, sempre spento all'avvio e sospeso col tempo simulato.
+- IC-7000: half duplex, RX sul VFO A e TX sul VFO B in split (07 00/01, 0F 01); mentre trasmette
+  (1C 00) GroundSat non legge e non scrive.
+- IC-9700: modo satellite (16 5A 01), MAIN = uplink, SUB = downlink (07 D0/D1 + 05).
+- TS-2000: modo satellite acceso con TRACE spento (comando SA), FA = downlink, FB = uplink come da
+  manuale; i modi restano quelli della memoria satellite.
+- Frequenze RX/TX dalla strategia Doppler, arrotondate al passo e riscritte solo quando cambiano.
+  Girando la manopola dell'RX si sceglie dove ascoltare nel passabanda e il TX segue; in ISO la
+  manopola fissa il nuovo RX. Il servizio non riscrive la frequenza appena cambiata dall'operatore
+  finché l'applicazione non l'ha recepita.
+- Modi USB/LSB/FM/CW ricavati dal database SatNOGS (transponder invertente: salita nella banda
+  laterale opposta).
+- Messaggi delle porte seriali in italiano (porta non trovata, porta occupata).
+
 ## 0.2.0 — 19/12/2026 · fase 2: rotore
 
 - Rotore Yaesu GS-232 (A e B) su porta seriale: ARCO (solo azimut, provato sul rotore vero su COM3:

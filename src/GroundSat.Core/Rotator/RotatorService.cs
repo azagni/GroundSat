@@ -83,7 +83,13 @@ public sealed class RotatorService : IDisposable
             {
                 Connected = false;
                 Position = null;
-                Status = ex is TimeoutException ? "nessuna risposta" : ex.Message;
+                Status = ex switch
+                {
+                    TimeoutException => "nessuna risposta",
+                    FileNotFoundException => "porta non trovata",
+                    UnauthorizedAccessException => "porta occupata da un altro programma",
+                    _ => ex.Message,
+                };
                 link?.Dispose();
                 link = null;
                 _wake.Wait(3000);   // nuovo tentativo fra 3 s
