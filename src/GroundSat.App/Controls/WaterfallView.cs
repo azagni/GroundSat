@@ -1,0 +1,258 @@
+// GroundSat - satellite tracking for radio amateurs
+// Copyright (C) 2026 Alberto Zagni I2KBD
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+using System.Collections.Concurrent;
+using System.Globalization;
+using System.Runtime.InteropServices;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform;
+using Avalonia.Threading;
+
+namespace GroundSat.App.Controls;
+
+/// <summary>
+/// Spettro e cascata: in alto la scala delle frequenze, poi lo spettro dell'ultima riga, sotto la cascata
+/// (la riga più nuova in alto). Le righe arrivano da qualunque thread con <see cref="PushRow"/> e vengono
+/// disegnate a 30 quadri al secondo. Il livello si regola da solo sul rumore (percentile basso).
+/// Un clic restituisce la frequenza assoluta con <see cref="Tuned"/>.
+/// </summary>
+public sealed class WaterfallView : Control
+{
+    private const int Cols = 2048, Rows = 400;
+    private const double ScaleH = 18;
+    private static readonly IBrush Face = new SolidColorBrush(Color.Parse("#0d1016"));
+    private static readonly IPen Grid = new Pen(new SolidColorBrush(Color.Parse("#1f2a33")), 1);
+    private static readonly IPen Tick = new Pen(new SolidColorBrush(Color.Parse("#5f7a8a")), 1);
+    private static readonly IBrush Dim = new SolidColorBrush(Color.Parse("#8796a5"));
+    private static readonly IPen Trace = new Pen(new SolidColorBrush(Color.Parse("#39ff14")), 1.2);
+    private static readonly IBrush TraceFill = new SolidColorBrush(Color.FromArgb(40, 0x39, 0xff, 0x14));
+    private static readonly IBrush Band = new SolidColorBrush(Color.FromArgb(45, 0xff, 0x95, 0x00));
+    private static readonly IPen Marker = new Pen(new SolidColorBrush(Color.Parse("#ff9500")), 1, new DashStyle([3, 3], 0));
+    private static readonly Typeface Font = new("Bahnschrift, Segoe UI");
+    private static readonly CultureInfo It = CultureInfo.GetCultureInfo("it-IT");
+    private static readonly uint[] Palette = MakePalette();
+
+    private readonly ConcurrentQueue<float[]> _queue = new();
+    private readonly WriteableBitmap _bmp = new(new PixelSize(Cols, Rows), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Opaque);
+    private readonly uint[] _line = new uint[Cols];
+    private readonly DispatcherTimer _timer;
+    private int _head;            // riga del bitmap con la riga più nuova
+    private int _filled;
+    private float[] _last = [];
+    private double _floor = double.NaN;
+
+    /// <summary>Frequenza assoluta al centro e ampiezza mostrata (Hz).</summary>
+    public double CenterHz { get; set; }
+    public double SpanHz { get; set; } = 48000;
+    /// <summary>Gamma dinamica dei colori sopra il rumore (dB).</summary>
+    public double RangeDb { get; set; } = 50;
+    /// <summary>Scala in kHz relativi al centro (zoom) invece che in MHz assoluti.</summary>
+    public bool RelativeScale { get; set; }
+    /// <summary>Frequenza assoluta della sintonia e larghezza della banda passante (NaN = nessuna).</summary>
+    public double MarkerHz { get; set; } = double.NaN;
+    public double MarkerWidthHz { get; set; }
+    /// <summary>Centro della banda passante rispetto alla sintonia (USB sopra, LSB sotto).</summary>
+    public double MarkerShiftHz { get; set; }
+
+    public event Action<double>? Tuned;
+
+    public WaterfallView()
+    {
+        ClipToBounds = true;
+        Cursor = new Cursor(StandardCursorType.Cross);
+        _timer = new DispatcherTimer(TimeSpan.FromMilliseconds(33), DispatcherPriority.Render, (_, _) => Drain());
+        AttachedToVisualTree += (_, _) => _timer.Start();
+        DetachedFromVisualTree += (_, _) => _timer.Stop();
+        Clear();
+    }
+
+    /// <summary>Accoda una riga di spettro (dBFS, da −fs/2 a +fs/2). Da qualunque thread.</summary>
+    public void PushRow(float[] db)
+    {
+        _queue.Enqueue(db);
+        while (_queue.Count > 8) _queue.TryDequeue(out _);   // UI in ritardo: si perdono righe, non memoria
+    }
+
+    public void Clear()
+    {
+        while (_queue.TryDequeue(out _)) { }
+        using (var fb = _bmp.Lock())
+        {
+            Array.Fill(_line, Palette[0]);
+            for (int y = 0; y < Rows; y++)
+                Marshal.Copy((int[])(object)_line, 0, fb.Address + y * fb.RowBytes, Cols);
+        }
+        _filled = 0;
+        _last = [];
+        _floor = double.NaN;
+        InvalidateVisual();
+    }
+
+    private void Drain()
+    {
+        bool any = false;
+        while (_queue.TryDequeue(out var row))
+        {
+            WriteRow(row);
+            any = true;
+        }
+        if (any) InvalidateVisual();
+    }
+
+    private void WriteRow(float[] row)
+    {
+        int n = row.Length;
+        // rumore: 20° percentile della riga, media lenta (il livello non "respira" con i segnali)
+        var tmp = (float[])row.Clone();
+        Array.Sort(tmp);
+        double p20 = tmp[n / 5];
+        _floor = double.IsNaN(_floor) ? p20 : 0.97 * _floor + 0.03 * p20;
+        double lo = _floor - 6, k = (Palette.Length - 1) / RangeDb;
+        for (int c = 0; c < Cols; c++)
+        {
+            // più righe FFT per colonna: si tiene il massimo, così le portanti strette non spariscono
+            int a = (int)((long)c * n / Cols), b = Math.Max(a + 1, (int)((long)(c + 1) * n / Cols));
+            float m = row[a];
+            for (int i = a + 1; i < b; i++) if (row[i] > m) m = row[i];
+            _line[c] = Palette[Math.Clamp((int)((m - lo) * k), 0, Palette.Length - 1)];
+        }
+        _head = (_head + Rows - 1) % Rows;
+        using (var fb = _bmp.Lock())
+            Marshal.Copy((int[])(object)_line, 0, fb.Address + _head * fb.RowBytes, Cols);
+        _filled = Math.Min(Rows, _filled + 1);
+        _last = row;
+    }
+
+    private double XOf(double hz, double w) => (hz - (CenterHz - SpanHz / 2)) / SpanHz * w;
+
+    public override void Render(DrawingContext ctx)
+    {
+        double w = Bounds.Width, h = Bounds.Height;
+        if (w < 20 || h < 40) return;
+        double specH = Math.Round((h - ScaleH) * 0.32);
+        double wfY = ScaleH + specH, wfH = h - wfY;
+        ctx.FillRectangle(Face, new Rect(0, 0, w, h));
+
+        // ---- scala delle frequenze (zoom: tacche sugli scostamenti dal centro, non sui valori assoluti)
+        if (CenterHz > 0)
+        {
+            double step = NiceStep(SpanHz / Math.Max(2, w / 90));
+            double origin = RelativeScale ? CenterHz : 0;
+            double first = Math.Ceiling((CenterHz - SpanHz / 2 - origin) / step) * step + origin;
+            for (double f = first; f <= CenterHz + SpanHz / 2; f += step)
+            {
+                double x = Math.Round(XOf(f, w)) + 0.5;
+                ctx.DrawLine(Tick, new Point(x, ScaleH - 4), new Point(x, ScaleH));
+                ctx.DrawLine(Grid, new Point(x, ScaleH), new Point(x, wfY));
+                double rel = Math.Round((f - CenterHz) / step) * step;
+                string s = RelativeScale
+                    ? (rel / 1000).ToString("+0.#;−0.#;0", It)
+                    : (f / 1e6).ToString(step % 100_000 == 0 ? "0.0" : step % 10_000 == 0 ? "0.00" : "0.000", It);
+                var ft = new FormattedText(s, It, FlowDirection.LeftToRight, Font, 10, Dim);
+                double tx = Math.Clamp(x - ft.Width / 2, 1, w - ft.Width - 1);
+                ctx.DrawText(ft, new Point(tx, (ScaleH - 4 - ft.Height) / 2));
+            }
+        }
+
+        // ---- spettro: livelli a 10 dB, stessa scala della cascata
+        if (!double.IsNaN(_floor))
+        {
+            double lo = _floor - 6, hi = lo + RangeDb + 12;
+            for (double d = Math.Ceiling(lo / 10) * 10; d < hi; d += 10)
+            {
+                double y = Math.Round(wfY - (d - lo) / (hi - lo) * specH) + 0.5;
+                ctx.DrawLine(Grid, new Point(0, y), new Point(w, y));
+                var ft = new FormattedText(d.ToString("0", It), It, FlowDirection.LeftToRight, Font, 9, Dim);
+                if (y - ft.Height > ScaleH && y < wfY - 6) ctx.DrawText(ft, new Point(2, y - ft.Height));
+            }
+            if (_last.Length > 0)
+            {
+                int n = _last.Length, cols = (int)Math.Max(2, w);
+                var geo = new StreamGeometry();
+                using (var g = geo.Open())
+                {
+                    g.BeginFigure(new Point(0, wfY), true);
+                    for (int c = 0; c < cols; c++)
+                    {
+                        int a = (int)((long)c * n / cols), b = Math.Max(a + 1, (int)((long)(c + 1) * n / cols));
+                        float m = _last[a];
+                        for (int i = a + 1; i < b; i++) if (_last[i] > m) m = _last[i];
+                        double y = wfY - Math.Clamp((m - lo) / (hi - lo), 0, 1) * specH;
+                        g.LineTo(new Point(c * w / (cols - 1), Math.Max(ScaleH, y)));
+                    }
+                    g.LineTo(new Point(w, wfY));
+                    g.EndFigure(true);
+                }
+                ctx.DrawGeometry(TraceFill, null, geo);
+                ctx.DrawGeometry(null, Trace, geo);
+            }
+        }
+
+        // ---- cascata: dal bitmap ad anello, riga più nuova in alto
+        if (_filled > 0)
+        {
+            double rowH = wfH / Rows;
+            int top = Math.Min(Rows - _head, _filled);
+            ctx.DrawImage(_bmp, new Rect(0, _head, Cols, top), new Rect(0, wfY, w, top * rowH));
+            int rest = _filled - top;
+            if (rest > 0) ctx.DrawImage(_bmp, new Rect(0, 0, Cols, rest), new Rect(0, wfY + top * rowH, w, rest * rowH));
+        }
+        ctx.DrawLine(Tick, new Point(0, wfY + 0.5), new Point(w, wfY + 0.5));
+
+        // ---- sintonia: banda passante e linea
+        if (!double.IsNaN(MarkerHz))
+        {
+            double x = XOf(MarkerHz, w);
+            if (MarkerWidthHz > 0)
+            {
+                double bw = Math.Max(2, MarkerWidthHz / SpanHz * w);
+                double bx = XOf(MarkerHz + MarkerShiftHz, w);
+                ctx.FillRectangle(Band, new Rect(bx - bw / 2, ScaleH, bw, h - ScaleH));
+            }
+            ctx.DrawLine(Marker, new Point(Math.Round(x) + 0.5, ScaleH), new Point(Math.Round(x) + 0.5, h));
+        }
+    }
+
+    protected override void OnPointerPressed(PointerPressedEventArgs e)
+    {
+        base.OnPointerPressed(e);
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed || Bounds.Width < 20) return;
+        double x = e.GetPosition(this).X;
+        Tuned?.Invoke(CenterHz - SpanHz / 2 + x / Bounds.Width * SpanHz);
+    }
+
+    private static double NiceStep(double raw)
+    {
+        double p = Math.Pow(10, Math.Floor(Math.Log10(raw)));
+        foreach (double m in new[] { 1, 2, 2.5, 5, 10 }) if (m * p >= raw) return m * p;
+        return 10 * p;
+    }
+
+    /// <summary>Nero → blu → ciano → verde → giallo → rosso → bianco, 256 livelli, BGRA.</summary>
+    private static uint[] MakePalette()
+    {
+        (double t, byte r, byte g, byte b)[] stops =
+        [
+            (0.00, 0x0d, 0x10, 0x16), (0.20, 0x08, 0x20, 0x70), (0.40, 0x00, 0x80, 0xd0),
+            (0.55, 0x20, 0xd0, 0x80), (0.70, 0xe0, 0xe0, 0x20), (0.85, 0xff, 0x60, 0x10), (1.00, 0xff, 0xff, 0xff),
+        ];
+        var p = new uint[256];
+        for (int i = 0; i < 256; i++)
+        {
+            double t = i / 255.0;
+            int s = 0;
+            while (s < stops.Length - 2 && t > stops[s + 1].t) s++;
+            var (t0, r0, g0, b0) = stops[s];
+            var (t1, r1, g1, b1) = stops[s + 1];
+            double u = (t - t0) / (t1 - t0);
+            byte L(byte x, byte y) => (byte)Math.Round(x + (y - x) * u);
+            p[i] = 0xff000000u | (uint)L(r0, r1) << 16 | (uint)L(g0, g1) << 8 | L(b0, b1);
+        }
+        return p;
+    }
+}

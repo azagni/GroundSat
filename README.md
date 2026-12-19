@@ -14,7 +14,7 @@ Autore: Alberto Zagni, I2KBD.
 
 ## Stato
 
-**Fase 4, server e PstRotator (v0.4.0).**
+**Fase 5, SDR (v0.5.0).**
 
 - Mappa del mondo trascinabile in ogni direzione, che si avvolge su se stessa, con zoom,
   inseguimento del satellite e giorno/notte dalle foto NASA.
@@ -27,9 +27,12 @@ Autore: Alberto Zagni, I2KBD.
   (modo satellite, full duplex); la manopola della radio sceglie dove ascoltare nel transponder.
 - Server compatibili rigctld e rotctld di Hamlib e UDP di PstRotator per gli altri programmi;
   rotore pilotabile anche attraverso PstRotator.
+- Finestra SDR con Airspy R2 / Mini (libairspy nativa): spettro e cascata della banda e zoom
+  sul downlink con il Doppler corretto nel DSP, ricalcolato ogni 50 ms; un clic sintonizza come
+  la manopola della radio. Sorgente simulata per provare senza hardware.
 - Nucleo `GroundSat.Core`: SGP4/SDP4 verificato sui 33 casi ufficiali di Vallado
-  (scarto massimo 1,2·10⁻⁷ km), coordinate, Sole e Luna, passaggi, locatore, Doppler, rotore, CAT;
-  68 test automatici.
+  (scarto massimo 1,2·10⁻⁷ km), coordinate, Sole e Luna, passaggi, locatore, Doppler, rotore, CAT, DSP;
+  73 test automatici.
 
 | Fase | Contenuto |
 |---|---|
@@ -38,7 +41,7 @@ Autore: Alberto Zagni, I2KBD.
 | 2 | Rotore: GS-232, SPID, EasyComm, flip, park |
 | 3 | Doppler + CAT, database transponder |
 | 4 | Server rigctld/rotctld, UDP compatibile PstRotator |
-| 5 | SDR (SoapySDR), waterfall con Doppler corretto |
+| 5 | SDR (Airspy nativo, poi SoapySDR), waterfall con Doppler corretto |
 | 6 | Doppler ad anello chiuso, decoder come plugin |
 | 7 | HEO, EME, microonde, telemetria |
 

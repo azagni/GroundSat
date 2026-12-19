@@ -38,6 +38,8 @@
                      Foreground="{StaticResource GsGreen}" HorizontalAlignment="Right" />
           <TextBlock x:Name="LocalClockText" FontSize="11" Foreground="{StaticResource GsDim}" HorizontalAlignment="Right" />
         </StackPanel>
+        <Button Classes="pill" Content="SDR" Click="OnSdr"
+                ToolTip.Tip="Spettro e cascata del downlink con il Doppler corretto (Airspy R2 / Mini)" />
         <Button Classes="pill" Content="Impostazioni" Click="OnSettings" />
       </StackPanel>
     </Grid>

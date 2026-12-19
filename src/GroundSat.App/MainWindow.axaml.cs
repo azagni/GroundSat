@@ -52,6 +52,7 @@ public partial class MainWindow : Window
     private PstUdpServer? _pstServer;
     private string _netKey = "";
     private bool _dopUpdating;
+    private SdrWindow? _sdrWin;
     private readonly DispatcherTimer _timer;
 
     private TimeSpan _offset = TimeSpan.Zero;
@@ -907,8 +908,44 @@ public partial class MainWindow : Window
         base.OnClosing(e);
     }
 
+    private void OnSdr(object? sender, RoutedEventArgs e)
+    {
+        if (_sdrWin is { } w)
+        {
+            if (w.WindowState == WindowState.Minimized) w.WindowState = WindowState.Normal;
+            w.Activate();
+            return;
+        }
+        _sdrWin = new SdrWindow(_set, SdrTargetNow, SdrTune);
+        _sdrWin.Closed += (_, _) => { _sdrWin = null; _set.Save(); };
+        _sdrWin.Show(this);
+    }
+
+    /// <summary>
+    /// Per la finestra SDR, ricalcolato ogni 50 ms: la frequenza ascoltata lato satellite (quella della
+    /// strategia FULL/RX/TX/ISO in uso) riportata a terra con il range-rate di questo istante.
+    /// </summary>
+    private SdrTarget? SdrTargetNow()
+    {
+        if (Selected is not { } sat || (TxCombo.SelectedItem as TxItem)?.Tx is not { DownlinkHz: double nominal } tx) return null;
+        var st = sat.Compute(Now, _set.Qth);
+        if (st is null) return null;
+        double rr = st.Look.RangeRateKmS;
+        var r = DopplerPlan.Compute(tx, rr, _dopMode, _satDownHz, _isoRxHz);
+        var (rxMode, _) = CatModes.For(tx);
+        var mode = rxMode ?? CatMode.Usb;
+        double pb = HamlibModes[mode].Passband;
+        double shift = mode == CatMode.Usb ? 1500 : mode == CatMode.Lsb ? -1500 : 0;   // audio 300…2700 Hz
+        return new SdrTarget($"{sat.Name} · {tx.Label}", nominal, Doppler.Downlink(r.SatDownHz, rr), pb, shift,
+                             st.Look.ElDeg > _set.MinElevationDeg);
+    }
+
+    /// <summary>Clic sulla cascata: come la manopola della radio (la frequenza è a terra).</summary>
+    private void SdrTune(double hz) => ExternalTune((long)Math.Round(hz / 10) * 10);
+
     protected override void OnClosed(EventArgs e)
     {
+        _sdrWin?.Close();
         _timer.Stop();
         _rot?.Dispose();
         _cat?.Dispose();

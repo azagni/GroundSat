@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.5.0 — 19/12/2026
+
+Fase 5: SDR.
+
+- Sorgente SDR astratta (`ISdrSource`): waterfall, Doppler e i futuri decoder lavorano solo su
+  quella. Prima implementazione: Airspy R2 / Mini con libairspy 1.0.9 (I/Q float32, campioni
+  impacchettati a 12 bit, preset di guadagno Linearity / Sensitivity 0…21, bias-tee).
+  Sorgente simulata per provare senza hardware.
+- DSP: oscillatore numerico a fase continua, decimatore FIR (Blackman-Harris, prodotto scalare
+  vettoriale), FFT radix-2, analizzatore di spettro in dBFS con media esponenziale.
+- Finestra SDR (tasto «SDR»): banda intera con il centro fisso poco sotto il downlink nominale e
+  zoom di 48 kHz con il segnale del satellite tenuto fermo al centro; il Doppler è ricalcolato ogni
+  50 ms dalla posizione del satellite, nella strategia FULL / RX / TX / ISO in uso. Banda passante
+  disegnata secondo il modo (USB sopra, LSB sotto). Clic su banda o zoom = manopola della radio.
+- Carico misurato su i7-4770: circa 12% di un core a 2,5 MS/s, 45% a 10 MS/s.
+- `airspy.dll`, `libusb-1.0.dll`, `pthreadVC2.dll` in `lib/win-x64` (licenze in quel README).
+
 ## 0.4.2 — 19/12/2026
 
 - Riga dei valori del pannello ROTORE · CAT: «AZ» ed «EL» alla stessa altezza del valore (14 pt),

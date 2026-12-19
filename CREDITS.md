@@ -22,6 +22,13 @@ Immagini NASA di libero uso con citazione della fonte; non implicano alcuna appr
 Le riduzioni a 8192×4096 di partenza sono quelle preparate per il progetto Aurora (vedi sotto),
 ridotte ancora a 4096×2048 per GroundSat.
 
+### Librerie native dell'Airspy
+`lib/win-x64/airspy.dll`: **libairspy** (airspyone_host, <https://github.com/airspy/airspyone_host>),
+licenza BSD a 3 clausole, Copyright (c) 2013 Michael Ossmann, (c) 2012 Jared Boone,
+(c) 2014 Youssef Touil, (c) 2014 Benjamin Vernoux, (c) 2015 Ian Gilmour.
+`libusb-1.0.dll` (libusb, LGPL-2.1) e `pthreadVC2.dll` (pthreads-win32, LGPL-2.1), collegate
+dinamicamente. Dettagli in `lib/win-x64/README.md`.
+
 ## Programmi di riferimento
 
 GroundSat nasce dal confronto con questi programmi, che ne hanno ispirato le funzioni

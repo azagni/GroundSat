@@ -74,6 +74,18 @@ public sealed class AppSettings
     /// <summary>I server accettano solo connessioni da questo PC.</summary>
     public bool NetLocalOnly { get; set; } = true;
 
+    // ---- SDR (finestra SDR)
+    /// <summary>"Airspy" o "Sim" (simulazione, senza hardware).</summary>
+    public string SdrSource { get; set; } = "Airspy";
+    /// <summary>Campioni I/Q al secondo (R2: 2,5 o 10 MS/s; Mini: 3 o 6).</summary>
+    public int SdrSampleRate { get; set; } = 2_500_000;
+    /// <summary>Preset di guadagno dell'Airspy: "Linearity" o "Sensitivity", passo 0…21.</summary>
+    public string SdrGainMode { get; set; } = "Linearity";
+    public int SdrGain { get; set; } = 14;
+    public bool SdrBiasTee { get; set; }
+    public double SdrWindowWidth { get; set; } = 1100;
+    public double SdrWindowHeight { get; set; } = 760;
+
     // vista della mappa, ritrovata alla riapertura
     public double MapCenterLon { get; set; } = double.NaN;
     public double MapCenterLat { get; set; }

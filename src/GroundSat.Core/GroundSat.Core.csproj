@@ -5,6 +5,8 @@
     <Description>Nucleo di GroundSat: propagazione orbitale, tempo, Doppler, previsione passaggi.</Description>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <!-- P/Invoke verso libairspy (callback con puntatori ai campioni) -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>
@@ -13,6 +15,7 @@
 
   <ItemGroup>
     <PackageReference Include="System.IO.Ports" Version="10.0.1" />
+    <PackageReference Include="System.Numerics.Tensors" Version="10.0.1" />
   </ItemGroup>
 
 </Project>

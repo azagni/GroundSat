@@ -1,0 +1,124 @@
+// GroundSat - satellite tracking for radio amateurs
+// Copyright (C) 2026 Alberto Zagni I2KBD
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+using System.Numerics;
+using GroundSat.Core.Sdr;
+using Xunit;
+
+namespace GroundSat.Core.Tests;
+
+public class SdrTests
+{
+    private static float[] Tone(double fs, double hz, int n, double amp = 1, double phase0 = 0)
+    {
+        var b = new float[2 * n];
+        for (int k = 0; k < n; k++)
+        {
+            double ph = phase0 + 2 * Math.PI * hz * k / fs;
+            b[2 * k] = (float)(amp * Math.Cos(ph));
+            b[2 * k + 1] = (float)(amp * Math.Sin(ph));
+        }
+        return b;
+    }
+
+    private static double Power(ReadOnlySpan<float> iq)
+    {
+        double p = 0;
+        for (int k = 0; k < iq.Length; k++) p += iq[k] * iq[k];
+        return p / (iq.Length / 2);
+    }
+
+    [Fact]
+    public void Fft_matches_dft()
+    {
+        const int n = 64;
+        var rnd = new Random(3);
+        var x = Enumerable.Range(0, n).Select(_ => new Complex(rnd.NextDouble() - 0.5, rnd.NextDouble() - 0.5)).ToArray();
+        var y = (Complex[])x.Clone();
+        new Fft(n).Transform(y);
+        for (int k = 0; k < n; k++)
+        {
+            Complex s = 0;
+            for (int t = 0; t < n; t++) s += x[t] * Complex.FromPolarCoordinates(1, -2 * Math.PI * k * t / n);
+            Assert.True((s - y[k]).Magnitude < 1e-9, $"bin {k}");
+        }
+    }
+
+    [Fact]
+    public void Shifter_brings_tone_to_dc_across_blocks()
+    {
+        const double fs = 48000;
+        var sh = new FrequencyShifter(fs) { OffsetHz = 7000 };
+        var a = Tone(fs, 7000, 1000);
+        var b = Tone(fs, 7000, 1000, phase0: 2 * Math.PI * 7000 * 1000 / fs);
+        sh.Process(a);
+        sh.Process(b);
+        // in uscita una costante: I≈1, Q≈0, anche a cavallo dei due blocchi
+        foreach (var blk in new[] { a, b })
+            for (int k = 0; k < blk.Length; k += 2)
+            {
+                Assert.InRange(blk[k], 0.999f, 1.001f);
+                Assert.InRange(blk[k + 1], -0.002f, 0.002f);
+            }
+    }
+
+    [Fact]
+    public void Decimator_passes_band_and_rejects_aliases()
+    {
+        const double fs = 480000;
+        const int d = 10;                       // uscita 48 kHz, banda utile ±~19 kHz
+        double In(double hz)
+        {
+            var dec = new Decimator(d);
+            var x = Tone(fs, hz, 40000);
+            var y = new float[x.Length / d + 4];
+            int n = dec.Process(x, y);
+            return Power(y.AsSpan(2 * 1000, 2 * (n - 1000)));   // dopo il transitorio
+        }
+        Assert.InRange(10 * Math.Log10(In(5000)), -0.1, 0.1);
+        // transizione larga della finestra di Blackman-Harris: piatto entro ±10 kHz, −1 dB a 15 kHz
+        Assert.InRange(10 * Math.Log10(In(-10000)), -0.5, 0.1);
+        Assert.True(10 * Math.Log10(In(53000)) < -70, "alias a 53 kHz → 5 kHz");
+        Assert.True(10 * Math.Log10(In(-100000)) < -70, "fuori banda −100 kHz");
+    }
+
+    [Fact]
+    public void Spectrum_puts_full_scale_tone_at_0_dbfs_in_right_bin()
+    {
+        const double fs = 1024000;
+        var sa = new SpectrumAnalyzer(1024, fs, maxRate: 1e9) { Smoothing = 0 };
+        float[]? row = null;
+        sa.Row += r => row = r;
+        sa.Process(Tone(fs, 100000, 1024));       // esattamente sulla riga +100
+        Assert.NotNull(row);
+        int peak = Array.IndexOf(row!, row!.Max());
+        Assert.Equal(512 + 100, peak);
+        Assert.Equal(100000, sa.BinHz(peak), 6);
+        Assert.InRange(row![peak], -0.1f, 0.1f);
+        Assert.True(row!.Where((_, i) => Math.Abs(i - peak) > 4).Max() < -90, "lobi laterali");
+    }
+
+    [Fact]
+    public void Receiver_keeps_doppler_shifted_signal_at_zoom_centre()
+    {
+        var src = new SimSource(2_400_000) { NoiseLevel = 0 };
+        src.SetCenter(435_000_000);
+        using var rx = new SdrReceiver(src, zoomRate: 48000, zoomFft: 1024);
+        Assert.Equal(48000, rx.ZoomRate);
+        float[]? zoom = null, wide = null;
+        rx.Zoom.Row += r => zoom = r;
+        rx.Wide.Row += r => wide = r;
+        // downlink 435,250 MHz con −8,3 kHz di Doppler: lo zoom deve averlo al centro
+        double rxHz = 435_250_000 - 8300;
+        rx.ZoomOffsetHz = rxHz - 435_000_000;
+        var x = Tone(2_400_000, rxHz - 435_000_000, 600_000, amp: 0.5);
+        for (int k = 0; k < x.Length; k += 32768) rx.OnIq(x.AsSpan(k, Math.Min(32768, x.Length - k)), 0);
+        Assert.NotNull(zoom);
+        Assert.NotNull(wide);
+        int zp = Array.IndexOf(zoom!, zoom!.Max());
+        Assert.InRange(zp, 511, 513);
+        int wp = Array.IndexOf(wide!, wide!.Max());
+        Assert.InRange(rx.Wide.BinHz(wp), 241_700 - 600, 241_700 + 600);
+    }
+}

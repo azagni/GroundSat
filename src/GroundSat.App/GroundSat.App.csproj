@@ -34,6 +34,11 @@
     <AvaloniaResource Include="Assets\Icon\groundsat.ico" />
   </ItemGroup>
 
+  <!-- Librerie native dell'Airspy (lib/win-x64/README.md): accanto all'exe, incluse nel file singolo -->
+  <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Windows'))">
+    <None Include="..\..\lib\win-x64\*.dll" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\GroundSat.Core\GroundSat.Core.csproj" />
   </ItemGroup>

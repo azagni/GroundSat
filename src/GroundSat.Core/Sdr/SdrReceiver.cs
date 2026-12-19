@@ -1,0 +1,157 @@
+// GroundSat - satellite tracking for radio amateurs
+// Copyright (C) 2026 Alberto Zagni I2KBD
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+namespace GroundSat.Core.Sdr;
+
+/// <summary>
+/// Catena di ricezione: dalla sorgente escono due spettri.
+/// <list type="bullet">
+/// <item><b>Largo</b>: tutta la banda della sorgente, centro fisso.</item>
+/// <item><b>Zoom</b>: l'NCO porta a zero la frequenza <see cref="ZoomOffsetHz"/> (il downlink corretto
+/// per il Doppler, relativo al centro), il decimatore riduce a circa <c>zoomRate</c>; il segnale del
+/// satellite resta fermo al centro dello zoom mentre l'offset segue il Doppler.</item>
+/// </list>
+/// Tutto gira nel thread dei campioni della sorgente.
+/// </summary>
+public sealed class SdrReceiver : IDisposable
+{
+    private readonly FrequencyShifter _nco;
+    private readonly Decimator _dec;
+    private float[] _work = [];
+    private float[] _out = [];
+    private long _dropped;
+
+    public ISdrSource Source { get; }
+    public SpectrumAnalyzer Wide { get; }
+    public SpectrumAnalyzer Zoom { get; }
+    public double ZoomRate { get; }
+    public long DroppedSamples => Interlocked.Read(ref _dropped);
+
+    /// <summary>Frequenza da tenere al centro dello zoom, relativa al centro della sorgente (Hz).</summary>
+    public double ZoomOffsetHz
+    {
+        get => _nco.OffsetHz;
+        set => _nco.OffsetHz = value;
+    }
+
+    /// <param name="wideBinHz">Risoluzione voluta dello spettro largo (la FFT è la potenza di 2 più vicina).</param>
+    public SdrReceiver(ISdrSource source, double zoomRate = 48000, int zoomFft = 2048, double wideBinHz = 300)
+    {
+        Source = source;
+        double fs = source.SampleRate;
+        int factor = Math.Max(1, (int)Math.Round(fs / zoomRate));
+        ZoomRate = fs / factor;
+        _nco = new FrequencyShifter(fs);
+        _dec = new Decimator(factor);
+        int wide = 1 << (int)Math.Round(Math.Log2(Math.Max(256, fs / wideBinHz)));
+        Wide = new SpectrumAnalyzer(Math.Min(wide, 65536), fs, 25);
+        Zoom = new SpectrumAnalyzer(zoomFft, ZoomRate, 25) { Smoothing = 0.3f };
+    }
+
+    public void Start() => Source.Start(OnIq);
+    public void Stop() => Source.Stop();
+
+    /// <summary>Elabora un blocco (lo chiama la sorgente; pubblico per i test).</summary>
+    public void OnIq(ReadOnlySpan<float> iq, long dropped)
+    {
+        if (dropped > 0) Interlocked.Add(ref _dropped, dropped);
+        Wide.Process(iq);
+        if (_work.Length < iq.Length) _work = new float[iq.Length];
+        var w = _work.AsSpan(0, iq.Length);
+        iq.CopyTo(w);
+        _nco.Process(w);
+        int need = iq.Length / _dec.Factor + 2;
+        if (_out.Length < need) _out = new float[need];
+        int n = _dec.Process(w, _out);
+        Zoom.Process(_out.AsSpan(0, 2 * n));
+    }
+
+    public void Dispose()
+    {
+        Source.Stop();
+        Source.Dispose();
+    }
+}
+
+/// <summary>
+/// Sorgente simulata, per provare tutto senza hardware: rumore e portanti a frequenze assolute
+/// impostabili (per esempio il downlink con il suo Doppler vero, e un disturbo fisso), al ritmo reale.
+/// </summary>
+public sealed class SimSource(double sampleRate = 2_500_000) : ISdrSource
+{
+    private readonly object _lock = new();
+    private readonly Dictionary<string, (double Hz, double Amp)> _signals = new();
+    private readonly Dictionary<string, double> _phase = new();
+    private Thread? _thread;
+    private volatile bool _run;
+
+    public string Name => "Simulazione";
+    public double SampleRate { get; } = sampleRate;
+    public long CenterHz { get; private set; }
+    public bool Running => _run;
+    /// <summary>Rumore: deviazione per componente.</summary>
+    public double NoiseLevel { get; set; } = 0.003;
+
+    public void SetCenter(long hz) => CenterHz = hz;
+    public void SetGain(int step) { }
+
+    /// <summary>Aggiunge o sposta una portante; ampiezza 0 la toglie.</summary>
+    public void SetSignal(string name, double absHz, double amplitude)
+    {
+        lock (_lock)
+        {
+            if (amplitude <= 0) _signals.Remove(name);
+            else _signals[name] = (absHz, amplitude);
+        }
+    }
+
+    public void Start(IqHandler handler)
+    {
+        if (_run) return;
+        _run = true;
+        _thread = new Thread(() => Loop(handler)) { IsBackground = true, Name = "SimSource" };
+        _thread.Start();
+    }
+
+    private void Loop(IqHandler handler)
+    {
+        const int block = 16384;
+        var buf = new float[2 * block];
+        var rnd = new Random(1);
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        long produced = 0;
+        while (_run)
+        {
+            float nl = (float)(NoiseLevel * 1.732);     // uniforme con la stessa deviazione
+            for (int k = 0; k < buf.Length; k++) buf[k] = nl * (2 * rnd.NextSingle() - 1);
+            (string Name, double Hz, double Amp)[] sig;
+            lock (_lock) sig = _signals.Select(kv => (kv.Key, kv.Value.Hz, kv.Value.Amp)).ToArray();
+            foreach (var (name, hz, amp) in sig)
+            {
+                double step = 2 * Math.PI * (hz - CenterHz) / SampleRate;
+                double ph = _phase.GetValueOrDefault(name);
+                for (int k = 0; k < block; k++)
+                {
+                    buf[2 * k] += (float)(amp * Math.Cos(ph));
+                    buf[2 * k + 1] += (float)(amp * Math.Sin(ph));
+                    ph += step;
+                }
+                _phase[name] = Math.IEEERemainder(ph, 2 * Math.PI);
+            }
+            handler(buf, 0);
+            produced += block;
+            double ahead = produced / SampleRate - clock.Elapsed.TotalSeconds;
+            if (ahead > 0.005) Thread.Sleep(TimeSpan.FromSeconds(ahead));
+        }
+    }
+
+    public void Stop()
+    {
+        _run = false;
+        if (_thread is { } t && t != Thread.CurrentThread) t.Join(1000);
+        _thread = null;
+    }
+
+    public void Dispose() => Stop();
+}
