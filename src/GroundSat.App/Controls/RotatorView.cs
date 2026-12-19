@@ -119,16 +119,20 @@ public sealed class RotatorView : Control
 
     private void DrawValue(DrawingContext ctx, string name, double sat, double? rot, Rect box)
     {
+        // AZ/EL alla stessa altezza del valore, staccati di 6 px; tutto allineato sulla linea di base
+        const double gap = 6, gapRot = 8;
         string s = double.IsNaN(sat) ? "—" : sat.ToString("0.0", It) + "°";
-        var label = Ft(name + " ", 11, Dim, Font);
+        var label = Ft(name, 14, Dim, Font);
         var val = Ft(s, 14, new SolidColorBrush(_inView ? Green : Color.Parse("#e8e8e8")), Bold);
-        var rv = rot is double v ? Ft("  ant " + v.ToString("0", It) + "°", 11, new SolidColorBrush(Amber), Font) : null;
-        double total = label.Width + val.Width + (rv?.Width ?? 0);
+        var rv = rot is double v ? Ft("ant " + v.ToString("0", It) + "°", 11, new SolidColorBrush(Amber), Font) : null;
+        double total = label.Width + gap + val.Width + (rv is null ? 0 : gapRot + rv.Width);
         double x = box.X + (box.Width - total) / 2;
-        double y = box.Y + (box.Height - val.Height) / 2;
-        ctx.DrawText(label, new Point(x, y + (val.Height - label.Height) / 2 + 1));
-        ctx.DrawText(val, new Point(x + label.Width, y));
-        if (rv is not null) ctx.DrawText(rv, new Point(x + label.Width + val.Width, y + (val.Height - rv.Height) / 2 + 1));
+        double baseY = box.Y + (box.Height - val.Height) / 2 + val.Baseline;
+        ctx.DrawText(label, new Point(x, baseY - label.Baseline));
+        x += label.Width + gap;
+        ctx.DrawText(val, new Point(x, baseY - val.Baseline));
+        x += val.Width + gapRot;
+        if (rv is not null) ctx.DrawText(rv, new Point(x, baseY - rv.Baseline));
     }
 
     private static Color Dim2(Color c) => Color.FromArgb(150, c.R, c.G, c.B);

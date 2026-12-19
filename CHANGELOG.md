@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.2 — 19/12/2026
+
+- Riga dei valori del pannello ROTORE · CAT: «AZ» ed «EL» alla stessa altezza del valore (14 pt),
+  staccati di 6 px, tutto allineato sulla linea di base insieme ad «ant».
+
 ## 0.4.1 — 19/12/2026
 
 - Pannello ROTORE · CAT senza sovrapposizioni: fascia riservata alla riga di stato in alto e ai
