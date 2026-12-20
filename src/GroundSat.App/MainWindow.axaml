@@ -80,7 +80,7 @@
       <!-- cascata SDR: una sola, ampiezza regolabile, segnale del satellite fermo al centro -->
       <Border x:Name="SdrPanel" Grid.Row="2" Classes="panel" Padding="12,8,12,10" IsVisible="False">
         <Grid RowDefinitions="24,6,*">
-          <Grid ColumnDefinitions="Auto,12,*,16,Auto,8,112,8,Auto,16,Auto,8,100,8,52,16,Auto,8,80,8,24,16,Auto,8,80,16,Auto">
+          <Grid ColumnDefinitions="Auto,12,*,12,Auto,6,112,6,Auto,12,Auto,6,80,6,52,12,Auto,6,64,6,24,12,Auto,6,64,12,Auto,6,64,12,Auto">
             <TextBlock Classes="title" Text="SDR" VerticalAlignment="Center" />
             <TextBlock x:Name="SdrCaption" Grid.Column="2" FontSize="12" Foreground="{StaticResource GsDim}"
                        VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
@@ -111,7 +111,11 @@
                        HorizontalAlignment="Right" />
             <TextBlock Grid.Column="22" Classes="label" Text="AF" ToolTip.Tip="Volume dell'audio demodulato (a zero: muto)" />
             <Slider x:Name="SdrVolumeSlider" Grid.Column="24" Minimum="0" Maximum="100" Theme="{StaticResource GsSlider}" ValueChanged="OnSdrVolume" />
-            <Button x:Name="SdrStartButton" Grid.Column="26" Classes="pill small" Content="START" MinWidth="64"
+            <TextBlock Grid.Column="26" Classes="label" Text="Contrasto"
+                       ToolTip.Tip="Gamma dei colori della cascata sopra il rumore: a destra più contrasto, i segnali deboli spiccano" />
+            <Slider x:Name="SdrContrastSlider" Grid.Column="28" Minimum="0" Maximum="7" TickFrequency="1"
+                    IsSnapToTickEnabled="True" Theme="{StaticResource GsSlider}" ValueChanged="OnSdrContrast" />
+            <Button x:Name="SdrStartButton" Grid.Column="30" Classes="pill small" Content="START" MinWidth="64"
                     Click="OnSdrStartStop" />
           </Grid>
           <c:WaterfallView x:Name="Waterfall" Grid.Row="2" RangeDb="45" ShowSpectrum="False" />

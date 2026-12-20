@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.8 — 20/12/2026
+
+- Cascata SDR: slider «Contrasto» (gamma dei colori sopra il rumore da 60 a 12 dB, salvata);
+  il rumore resta al 12% della scala. Predefinito 32 dB, più contrastato di prima (45 dB).
+
 ## 0.5.7 — 20/12/2026
 
 - Segnale acustico «plin plon» all'acquisizione del satellite seguito (supera l'elevazione minima),

@@ -63,6 +63,9 @@ public partial class MainWindow
         SdrGainSlider.Value = Math.Clamp(_set.SdrGain, 0, 21);
         SdrGainText.Text = _set.SdrGain.ToString(It);
         SdrVolumeSlider.Value = Math.Clamp(_set.SdrVolume, 0, 100);
+        SdrContrastSlider.Maximum = SdrContrasts.Length - 1;
+        SdrContrastSlider.Value = Math.Clamp(_set.SdrContrastIndex, 0, SdrContrasts.Length - 1);
+        Waterfall.RangeDb = SdrContrasts[(int)SdrContrastSlider.Value];
         SdrSpanText.Text = SpanLabel(SdrSpans[(int)SdrSpanSlider.Value], _set.SdrSampleRate);
         _sdrUpdating = false;
         Waterfall.Tuned += hz => ExternalTune((long)Math.Round(hz / 10) * 10);
@@ -129,6 +132,17 @@ public partial class MainWindow
         _set.SdrNoDopplerTx.Remove(_sdrModeTx);
         if (SdrDopplerToggle.IsChecked != true) _set.SdrNoDopplerTx.Add(_sdrModeTx);
         SdrFollow();
+    }
+
+    /// <summary>Gamma dei colori della cascata sopra il rumore (dB): da sinistra (piatta) a destra (contrastata).</summary>
+    private static readonly double[] SdrContrasts = [60, 50, 40, 32, 25, 20, 16, 12];
+
+    private void OnSdrContrast(object? sender, Avalonia.Controls.Primitives.RangeBaseValueChangedEventArgs e)
+    {
+        if (_sdrUpdating) return;
+        _set.SdrContrastIndex = (int)SdrContrastSlider.Value;
+        Waterfall.RangeDb = SdrContrasts[_set.SdrContrastIndex];
+        ToolTip.SetTip(SdrContrastSlider, $"{Waterfall.RangeDb:0} dB dal rumore al colore pieno");
     }
 
     private void OnSdrVolume(object? sender, Avalonia.Controls.Primitives.RangeBaseValueChangedEventArgs e)

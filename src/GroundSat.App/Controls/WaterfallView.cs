@@ -114,7 +114,8 @@ public sealed class WaterfallView : Control
         Array.Sort(tmp);
         double p20 = tmp[n / 5];
         _floor = double.IsNaN(_floor) ? p20 : 0.97 * _floor + 0.03 * p20;
-        double lo = _floor - 6, k = (Palette.Length - 1) / RangeDb;
+        // il rumore sta sempre al 12% della scala, così con poco contrasto non diventa un tappeto chiaro
+        double lo = _floor - 0.12 * RangeDb, k = (Palette.Length - 1) / RangeDb;
         for (int c = 0; c < Cols; c++)
         {
             // più righe FFT per colonna: si tiene il massimo, così le portanti strette non spariscono
@@ -164,7 +165,7 @@ public sealed class WaterfallView : Control
         // ---- spettro: livelli a 10 dB, stessa scala della cascata
         if (ShowSpectrum && !double.IsNaN(_floor))
         {
-            double lo = _floor - 6, hi = lo + RangeDb + 12;
+            double lo = _floor - 0.12 * RangeDb, hi = lo + RangeDb + 12;
             for (double d = Math.Ceiling(lo / 10) * 10; d < hi; d += 10)
             {
                 double y = Math.Round(wfY - (d - lo) / (hi - lo) * specH) + 0.5;
