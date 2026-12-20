@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.5 — 20/12/2026
+
+- Impostazioni: scheda «Info» con icona, versione, autore, licenza, link al repository e crediti.
+  Nella scheda «Info» un solo pulsante «Chiudi» al centro.
+- Icona: antenna verticale dal centro della faccia superiore del CubeSat.
+
 ## 0.5.4 — 19/12/2026
 
 - Impostazioni › Satelliti: caselle dei preferiti compatte nello stile (quadratino verde da 14 px),

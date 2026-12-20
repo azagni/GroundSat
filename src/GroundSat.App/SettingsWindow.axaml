@@ -9,7 +9,7 @@
 
   <!-- etichette 170, campi 240, righe 36, margine 16 -->
   <Grid Margin="16" RowDefinitions="*,Auto,12,Auto">
-   <TabControl x:Name="Tabs" Padding="0,10,0,0">
+   <TabControl x:Name="Tabs" Padding="0,10,0,0" SelectionChanged="OnTabChanged">
     <TabItem Header="Stazione" FontSize="15">
     <StackPanel Spacing="12">
     <Border Classes="panel">
@@ -284,13 +284,60 @@
                    Text="La cascata si apre con il tasto «SDR» in alto a destra. Se l'SDR è acceso, riparte con le nuove impostazioni." />
       </StackPanel>
     </TabItem>
+
+    <!-- informazioni sul programma: icona, versione, autore, licenza, crediti -->
+    <TabItem x:Name="InfoTab" Header="Info" FontSize="15">
+      <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Spacing="0" Margin="0,8,0,0">
+          <Image Source="avares://GroundSat/Assets/Icon/groundsat-256.png" Width="128" Height="128"
+                 HorizontalAlignment="Center" RenderOptions.BitmapInterpolationMode="HighQuality" />
+          <TextBlock HorizontalAlignment="Center" Margin="0,14,0,0">
+            <Run Text="GroundSat" FontSize="26" FontWeight="Bold" Foreground="{StaticResource GsGreen}" />
+            <Run x:Name="InfoVersion" Text="" FontSize="15" Foreground="{StaticResource GsDim}" />
+          </TextBlock>
+          <TextBlock HorizontalAlignment="Center" Margin="0,12,0,0" FontSize="14" Foreground="{StaticResource GsText}"
+                     Text="progetto di Alberto Zagni I2KBD" />
+          <TextBlock HorizontalAlignment="Center" Margin="0,3,0,0" FontSize="13" Foreground="{StaticResource GsDim}"
+                     Text="con il supporto di Claude Code" />
+
+          <Border Height="1" Background="{StaticResource GsLine}" Margin="20,18,20,12" />
+
+          <StackPanel Spacing="3" HorizontalAlignment="Center">
+            <TextBlock HorizontalAlignment="Center" FontSize="11" Foreground="{StaticResource GsText}"
+                       Text="Copyright © 2026 Alberto Zagni I2KBD" />
+            <TextBlock HorizontalAlignment="Center" FontSize="11" Foreground="{StaticResource GsDim}" TextAlignment="Center" TextWrapping="Wrap"
+                       Text="Software libero: GNU Affero General Public License v3.0 o successiva (AGPL-3.0-or-later). Fornito senza alcuna garanzia." />
+            <HyperlinkButton HorizontalAlignment="Center" FontSize="11" Padding="0" Foreground="{StaticResource GsCyan}"
+                             NavigateUri="https://github.com/azagni/GroundSat" Content="github.com/azagni/GroundSat" />
+          </StackPanel>
+
+          <TextBlock Classes="title" Text="CREDITI" FontSize="11" Margin="0,14,0,4" />
+          <StackPanel Spacing="3">
+            <StackPanel.Styles>
+              <Style Selector="TextBlock">
+                <Setter Property="FontSize" Value="11" />
+                <Setter Property="Foreground" Value="{StaticResource GsDim}" />
+                <Setter Property="TextWrapping" Value="Wrap" />
+              </Style>
+            </StackPanel.Styles>
+            <TextBlock Text="SGP4/SDP4: port del codice di David Vallado (AIAA 2006-6753), sulla traccia di python-sgp4 di Brandon Rhodes (MIT)." />
+            <TextBlock Text="TLE: CelesTrak (T.S. Kelso). Trasmettitori: database SatNOGS (Libre Space Foundation, CC BY-SA 4.0)." />
+            <TextBlock Text="Foto della Terra: NASA Earth Observatory, Blue Marble Next Generation e Black Marble." />
+            <TextBlock Text="Interfaccia: Avalonia UI (MIT). Audio: NAudio di Mark Heath (MIT)." />
+            <TextBlock Text="Airspy: libairspy (BSD-3), libusb e pthreads-win32 (LGPL-2.1)." />
+            <TextBlock Text="Dettagli e licenze complete: CREDITS.md nel repository." />
+          </StackPanel>
+        </StackPanel>
+      </ScrollViewer>
+    </TabItem>
    </TabControl>
 
     <TextBlock Grid.Row="1" x:Name="ErrorText" Foreground="{StaticResource GsRed}" FontSize="12" TextWrapping="Wrap" IsVisible="False" Margin="0,8,0,0" />
 
-    <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-      <Button Classes="pill" Content="Annulla" MinWidth="96" Click="OnCancel" />
-      <Button Classes="pill" Content="Salva" MinWidth="96" Click="OnSave" />
+    <!-- nella scheda Info non c'è niente da salvare: un solo «Chiudi» al centro -->
+    <StackPanel x:Name="ButtonsPanel" Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+      <Button x:Name="CancelButton" Classes="pill" Content="Annulla" MinWidth="96" Click="OnCancel" />
+      <Button x:Name="SaveButton" Classes="pill" Content="Salva" MinWidth="96" Click="OnSave" />
     </StackPanel>
   </Grid>
 </Window>

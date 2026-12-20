@@ -33,6 +33,7 @@
     <!-- Foto della Terra: NASA Earth Observatory (vedi CREDITS.md); icona: tools/make_icon.py -->
     <AvaloniaResource Include="Assets\Maps\**" />
     <AvaloniaResource Include="Assets\Icon\groundsat.ico" />
+    <AvaloniaResource Include="Assets\Icon\groundsat-256.png" />
   </ItemGroup>
 
   <!-- Librerie native dell'Airspy (lib/win-x64/README.md): accanto all'exe, incluse nel file singolo -->

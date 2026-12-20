@@ -36,6 +36,8 @@ public partial class SettingsWindow : Window
     {
         InitializeComponent();
         _editTransmitters = editTransmitters;
+        var v = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
+        InfoVersion.Text = v is null ? "" : $"v{v.Major}.{v.Minor}.{v.Build}";
         TxFileButton.IsVisible = editTransmitters is not null;
         _set = settings;
         _catalog = catalog;
@@ -324,6 +326,15 @@ public partial class SettingsWindow : Window
     private readonly Action? _editTransmitters;
 
     private void OnTxFile(object? sender, RoutedEventArgs e) => _editTransmitters?.Invoke();
+
+    private void OnTabChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (e.Source != Tabs || SaveButton is null) return;   // liste interne; o finestra ancora in costruzione
+        bool info = Tabs.SelectedItem == InfoTab;
+        SaveButton.IsVisible = !info;
+        CancelButton.Content = info ? "Chiudi" : "Annulla";
+        ButtonsPanel.HorizontalAlignment = info ? Avalonia.Layout.HorizontalAlignment.Center : Avalonia.Layout.HorizontalAlignment.Right;
+    }
 
     private void OnCancel(object? sender, RoutedEventArgs e) => Close(false);
 

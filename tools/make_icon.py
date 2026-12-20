@@ -168,8 +168,11 @@ def main(out_dir: Path):
     wing(add(mid_l, (0, 18)), add(mid_l, (0, h - 18)), (-ux[0], -ux[1]), wlen)
 
     # antenna a stilo
-    top = add(Bk, (40, -150))
-    d.line([p(*add(Bk, (0, 6))), p(*top)], fill=hexc('#e6ebf2'), width=7 * SS)
+    # verticale, dal centro della faccia superiore
+    base = ((F[0] + Rt[0] + Bk[0] + Lt[0]) / 4, (F[1] + Rt[1] + Bk[1] + Lt[1]) / 4)
+    top = add(base, (0, -170))
+    d.ellipse([p(base[0] - 8, base[1] - 4.5), p(base[0] + 8, base[1] + 4.5)], fill=hexc('#2b3440'))
+    d.line([p(*base), p(*top)], fill=hexc('#e6ebf2'), width=7 * SS)
     d.ellipse([p(top[0] - 9, top[1] - 9), p(top[0] + 9, top[1] + 9)], fill=hexc('#39ff14'))
 
     # ---------- quadrato arrotondato ----------
