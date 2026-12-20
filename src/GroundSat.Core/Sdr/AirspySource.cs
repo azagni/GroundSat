@@ -151,8 +151,19 @@ public sealed unsafe class AirspySource : ISdrSource
 
     public void SetCenter(long hz)
     {
-        AirspyNative.Check(AirspyNative.SetFreq(_dev, (uint)hz), "frequenza");
+        AirspyNative.Check(AirspyNative.SetFreq(_dev, (uint)ClockCorrection.HardwareHz(hz, _ppm)), "frequenza");
         CenterHz = hz;
+    }
+
+    private double _ppm;
+    public double PpmCorrection
+    {
+        get => _ppm;
+        set
+        {
+            _ppm = value;
+            if (CenterHz > 0) SetCenter(CenterHz);
+        }
     }
 
     public void SetGain(int step)

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.9 — 20/12/2026
+
+- Cascata SDR: casella «Clock» per correggere l'errore dell'oscillatore dell'SDR in ppm (passo 0,1,
+  ±50, salvata). L'Airspy si sintonizza a f/(1+ppm·10⁻⁶) così che l'oscillatore reale cada sulla
+  frequenza voluta; tasti − / +, rotella (Maiusc: passo 1), doppio clic per azzerare; il tooltip
+  mostra l'equivalente in Hz alla frequenza attuale.
+- Cascata SDR: barra verde sotto la scala con la banda passante del transponder (estremi SatNOGS
+  downlink_low/high) e bordi tenui sulla cascata; corretta per il Doppler come il cursore (tasto
+  DOPPLER acceso), sui valori nominali a DOPPLER spento.
+
 ## 0.5.8 — 20/12/2026
 
 - Cascata SDR: slider «Contrasto» (gamma dei colori sopra il rumore da 60 a 12 dB, salvata);

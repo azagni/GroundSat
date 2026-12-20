@@ -25,6 +25,11 @@ public sealed class WaterfallView : Control
 {
     private const int Cols = 2048, Rows = 400;
     private const double ScaleH = 18;
+    /// <summary>Fascia sotto la scala per la banda passante del transponder (1 px di stacco sopra e sotto).</summary>
+    private const double BandH = 7;
+    private static readonly IBrush BandBar = new SolidColorBrush(Color.FromArgb(200, 0x39, 0xff, 0x14));
+    private static readonly IBrush BandTrack = new SolidColorBrush(Color.Parse("#141a22"));
+    private static readonly IPen BandEdge = new Pen(new SolidColorBrush(Color.FromArgb(90, 0x39, 0xff, 0x14)), 1);
     private static readonly IBrush Face = new SolidColorBrush(Color.Parse("#0d1016"));
     private static readonly IPen Grid = new Pen(new SolidColorBrush(Color.Parse("#1f2a33")), 1);
     private static readonly IPen Tick = new Pen(new SolidColorBrush(Color.Parse("#5f7a8a")), 1);
@@ -60,6 +65,9 @@ public sealed class WaterfallView : Control
     public double MarkerWidthHz { get; set; }
     /// <summary>Centro della banda passante rispetto alla sintonia (USB sopra, LSB sotto).</summary>
     public double MarkerShiftHz { get; set; }
+    /// <summary>Estremi assoluti della banda passante del transponder (NaN = nessuno).</summary>
+    public double BandLowHz { get; set; } = double.NaN;
+    public double BandHighHz { get; set; } = double.NaN;
 
     public event Action<double>? Tuned;
 
@@ -137,8 +145,8 @@ public sealed class WaterfallView : Control
     {
         double w = Bounds.Width, h = Bounds.Height;
         if (w < 20 || h < 40) return;
-        double specH = ShowSpectrum ? Math.Round((h - ScaleH) * 0.32) : 0;
-        double wfY = ScaleH + specH, wfH = h - wfY;
+        double specH = ShowSpectrum ? Math.Round((h - ScaleH - BandH) * 0.32) : 0;
+        double wfY = ScaleH + BandH + specH, wfH = h - wfY;
         ctx.FillRectangle(Face, new Rect(0, 0, w, h));
 
         // ---- scala delle frequenze (zoom: tacche sugli scostamenti dal centro, non sui valori assoluti)
@@ -206,6 +214,18 @@ public sealed class WaterfallView : Control
             if (rest > 0) ctx.DrawImage(_bmp, new Rect(0, 0, Cols, rest), new Rect(0, wfY + top * rowH, w, rest * rowH));
         }
         ctx.DrawLine(Tick, new Point(0, wfY + 0.5), new Point(w, wfY + 0.5));
+
+        // ---- banda passante del transponder: barra sotto la scala e bordi tenui sulla cascata
+        ctx.FillRectangle(BandTrack, new Rect(0, ScaleH + 1, w, BandH - 2));
+        if (!double.IsNaN(BandLowHz) && !double.IsNaN(BandHighHz))
+        {
+            double x0 = XOf(BandLowHz, w), x1 = XOf(BandHighHz, w);
+            double a = Math.Clamp(Math.Min(x0, x1), 0, w), b = Math.Clamp(Math.Max(x0, x1), 0, w);
+            if (b - a >= 1) ctx.FillRectangle(BandBar, new Rect(a, ScaleH + 1, b - a, BandH - 2));
+            foreach (double x in new[] { x0, x1 })
+                if (x >= 0 && x <= w)
+                    ctx.DrawLine(BandEdge, new Point(Math.Round(x) + 0.5, ScaleH + BandH), new Point(Math.Round(x) + 0.5, h));
+        }
 
         // ---- sintonia: banda passante e linea
         if (!double.IsNaN(MarkerHz))

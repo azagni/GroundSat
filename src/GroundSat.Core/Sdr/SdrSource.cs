@@ -24,8 +24,22 @@ public interface ISdrSource : IDisposable
     long CenterHz { get; }
     bool Running { get; }
     void SetCenter(long hz);
+    /// <summary>Errore del clock della sorgente in ppm (positivo = oscillatore veloce). La sorgente si
+    /// sintonizza a <c>hz/(1+ppm·1e-6)</c> perché l'oscillatore reale cada su <see cref="CenterHz"/>.</summary>
+    double PpmCorrection { get; set; }
     /// <summary>Guadagno in passi della sorgente (Airspy: 0…21 del preset scelto).</summary>
     void SetGain(int step);
     void Start(IqHandler handler);
     void Stop();
+}
+
+/// <summary>Correzione dell'errore del clock di un SDR.</summary>
+public static class ClockCorrection
+{
+    /// <summary>Frequenza da chiedere all'hardware perché l'oscillatore, sbagliato di
+    /// <paramref name="ppm"/>, cada esattamente su <paramref name="hz"/>.</summary>
+    public static long HardwareHz(long hz, double ppm) => (long)Math.Round(hz / (1 + ppm * 1e-6));
+
+    /// <summary>Errore in ppm dedotto da un segnale noto: frequenza vera e frequenza letta sulla cascata.</summary>
+    public static double PpmFromReading(double trueHz, double shownHz) => (trueHz - shownHz) / trueHz * 1e6;
 }

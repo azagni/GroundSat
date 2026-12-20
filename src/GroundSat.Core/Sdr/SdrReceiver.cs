@@ -132,6 +132,11 @@ public sealed class SimSource(double sampleRate = 2_500_000) : ISdrSource
 
     public void SetCenter(long hz) => CenterHz = hz;
     public void SetGain(int step) { }
+    public double PpmCorrection { get; set; }
+    /// <summary>Errore simulato del clock (ppm): l'oscillatore reale sta a
+    /// <c>HardwareHz(CenterHz, PpmCorrection)·(1+ClockErrorPpm·1e-6)</c>.</summary>
+    public double ClockErrorPpm { get; set; }
+    private double LoHz => ClockCorrection.HardwareHz(CenterHz, PpmCorrection) * (1 + ClockErrorPpm * 1e-6);
 
     /// <summary>Aggiunge o sposta una portante; ampiezza 0 la toglie.</summary>
     public void SetSignal(string name, double absHz, double amplitude)
@@ -166,7 +171,7 @@ public sealed class SimSource(double sampleRate = 2_500_000) : ISdrSource
             lock (_lock) sig = _signals.Select(kv => (kv.Key, kv.Value.Hz, kv.Value.Amp)).ToArray();
             foreach (var (name, hz, amp) in sig)
             {
-                double step = 2 * Math.PI * (hz - CenterHz) / SampleRate;
+                double step = 2 * Math.PI * (hz - LoHz) / SampleRate;
                 double ph = _phase.GetValueOrDefault(name);
                 for (int k = 0; k < block; k++)
                 {

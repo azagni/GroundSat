@@ -95,6 +95,8 @@ public sealed class AppSettings
     public int SdrSpanIndex { get; set; } = 3;
     /// <summary>Contrasto della cascata: indice in MainWindow.SdrContrasts.</summary>
     public int SdrContrastIndex { get; set; } = 3;
+    /// <summary>Errore del clock dell'SDR in ppm (positivo = oscillatore veloce), corretto in sintonia.</summary>
+    public double SdrPpm { get; set; }
     /// <summary>Cascata aperta sotto la mappa.</summary>
     public bool SdrPanel { get; set; }
     /// <summary>Modo della cascata scelto a mano per trasmettitore (uuid SatNOGS → USB/LSB/CW/FM); assente = automatico.</summary>

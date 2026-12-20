@@ -980,8 +980,12 @@ public partial class MainWindow : Window
                                                                                        : $"SatNOGS: {tx.Mode} → {autoName}";
         // Doppler spento (scelta per trasmettitore): cursore sulla frequenza lato satellite, la traccia scorre
         bool dop = !_set.SdrNoDopplerTx.Contains(tx.Uuid);
+        // banda passante del transponder, trattata come il cursore: corretta per il Doppler solo se acceso
+        double bandLo = double.NaN, bandHi = double.NaN;
+        if (tx.IsTransponder && tx.DownlinkLow is double dl && tx.DownlinkHigh is double dh && dh > dl)
+            (bandLo, bandHi) = dop ? (Doppler.Downlink(dl, rr), Doppler.Downlink(dh, rr)) : (dl, dh);
         return new SdrTarget($"{sat.Name} · {tx.Label}", nominal, dop ? Doppler.Downlink(r.SatDownHz, rr) : r.SatDownHz, pb, shift,
-                             st.Look.ElDeg > _set.MinElevationDeg, tx.Uuid, modeText, autoName, modeWhy, mode);
+                             st.Look.ElDeg > _set.MinElevationDeg, tx.Uuid, modeText, autoName, modeWhy, mode, bandLo, bandHi);
     }
 
     /// <summary>Clic sulla cascata: come la manopola della radio (la frequenza è a terra).</summary>

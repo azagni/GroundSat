@@ -3,9 +3,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using System.Globalization;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using GroundSat.Core.Sdr;
 
 // AudioOut è solo Windows: si crea dopo il controllo OperatingSystem.IsWindows(), altrove resta null
@@ -22,7 +24,8 @@ namespace GroundSat.App;
 /// il modo con la sua banda e da dove viene, per la didascalia.
 public sealed record SdrTarget(string Label, double NominalHz, double RxHz, double PassbandHz, double PassbandShiftHz, bool InView,
                                string TxUuid = "", string ModeText = "", string AutoMode = "", string ModeWhy = "",
-                               GroundSat.Core.Cat.CatMode Mode = GroundSat.Core.Cat.CatMode.Usb);
+                               GroundSat.Core.Cat.CatMode Mode = GroundSat.Core.Cat.CatMode.Usb,
+                               double BandLowHz = double.NaN, double BandHighHz = double.NaN);
 
 /// <summary>
 /// Cascata SDR sotto la mappa: una sola, con l'ampiezza scelta dallo slider. Fino a 40 kHz usa lo zoom
@@ -67,6 +70,7 @@ public partial class MainWindow
         SdrContrastSlider.Value = Math.Clamp(_set.SdrContrastIndex, 0, SdrContrasts.Length - 1);
         Waterfall.RangeDb = SdrContrasts[(int)SdrContrastSlider.Value];
         SdrSpanText.Text = SpanLabel(SdrSpans[(int)SdrSpanSlider.Value], _set.SdrSampleRate);
+        ShowPpm();
         _sdrUpdating = false;
         Waterfall.Tuned += hz => ExternalTune((long)Math.Round(hz / 10) * 10);
         SdrToggle.IsChecked = _set.SdrPanel;
@@ -145,6 +149,57 @@ public partial class MainWindow
         ToolTip.SetTip(SdrContrastSlider, $"{Waterfall.RangeDb:0} dB dal rumore al colore pieno");
     }
 
+    // ---- correzione del clock dell'SDR (ppm)
+
+    private const double PpmMax = 50;
+
+    private void OnSdrPpmStep(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string t })
+            SetPpm(_set.SdrPpm + 0.1 * int.Parse(t, It));
+        e.Handled = true;
+    }
+
+    private void OnSdrPpmWheel(object? sender, Avalonia.Input.PointerWheelEventArgs e)
+    {
+        double step = e.KeyModifiers.HasFlag(Avalonia.Input.KeyModifiers.Shift) ? 1 : 0.1;
+        double d = e.Delta.Y != 0 ? e.Delta.Y : e.Delta.X;      // Maiusc+rotella: Avalonia la rende orizzontale
+        if (d != 0) SetPpm(_set.SdrPpm + Math.Sign(d) * step);
+        e.Handled = true;
+    }
+
+    private void OnSdrPpmReset(object? sender, Avalonia.Input.TappedEventArgs e)
+    {
+        if (e.Source is Visual v && v.FindAncestorOfType<Button>(true) is not null) return;   // doppio clic sui tastini
+        SetPpm(0);
+    }
+
+    private void SetPpm(double ppm)
+    {
+        ppm = Math.Round(Math.Clamp(ppm, -PpmMax, PpmMax), 1);
+        if (ppm == _set.SdrPpm) return;
+        _set.SdrPpm = ppm;
+        try
+        {
+            if (_sdr is { } rx) rx.Source.PpmCorrection = ppm;
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "SDR: " + ex.Message;
+        }
+        ShowPpm();
+    }
+
+    private void ShowPpm()
+    {
+        double ppm = _set.SdrPpm;
+        SdrPpmText.Text = (ppm == 0 ? "0,0" : ppm.ToString("+0.0;−0.0", It)) + " ppm";
+        double f = _sdr is { } rx && rx.Source.CenterHz > 0 ? rx.Source.CenterHz : 435_000_000;
+        ToolTip.SetTip(SdrPpmText.Parent as Control ?? SdrPpmText,
+            $"{SdrPpmText.Text} = {(ppm * 1e-6 * f).ToString("+0;−0;0", It)} Hz a {(f / 1e6).ToString("0.000", It)} MHz\n"
+            + "Taratura: se un segnale di frequenza nota appare più basso, aumenta; più alto, diminuisci");
+    }
+
     private void OnSdrVolume(object? sender, Avalonia.Controls.Primitives.RangeBaseValueChangedEventArgs e)
     {
         if (_sdrUpdating) return;
@@ -204,6 +259,11 @@ public partial class MainWindow
             return;
         }
 
+        try
+        {
+            src.PpmCorrection = _set.SdrPpm;
+        }
+        catch { }
         _sdr = new SdrReceiver(src);
         _sdr.Zoom.Row += OnZoomRow;
         _sdr.Wide.Row += OnWideRow;
@@ -243,6 +303,7 @@ public partial class MainWindow
         SdrStartButton.Classes.Add("stop");
         SdrSpanText.Text = SpanLabel(SdrSpans[_set.SdrSpanIndex], src.SampleRate);
         ToolTip.SetTip(SdrCaption, _sdrInfo);
+        ShowPpm();
         StatusText.Text = "SDR: " + _sdrInfo + (_audio is { } ao ? " · audio su " + ao.DeviceName : audioErr);
     }
 
@@ -327,6 +388,8 @@ public partial class MainWindow
             ToolTip.SetTip(SdrCaption, t.Label + "\nModo " + t.ModeText + " · " + t.ModeWhy + "\n" + _sdrInfo);
             string auto = $"Auto ({t.AutoMode})";
             if (SdrModeAuto.Content as string != auto) SdrModeAuto.Content = auto;
+            Waterfall.BandLowHz = t.BandLowHz;
+            Waterfall.BandHighHz = t.BandHighHz;
             Waterfall.MarkerHz = t.RxHz;
             Waterfall.MarkerWidthHz = t.PassbandHz;
             Waterfall.MarkerShiftHz = t.PassbandShiftHz;
@@ -337,7 +400,7 @@ public partial class MainWindow
         }
         else
         {
-            Waterfall.MarkerHz = double.NaN;
+            Waterfall.MarkerHz = Waterfall.BandLowHz = Waterfall.BandHighHz = double.NaN;
             SdrCaption.Text = "nessun downlink: scegli un satellite e un trasmettitore";
         }
     }

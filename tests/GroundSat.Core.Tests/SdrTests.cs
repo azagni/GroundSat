@@ -121,4 +121,30 @@ public class SdrTests
         int wp = Array.IndexOf(wide!, wide!.Max());
         Assert.InRange(rx.Wide.BinHz(wp), 241_700 - 600, 241_700 + 600);
     }
+
+    [Fact]
+    public void Clock_ZeroPpm_TunesUnchanged() =>
+        Assert.Equal(435_000_000, ClockCorrection.HardwareHz(435_000_000, 0));
+
+    [Theory]
+    [InlineData(1.0)]
+    [InlineData(-2.7)]
+    [InlineData(25.0)]
+    public void Clock_CorrectedOscillatorLandsOnTarget(double ppm)
+    {
+        long target = 435_850_000;
+        long hw = ClockCorrection.HardwareHz(target, ppm);
+        double realLo = hw * (1 + ppm * 1e-6);              // l'oscillatore sbagliato di ppm
+        Assert.InRange(realLo, target - 1, target + 1);
+        Assert.Equal(ppm > 0, hw < target);                 // oscillatore veloce: si chiede meno
+    }
+
+    [Fact]
+    public void Clock_PpmFromReading_InvertsTheError()
+    {
+        // oscillatore veloce di +1,5 ppm, nessuna correzione: un segnale vero a f appare a f − f·e
+        double f = 435_850_000, e = 1.5e-6;
+        double shown = f + (f - f * (1 + e));
+        Assert.Equal(1.5, ClockCorrection.PpmFromReading(f, shown), 6);
+    }
 }
