@@ -1,12 +1,14 @@
 # GroundSat - genera il PDF del manuale utente da docs/manuale/MANUALE.md
 # Uso:  python tools/manuale_pdf.py
-# Serve: pip install markdown; Microsoft Edge (stampa headless).
-import os, subprocess, sys, markdown
+# Serve: pip install markdown pymupdf; Microsoft Edge (stampa headless).
+# La copertina si stampa a parte (pagina senza margini) e si unisce davanti al testo.
+import os, re, subprocess, sys, tempfile, markdown, pymupdf
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DOC = os.path.join(ROOT, "docs", "manuale")
 SRC = os.path.join(DOC, "MANUALE.md")
-HTML = os.path.join(DOC, "_manuale_stampa.html")
+TMP = tempfile.gettempdir()
+HTML = os.path.join(TMP, "groundsat_manuale_stampa.html")
 PDF = os.path.join(DOC, "GroundSat_Manuale.pdf")
 EDGE = [r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
         r"C:\Program Files\Microsoft\Edge\Application\msedge.exe"]
@@ -32,10 +34,9 @@ code { font: 9pt Consolas, monospace; background: #eef2f5; padding: 0 3px; borde
 blockquote { border-left: 4px solid #ff9500; margin: 8pt 0; padding: 2pt 10pt; color: #444; background: #fff6ea; }
 hr { border: 0; border-top: 1px solid #c9d1d9; margin: 12pt 0; }
 a { color: #0f5d0f; text-decoration: none; }
-/* copertina: pagina a sé, scura, senza piè di pagina */
-@page :first { margin: 0; @bottom-center { content: none; } }
-.copertina { height: 290mm; overflow: hidden; box-sizing: border-box; background: #0b0c0f; box-shadow: 0 20mm 0 #0b0c0f; color: #e6edf3;
-             text-align: center; padding-top: 38mm; break-after: page;
+/* copertina: stampata a parte, pagina senza margini */
+.copertina { height: 297mm; overflow: hidden; box-sizing: border-box; background: #0b0c0f; color: #e6edf3;
+             text-align: center; padding-top: 38mm;
              font-family: Bahnschrift, 'Segoe UI', sans-serif; }
 .copertina img { width: 95mm; margin: 0 auto 6mm; border-radius: 0; }
 .copertina .cop-titolo { font-size: 46pt; color: #39ff14; border: 0; margin: 0; padding: 0; letter-spacing: 1pt; }
@@ -52,16 +53,39 @@ h2#indice { break-before: avoid; }
 def main():
     md = open(SRC, encoding="utf-8").read()
     body = markdown.markdown(md, extensions=["tables", "toc", "sane_lists", "attr_list"])
-    html = (f'<!DOCTYPE html><html lang="it"><head><meta charset="utf-8"><title>GroundSat — Manuale utente</title>'
-            f'<style>{CSS}</style></head><body>{body}</body></html>')
-    open(HTML, "w", encoding="utf-8").write(html)
     edge = next((e for e in EDGE if os.path.exists(e)), None)
     if edge is None:
         sys.exit("Microsoft Edge non trovato")
-    url = "file:///" + HTML.replace("\\", "/")
-    subprocess.run([edge, "--headless=new", "--disable-gpu", "--no-pdf-header-footer",
-                    f"--print-to-pdf={PDF}", url], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    # separa la copertina dal testo
+    m = re.search(r'<div class="copertina".*?</div>', body, re.S)
+    cover, text = m.group(0), body[:m.start()] + body[m.end():]
+    base = "file:///" + DOC.replace("\\", "/") + "/"
+    head = f'<!DOCTYPE html><html lang="it"><head><meta charset="utf-8"><base href="{base}"><title>GroundSat — Manuale utente</title><style>{CSS}'
+    parts = [(cover, "@page { margin: 0; @bottom-center { content: none; } }"), (text, "")]
+    pdfs = []
+    for i, (content, extra) in enumerate(parts):
+        html = f"{head}{extra}</style></head><body>{content}</body></html>"
+        open(HTML, "w", encoding="utf-8").write(html)
+        out = os.path.join(TMP, f"groundsat_manuale_{i}.pdf")
+        subprocess.run([edge, "--headless=new", "--disable-gpu", "--no-pdf-header-footer",
+                        f"--print-to-pdf={out}", "file:///" + HTML.replace("\\", "/")],
+                       check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        pdfs.append(out)
     os.remove(HTML)
+    doc = pymupdf.open(pdfs[0])
+    if doc.page_count > 1:
+        doc.delete_pages(1, doc.page_count - 1)
+    with pymupdf.open(pdfs[1]) as t:
+        doc.insert_pdf(t)
+    tmp = os.path.join(TMP, "groundsat_manuale_nuovo.pdf")
+    doc.save(tmp, garbage=3, deflate=True)
+    doc.close()
+    for f in pdfs:
+        os.remove(f)
+    try:
+        os.replace(tmp, PDF)
+    except PermissionError:
+        sys.exit(f"{PDF} è aperto in un altro programma: chiuderlo e rilanciare (nuova versione in {tmp})")
     print(PDF, os.path.getsize(PDF) // 1024, "kB")
 
 
