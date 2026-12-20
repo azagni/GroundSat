@@ -368,6 +368,10 @@ public partial class MainWindow
         double shown = full ? fs : span;
         double frame = full || t is null ? center : Frame(t, shown);
         if (zoom) rx.ZoomOffsetHz = frame - center;
+        // risoluzione: circa 1024 righe FFT sull'ampiezza mostrata (almeno una per pixel). Zoom fino a
+        // 8192 punti (5,9 Hz, finestra 170 ms sovrapposta); spettro largo fino a 65536 solo quando si vede
+        rx.Zoom.RequestSize(zoom ? SpectrumAnalyzer.SizeFor(rx.ZoomRate, shown, 1024, 2048, 8192) : 2048);
+        rx.Wide.RequestSize(zoom || full ? 8192 : SpectrumAnalyzer.SizeFor(fs, shown, 1024, 8192, 65536, up: true));
         if (_demod is { } dm)
         {
             // il demodulatore segue la sintonia (downlink corretto per il Doppler), non il riquadro

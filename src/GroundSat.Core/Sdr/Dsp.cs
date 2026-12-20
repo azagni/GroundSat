@@ -159,35 +159,57 @@ public sealed class Fft
 }
 
 /// <summary>
-/// Spettro di potenza: raccoglie <c>size</c> campioni, applica la finestra di Blackman-Harris,
-/// fa la FFT e restituisce i dBFS di ogni riga già ordinati da −fs/2 a +fs/2, con media esponenziale.
-/// Produce al massimo <c>maxRate</c> righe al secondo (i campioni in più vengono saltati).
+/// Spettro di potenza: finestra di Blackman-Harris su <see cref="Size"/> campioni, FFT, dBFS di ogni
+/// riga già ordinati da −fs/2 a +fs/2, con media esponenziale. Produce al massimo <c>maxRate</c> righe
+/// al secondo: se la finestra è più corta del passo i campioni in più si saltano, se è più lunga le
+/// finestre si sovrappongono (FFT lunghe, alta risoluzione, senza perdere righe al secondo).
+/// La dimensione si può cambiare al volo con <see cref="RequestSize"/>: vale dal blocco successivo.
 /// </summary>
 public sealed class SpectrumAnalyzer
 {
-    private readonly Fft _fft;
-    private readonly float[] _window;
-    private readonly Complex[] _buf;
-    private readonly float[] _avg;
-    private readonly double _windowPower;
-    private int _fill;
-    private long _skip;
-    private readonly long _samplesPerRow;
+    private Fft _fft = null!;
+    private float[] _window = [];
+    private Complex[] _buf = [];
+    private float[] _ringI = [], _ringQ = [];
+    private float[] _avg = [];
+    private double _windowPower;
+    private int _pos, _filled;
+    private long _since, _skip;
+    private readonly long _hop;
+    private volatile int _requested;
 
-    public int Size { get; }
+    public int Size { get; private set; }
     public double SampleRate { get; }
     /// <summary>0 = nessuna media, verso 1 = media lunga.</summary>
     public float Smoothing { get; set; } = 0.5f;
+    /// <summary>Risoluzione: larghezza di una riga in Hz.</summary>
+    public double ResolutionHz => SampleRate / Size;
 
     /// <summary>Una riga di spettro (dBFS, <see cref="Size"/> valori). Chiamata nel thread dei campioni.</summary>
     public event Action<float[]>? Row;
 
     public SpectrumAnalyzer(int size, double sampleRate, double maxRate = 25)
     {
-        Size = size;
         SampleRate = sampleRate;
+        _hop = Math.Max(1, (long)(sampleRate / maxRate));
+        Init(size);
+        _requested = size;
+    }
+
+    /// <summary>Nuova dimensione della FFT (potenza di 2); applicata nel thread dei campioni.</summary>
+    public void RequestSize(int size)
+    {
+        if (size < 2 || (size & (size - 1)) != 0) throw new ArgumentException("la FFT vuole una potenza di 2");
+        _requested = size;
+    }
+
+    private void Init(int size)
+    {
+        Size = size;
         _fft = new Fft(size);
         _buf = new Complex[size];
+        _ringI = new float[size];
+        _ringQ = new float[size];
         _avg = new float[size];
         Array.Fill(_avg, float.NaN);
         _window = new float[size];
@@ -199,13 +221,16 @@ public sealed class SpectrumAnalyzer
             wp += _window[i];
         }
         _windowPower = wp * wp;
-        _samplesPerRow = Math.Max(size, (long)(sampleRate / maxRate));
+        _pos = _filled = 0;
+        _since = _skip = 0;
     }
 
     public void Process(ReadOnlySpan<float> iq)
     {
+        if (_requested != Size) Init(_requested);
         int k = 0;
         int pairs = iq.Length / 2;
+        int mask = Size - 1;
         while (k < pairs)
         {
             if (_skip > 0)
@@ -214,29 +239,64 @@ public sealed class SpectrumAnalyzer
                 _skip -= s; k += (int)s;
                 continue;
             }
-            int take = Math.Min(Size - _fill, pairs - k);
+            // campioni fino alla prossima riga possibile (o alla fine del blocco), nell'anello
+            long need = Math.Max(Size - _filled, _hop - _since);
+            int take = (int)Math.Min(Math.Max(1, need), pairs - k);
             for (int t = 0; t < take; t++)
-                _buf[_fill + t] = new Complex(iq[2 * (k + t)] * _window[_fill + t], iq[2 * (k + t) + 1] * _window[_fill + t]);
-            _fill += take; k += take;
-            if (_fill < Size) break;
-            _fill = 0;
-            _fft.Transform(_buf);
-            var row = new float[Size];
-            float a = Smoothing;
-            for (int i = 0; i < Size; i++)
             {
-                int src = (i + Size / 2) % Size;          // da −fs/2 a +fs/2
-                var c = _buf[src];
-                double p = (c.Real * c.Real + c.Imaginary * c.Imaginary) / _windowPower;
-                float db = (float)(10 * Math.Log10(p + 1e-20));
-                _avg[i] = float.IsNaN(_avg[i]) ? db : a * _avg[i] + (1 - a) * db;
-                row[i] = _avg[i];
+                _ringI[_pos] = iq[2 * (k + t)];
+                _ringQ[_pos] = iq[2 * (k + t) + 1];
+                _pos = (_pos + 1) & mask;
             }
-            _skip = _samplesPerRow - Size;
-            Row?.Invoke(row);
+            k += take;
+            _filled = (int)Math.Min(Size, _filled + (long)take);
+            _since += take;
+            if (_filled < Size || _since < _hop) continue;
+            Emit();
+            _since = 0;
+            if (_hop >= Size)
+            {
+                // nessuna sovrapposizione: si salta fino all'inizio della prossima finestra
+                _filled = 0;
+                _skip = _hop - Size;
+                _since = _skip;                       // i saltati contano nel passo
+            }
         }
+    }
+
+    private void Emit()
+    {
+        int mask = Size - 1;
+        for (int i = 0; i < Size; i++)
+        {
+            int j = (_pos + i) & mask;              // dal campione più vecchio
+            _buf[i] = new Complex(_ringI[j] * _window[i], _ringQ[j] * _window[i]);
+        }
+        _fft.Transform(_buf);
+        var row = new float[Size];
+        float a = Smoothing;
+        for (int i = 0; i < Size; i++)
+        {
+            int src = (i + Size / 2) % Size;          // da −fs/2 a +fs/2
+            var c = _buf[src];
+            double p = (c.Real * c.Real + c.Imaginary * c.Imaginary) / _windowPower;
+            float db = (float)(10 * Math.Log10(p + 1e-20));
+            _avg[i] = float.IsNaN(_avg[i]) ? db : a * _avg[i] + (1 - a) * db;
+            row[i] = _avg[i];
+        }
+        Row?.Invoke(row);
     }
 
     /// <summary>Frequenza (relativa al centro, Hz) della riga <paramref name="bin"/>.</summary>
     public double BinHz(int bin) => (bin - Size / 2) * SampleRate / Size;
+
+    /// <summary>Potenza di 2 per avere circa <paramref name="bins"/> righe su <paramref name="spanHz"/>,
+    /// arrotondata in scala logaritmica (verso l'alto se <paramref name="up"/>) e limitata a [min, max].</summary>
+    public static int SizeFor(double sampleRate, double spanHz, int bins, int min, int max, bool up = false)
+    {
+        double want = sampleRate / (spanHz / bins);
+        double l = Math.Log2(Math.Max(2, want));
+        int n = 1 << (int)(up ? Math.Ceiling(l - 1e-9) : Math.Round(l));
+        return Math.Clamp(n, min, max);
+    }
 }

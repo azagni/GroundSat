@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.10 — 20/12/2026
+
+- Cascata SDR a risoluzione più alta: la FFT si adatta all'ampiezza per avere circa 1024 righe
+  sul riquadro (almeno una per pixel). Zoom fino a 8192 punti (5,9 Hz a 3–6 kHz, 11,7 Hz a 12 kHz;
+  prima 23,5 Hz), spettro largo fino a 65536 punti (76 Hz a 100 kHz, 152 Hz a 250 kHz; prima 305 Hz).
+- Le FFT più lunghe del passo fra le righe si sovrappongono (fino al 77%): restano 25 righe al
+  secondo anche con finestre da 170 ms. Lo spettro largo usa le FFT grandi solo quando è mostrato.
+
 ## 0.5.9 — 20/12/2026
 
 - Cascata SDR: casella «Clock» per correggere l'errore dell'oscillatore dell'SDR in ppm (passo 0,1,

@@ -147,4 +147,54 @@ public class SdrTests
         double shown = f + (f - f * (1 + e));
         Assert.Equal(1.5, ClockCorrection.PpmFromReading(f, shown), 6);
     }
+
+    [Fact]
+    public void Spectrum_overlaps_long_windows_to_keep_row_rate()
+    {
+        // 8192 punti a 48 kS/s = 170 ms di finestra, ma 25 righe/s: passo 1920, sovrapposizione 77%
+        var sa = new SpectrumAnalyzer(8192, 48000, maxRate: 25) { Smoothing = 0 };
+        int rows = 0;
+        sa.Row += _ => rows++;
+        var x = Tone(48000, 1000, 48000);
+        for (int k = 0; k < x.Length; k += 2 * 1000) sa.Process(x.AsSpan(k, Math.Min(2 * 1000, x.Length - k)));
+        Assert.Equal(1 + (48000 - 8192) / 1920, rows);
+    }
+
+    [Fact]
+    public void Spectrum_skips_samples_when_window_is_shorter_than_hop()
+    {
+        var sa = new SpectrumAnalyzer(1024, 1_024_000, maxRate: 25) { Smoothing = 0 };
+        int rows = 0;
+        sa.Row += _ => rows++;
+        var x = Tone(1_024_000, 100000, 409600);            // 0,4 s
+        for (int k = 0; k < x.Length; k += 2 * 7000) sa.Process(x.AsSpan(k, Math.Min(2 * 7000, x.Length - k)));
+        Assert.Equal(10, rows);
+    }
+
+    [Fact]
+    public void Spectrum_resizes_on_request_and_keeps_tone_in_right_bin()
+    {
+        const double fs = 48000;
+        var sa = new SpectrumAnalyzer(2048, fs, maxRate: 1e9) { Smoothing = 0 };
+        float[]? row = null;
+        sa.Row += r => row = r;
+        sa.RequestSize(8192);
+        sa.Process(Tone(fs, 1500, 8192));
+        Assert.NotNull(row);
+        Assert.Equal(8192, row!.Length);
+        int peak = Array.IndexOf(row, row.Max());
+        Assert.InRange(sa.BinHz(peak), 1500 - sa.ResolutionHz, 1500 + sa.ResolutionHz);
+    }
+
+    [Theory]
+    [InlineData(48077, 3000, 2048, 8192, false, 8192)]
+    [InlineData(48077, 6000, 2048, 8192, false, 8192)]
+    [InlineData(48077, 12000, 2048, 8192, false, 4096)]
+    [InlineData(48077, 24000, 2048, 8192, false, 2048)]
+    [InlineData(48077, 40000, 2048, 8192, false, 2048)]
+    [InlineData(2_500_000, 100e3, 8192, 65536, true, 32768)]
+    [InlineData(2_500_000, 250e3, 8192, 65536, true, 16384)]
+    [InlineData(2_500_000, 1e6, 8192, 65536, true, 8192)]
+    public void Spectrum_size_for_span(double fs, double span, int min, int max, bool up, int expected) =>
+        Assert.Equal(expected, SpectrumAnalyzer.SizeFor(fs, span, 1024, min, max, up));
 }
