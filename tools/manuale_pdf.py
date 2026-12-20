@@ -16,14 +16,13 @@ CSS = """
         @bottom-center { content: "GroundSat · Manuale utente · pagina " counter(page) " di " counter(pages);
                          font: 8.5pt Bahnschrift, 'Segoe UI', sans-serif; color: #6b7785; } }
 html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-body { font: 10pt/1.45 'Segoe UI', Bahnschrift, Arial, sans-serif; color: #1b1f24; }
+body { margin: 0; font: 10pt/1.45 'Segoe UI', Bahnschrift, Arial, sans-serif; color: #1b1f24; }
 h1, h2, h3 { font-family: Bahnschrift, 'Segoe UI', sans-serif; color: #0f5d0f; }
 h1 { font-size: 24pt; margin: 0 0 4pt; border-bottom: 3px solid #39ff14; padding-bottom: 4pt; }
 h2 { font-size: 15pt; break-before: page; border-bottom: 1.5px solid #39ff14; padding-bottom: 3pt; margin-top: 0; }
 h3 { font-size: 12pt; margin: 14pt 0 4pt; break-after: avoid; }
 p, li { orphans: 3; widows: 3; }
 img { max-width: 100%; border-radius: 6px; break-inside: avoid; display: block; margin: 6pt auto 10pt; }
-img[align=right] { float: right; display: inline; margin: 0 0 6pt 10pt; border-radius: 0; }
 table { border-collapse: collapse; width: 100%; margin: 6pt 0 10pt; font-size: 9pt; break-inside: auto; }
 tr { break-inside: avoid; }
 th { background: #111318; color: #39ff14; text-align: left; font-family: Bahnschrift, sans-serif; font-weight: 600; }
@@ -33,7 +32,19 @@ code { font: 9pt Consolas, monospace; background: #eef2f5; padding: 0 3px; borde
 blockquote { border-left: 4px solid #ff9500; margin: 8pt 0; padding: 2pt 10pt; color: #444; background: #fff6ea; }
 hr { border: 0; border-top: 1px solid #c9d1d9; margin: 12pt 0; }
 a { color: #0f5d0f; text-decoration: none; }
-/* l'indice sta nella prima pagina con il titolo */
+/* copertina: pagina a sé, scura, senza piè di pagina */
+@page :first { margin: 0; @bottom-center { content: none; } }
+.copertina { height: 290mm; overflow: hidden; box-sizing: border-box; background: #0b0c0f; box-shadow: 0 20mm 0 #0b0c0f; color: #e6edf3;
+             text-align: center; padding-top: 38mm; break-after: page;
+             font-family: Bahnschrift, 'Segoe UI', sans-serif; }
+.copertina img { width: 95mm; margin: 0 auto 6mm; border-radius: 0; }
+.copertina .cop-titolo { font-size: 46pt; color: #39ff14; border: 0; margin: 0; padding: 0; letter-spacing: 1pt; }
+.copertina .cop-sotto { font-size: 22pt; color: #e6edf3; margin: 2mm 0 10mm; }
+.copertina .cop-desc { font-size: 12pt; color: #9aa7b4; line-height: 1.5; margin: 0 0 22mm; }
+.copertina .cop-ver { font-size: 15pt; color: #39ff14; margin: 0 0 3mm; }
+.copertina .cop-autore { font-size: 14pt; margin: 0 0 18mm; }
+.copertina .cop-lic { font-size: 10.5pt; color: #9aa7b4; line-height: 1.6; }
+/* la descrizione e l'indice stanno nella seconda pagina */
 h2#indice { break-before: avoid; }
 """
 

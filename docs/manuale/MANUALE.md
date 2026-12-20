@@ -1,14 +1,25 @@
-<img src="../../src/GroundSat.App/Assets/Icon/groundsat-256.png" alt="GroundSat" width="110" align="right">
+<div class="copertina" align="center">
 
-# GroundSat — Manuale utente
+<img src="../../src/GroundSat.App/Assets/Icon/groundsat-1024.png" alt="GroundSat" width="300">
 
-**Versione del programma: 0.5.13** · dicembre 2026
-Progetto di Alberto Zagni, I2KBD · software libero, licenza GNU AGPL-3.0
+<h1 class="cop-titolo">GroundSat</h1>
+
+<p class="cop-sotto">Manuale utente</p>
+
+<p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e programmi di decodifica in un'unica finestra</p>
+
+<p class="cop-ver">Versione 0.5.13 · dicembre 2026</p>
+
+<p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
+
+<p class="cop-lic">Software libero · licenza GNU AGPL-3.0<br>github.com/azagni/GroundSat</p>
+
+</div>
 
 GroundSat è un programma di inseguimento satellitare per radioamatori che riunisce in
 un'unica finestra il tracking delle orbite, il calcolo dei passaggi, la correzione Doppler con il
 comando CAT della radio, il comando del rotore, la ricezione con un SDR e l'avvio dei programmi di
-decodifica. Nasce come sintesi di Orbitron, SkyRoof, OscarWatch e PstRotator.
+decodifica.
 
 ---
 
