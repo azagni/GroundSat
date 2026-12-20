@@ -207,19 +207,7 @@ public sealed class WorldMap : Control
         ClampView();
 
         UpdateNightMask();
-        double s = Scale;
-        double top = Y(90), worldW = 360 * s, worldH = 180 * s;
-        var srcDay = new Rect(DayImage.Size);
-        var srcNight = new Rect(NightImage.Size);
-
-        // foto del giorno e luci della notte, per ogni copia del mondo
-        ForEachCopy(-180, 180, off =>
-        {
-            var dest = new Rect(X(-180) + off, top, worldW, worldH);
-            ctx.DrawImage(DayImage, srcDay, dest);
-            using (ctx.PushOpacityMask(_maskBrush!, dest))
-                ctx.DrawImage(NightImage, srcNight, dest);
-        }, 0);
+        DrawEarth(ctx);
 
         DrawGraticule(ctx);
         DrawTrack(ctx);
@@ -227,6 +215,49 @@ public sealed class WorldMap : Control
         DrawSunMoon(ctx);
         DrawQth(ctx);
         DrawSatellites(ctx);
+    }
+
+    // sfondo già composto (foto del giorno, luci della notte, terminatore) alla misura della mappa:
+    // scalare le due foto in alta qualità costa ~130 ms per quadro, e la mappa si ridisegna ogni 500 ms
+    // per i satelliti; con lo sfondo pronto la cascata SDR non si ferma più a ogni ridisegno
+    private RenderTargetBitmap? _earth;
+    private (double W, double H, double Scaling, double Lon, double Lat, double Zoom, (int, int) Mask) _earthKey;
+
+    private void DrawEarth(DrawingContext ctx)
+    {
+        double scaling = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
+        var key = (Bounds.Width, Bounds.Height, scaling, _centerLon, _centerLat, _zoom, _maskKey);
+        if (_earth is null || key != _earthKey)
+        {
+            var px = new PixelSize(Math.Max(1, (int)Math.Ceiling(Bounds.Width * scaling)),
+                                   Math.Max(1, (int)Math.Ceiling(Bounds.Height * scaling)));
+            if (_earth is null || _earth.PixelSize != px)
+            {
+                _earth?.Dispose();
+                _earth = new RenderTargetBitmap(px, new Vector(96 * scaling, 96 * scaling));
+            }
+            using (var dc = _earth.CreateDrawingContext())
+            using (dc.PushRenderOptions(new RenderOptions { BitmapInterpolationMode = BitmapInterpolationMode.HighQuality }))
+            {
+                dc.FillRectangle(Bg, new Rect(Bounds.Size));
+                double s = Scale;
+                double top = Y(90), worldW = 360 * s, worldH = 180 * s;
+                var srcDay = new Rect(DayImage.Size);
+                var srcNight = new Rect(NightImage.Size);
+                // foto del giorno e luci della notte, per ogni copia del mondo
+                ForEachCopy(-180, 180, off =>
+                {
+                    var dest = new Rect(X(-180) + off, top, worldW, worldH);
+                    dc.DrawImage(DayImage, srcDay, dest);
+                    using (dc.PushOpacityMask(_maskBrush!, dest))
+                        dc.DrawImage(NightImage, srcNight, dest);
+                }, 0);
+            }
+            _earthKey = key;
+        }
+        // 1:1 con i pixel dello schermo: copia senza ricampionare
+        using (ctx.PushRenderOptions(new RenderOptions { BitmapInterpolationMode = BitmapInterpolationMode.None }))
+            ctx.DrawImage(_earth, new Rect(_earth.Size), new Rect(Bounds.Size));
     }
 
     private void UpdateNightMask()

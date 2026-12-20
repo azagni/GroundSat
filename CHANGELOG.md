@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.13 — 20/12/2026
+
+- Cascata SDR fluida: si fermava per 110–150 ms ogni mezzo secondo (lo «scatto»), perché a ogni
+  aggiornamento dei satelliti la mappa riscalava in alta qualità le due foto della Terra con la maschera
+  della notte. Ora lo sfondo della mappa è composto una volta in un'immagine alla misura della mappa e
+  rifatto solo quando cambia la vista o il terminatore (circa ogni 24 s); ogni 500 ms se ne fa una copia 1:1.
+
 ## 0.5.12 — 20/12/2026
 
 - Colonna «APP» a destra della finestra principale: sei pulsanti che aprono i programmi esterni
