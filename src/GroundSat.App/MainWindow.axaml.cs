@@ -116,6 +116,7 @@ public partial class MainWindow : Window
         _ready = true;
         Tick();
         InitSdr();
+        ShowApps();
 
         var maxAge = TimeSpan.FromHours(_set.TleMaxAgeHours);
         if (_catalog.Count == 0 || _catalog.LastUpdateUtc is not DateTime last || DateTime.UtcNow - last > maxAge ||
@@ -251,6 +252,7 @@ public partial class MainWindow : Window
         DateTime t = Now;
         var qth = _set.Qth;
         UpdateClock(t);
+        ShowAppsRunning();
         SyncSdrMode((TxCombo.SelectedItem as TxItem)?.Tx.Uuid);   // anche a SDR fermo
 
         var (jd, fr) = JulianDate.FromDateTime(t);
@@ -951,10 +953,12 @@ public partial class MainWindow : Window
         Map.InvalidateVisual();
     }
 
-    private async void OnSettings(object? sender, RoutedEventArgs e)
+    private async void OnSettings(object? sender, RoutedEventArgs e) => await OpenSettings();
+
+    private async Task OpenSettings(bool openApps = false)
     {
         int oldSel = _set.SelectedId;
-        var dlg = new SettingsWindow(_set, _catalog, UpdateTleAsync, editTransmitters: EditTransmitters);
+        var dlg = new SettingsWindow(_set, _catalog, UpdateTleAsync, editTransmitters: EditTransmitters, openApps: openApps);
         if (await dlg.ShowDialog<bool>(this))
         {
             if (_set.Save() is string err) StatusText.Text = "Impostazioni non salvate: " + err;
@@ -967,6 +971,7 @@ public partial class MainWindow : Window
             _passesDirty = true;
             _radarPass = null;
             _radarKey = (-1, DateTime.MinValue);
+            ShowApps();
             Tick();
         }
     }
@@ -1026,6 +1031,7 @@ public partial class MainWindow : Window
         _rot?.Dispose();
         _cat?.Dispose();
         _hamlibd?.Dispose();
+        DisposeApps();
         StopServers();
         _http.Dispose();
         base.OnClosed(e);

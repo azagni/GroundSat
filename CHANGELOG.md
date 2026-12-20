@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.5.12 — 20/12/2026
+
+- Colonna «APP» a destra della finestra principale: sei pulsanti che aprono i programmi esterni
+  (predefiniti FT4, Telemetria, Deep CW, SSTV, AX.25, CubeSat 10 GHz). Nome e riga di comando in
+  Impostazioni › App, come nei collegamenti di Windows, con i segnaposto {sat}, {norad}, {freq} (Hz,
+  downlink nominale) e {modo} del satellite e del trasmettitore selezionati; anche .bat e .py.
+- WSJT-X, MMSSTV, Direwolf e SoundModem si trovano da soli nelle cartelle abituali. Il pulsante è
+  verde finché il programma aperto è in esecuzione e un nuovo clic ne porta avanti la finestra; un
+  pulsante vuoto apre la scheda App.
+- Intestazione della cascata SDR: se non c'è posto, le etichette dei comandi diventano suggerimenti
+  (i comandi restano tutti visibili). Finestra delle impostazioni a 540 px: le otto schede in una riga.
+
 ## 0.5.11 — 20/12/2026
 
 - Radio tramite Hamlib: nuova voce «Hamlib (rigctld)» in Impostazioni › Radio, per qualunque radio

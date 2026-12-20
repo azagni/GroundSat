@@ -129,6 +129,9 @@ public sealed class AppSettings
     public bool MapFollow { get; set; }
     public bool MapAllFootprints { get; set; } = true;
 
+    // ---- colonna delle app esterne (6 pulsanti a destra) ----
+    public List<AppButton> Apps { get; set; } = AppButton.Defaults();
+
     public double WindowWidth { get; set; } = 1560;
     public double WindowHeight { get; set; } = 1000;
 
@@ -150,7 +153,11 @@ public sealed class AppSettings
         try
         {
             if (File.Exists(FilePath))
-                return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath), Json) ?? new AppSettings();
+            {
+                var s = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath), Json) ?? new AppSettings();
+                s.Apps = AppButton.Normalize(s.Apps);
+                return s;
+            }
         }
         catch (Exception) { /* file danneggiato: si riparte dai valori predefiniti */ }
         return new AppSettings();
@@ -178,4 +185,31 @@ public sealed class AppSettings
             return ex.Message;
         }
     }
+}
+
+/// <summary>Un pulsante della colonna delle app: nome sul pulsante e riga di comando (vuota = da configurare).</summary>
+public sealed class AppButton
+{
+    public const int Count = 6;
+
+    public string Name { get; set; } = "";
+    public string Command { get; set; } = "";
+
+    private static readonly string[] DefaultNames = ["FT4", "Telemetria", "Deep CW", "SSTV", "AX.25", "CubeSat 10 GHz"];
+
+    /// <summary>I sei pulsanti predefiniti, con i programmi noti già trovati sul PC.</summary>
+    public static List<AppButton> Defaults() =>
+        DefaultNames.Select(n => new AppButton { Name = n, Command = Quote(GroundSat.Core.Apps.AppCommand.Detect(n)) }).ToList();
+
+    /// <summary>Sempre sei, anche da un file vecchio o modificato a mano.</summary>
+    public static List<AppButton> Normalize(List<AppButton>? apps)
+    {
+        var d = Defaults();
+        if (apps is null) return d;
+        for (int i = 0; i < Count; i++)
+            if (i < apps.Count && apps[i] is { } a) d[i] = new AppButton { Name = a.Name ?? "", Command = a.Command ?? "" };
+        return d;
+    }
+
+    private static string Quote(string? path) => path is null ? "" : path.Contains(' ') ? $"\"{path}\"" : path;
 }

@@ -4,10 +4,10 @@
         x:Class="GroundSat.App.SettingsWindow"
         Icon="avares://GroundSat/Assets/Icon/groundsat.ico"
         Title="GroundSat · Impostazioni"
-        Width="480" Height="700" CanResize="False"
+        Width="540" Height="700" CanResize="False"
         WindowStartupLocation="CenterOwner">
 
-  <!-- etichette 170, campi 240, righe 36, margine 16 -->
+  <!-- etichette 170, campi 300, righe 36, margine 16 (larghezza 540: le otto schede in una riga) -->
   <Grid Margin="16" RowDefinitions="*,Auto,12,Auto">
    <TabControl x:Name="Tabs" Padding="0,10,0,0" SelectionChanged="OnTabChanged">
     <TabItem Header="Stazione" FontSize="15">
@@ -322,6 +322,43 @@
         </Border>
         <TextBlock FontSize="11" Foreground="{StaticResource GsDim}" TextWrapping="Wrap"
                    Text="La cascata si apre con il tasto «SDR» in alto a destra. Se l'SDR è acceso, riparte con le nuove impostazioni." />
+      </StackPanel>
+    </TabItem>
+
+    <!-- programmi esterni: i sei pulsanti della colonna a destra della finestra principale -->
+    <TabItem x:Name="AppsTab" Header="App" FontSize="15">
+      <StackPanel Spacing="12">
+        <Border Classes="panel">
+          <StackPanel Spacing="4">
+            <TextBlock Classes="title" Text="PULSANTI DELLE APP" Margin="0,0,0,6" />
+            <Grid ColumnDefinitions="136,8,*,8,Auto" RowDefinitions="20,36,36,36,36,36,36">
+              <TextBlock Classes="label small" Text="Nome sul pulsante" VerticalAlignment="Bottom" />
+              <TextBlock Grid.Column="2" Classes="label small" Text="Programma e argomenti" VerticalAlignment="Bottom" />
+              <TextBox Grid.Row="1" x:Name="AppName0" VerticalAlignment="Center" MaxLength="16" />
+              <TextBox Grid.Row="1" Grid.Column="2" x:Name="AppCmd0" VerticalAlignment="Center" />
+              <Button Grid.Row="1" Grid.Column="4" Classes="pill small" Content="Sfoglia" Tag="0" Click="OnAppBrowse" VerticalAlignment="Center" />
+              <TextBox Grid.Row="2" x:Name="AppName1" VerticalAlignment="Center" MaxLength="16" />
+              <TextBox Grid.Row="2" Grid.Column="2" x:Name="AppCmd1" VerticalAlignment="Center" />
+              <Button Grid.Row="2" Grid.Column="4" Classes="pill small" Content="Sfoglia" Tag="1" Click="OnAppBrowse" VerticalAlignment="Center" />
+              <TextBox Grid.Row="3" x:Name="AppName2" VerticalAlignment="Center" MaxLength="16" />
+              <TextBox Grid.Row="3" Grid.Column="2" x:Name="AppCmd2" VerticalAlignment="Center" />
+              <Button Grid.Row="3" Grid.Column="4" Classes="pill small" Content="Sfoglia" Tag="2" Click="OnAppBrowse" VerticalAlignment="Center" />
+              <TextBox Grid.Row="4" x:Name="AppName3" VerticalAlignment="Center" MaxLength="16" />
+              <TextBox Grid.Row="4" Grid.Column="2" x:Name="AppCmd3" VerticalAlignment="Center" />
+              <Button Grid.Row="4" Grid.Column="4" Classes="pill small" Content="Sfoglia" Tag="3" Click="OnAppBrowse" VerticalAlignment="Center" />
+              <TextBox Grid.Row="5" x:Name="AppName4" VerticalAlignment="Center" MaxLength="16" />
+              <TextBox Grid.Row="5" Grid.Column="2" x:Name="AppCmd4" VerticalAlignment="Center" />
+              <Button Grid.Row="5" Grid.Column="4" Classes="pill small" Content="Sfoglia" Tag="4" Click="OnAppBrowse" VerticalAlignment="Center" />
+              <TextBox Grid.Row="6" x:Name="AppName5" VerticalAlignment="Center" MaxLength="16" />
+              <TextBox Grid.Row="6" Grid.Column="2" x:Name="AppCmd5" VerticalAlignment="Center" />
+              <Button Grid.Row="6" Grid.Column="4" Classes="pill small" Content="Sfoglia" Tag="5" Click="OnAppBrowse" VerticalAlignment="Center" />
+            </Grid>
+          </StackPanel>
+        </Border>
+        <TextBlock FontSize="11" Foreground="{StaticResource GsDim}" TextWrapping="Wrap"
+                   Text="Come nei collegamenti di Windows: percorso del programma (tra virgolette se ha spazi), poi gli argomenti. Negli argomenti {sat}, {norad}, {freq} (Hz, downlink nominale) e {modo} diventano il satellite e il trasmettitore selezionati (il nome del satellite ha spazi: scrivere &quot;{sat}&quot;). Vanno bene anche .bat e .py. Riga vuota: il pulsante resta da configurare." />
+        <TextBlock FontSize="11" Foreground="{StaticResource GsDim}" TextWrapping="Wrap"
+                   Text="L'audio arriva ai programmi da un cavo audio virtuale scelto come «Uscita audio» nella scheda SDR (oppure dalla scheda audio della radio)." />
       </StackPanel>
     </TabItem>
 

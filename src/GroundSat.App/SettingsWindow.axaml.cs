@@ -33,7 +33,7 @@ public partial class SettingsWindow : Window
     /// <param name="updateTle">Aggiornamento dei TLE della finestra principale (pulsante della scheda Satelliti).</param>
     /// <param name="editTransmitters">Apre il file dei trasmettitori dell'utente (pulsante della scheda Satelliti).</param>
     public SettingsWindow(AppSettings settings, TleCatalog? catalog, Func<Task>? updateTle, bool openSatellites = false,
-                          Action? editTransmitters = null)
+                          Action? editTransmitters = null, bool openApps = false)
     {
         InitializeComponent();
         _editTransmitters = editTransmitters;
@@ -50,6 +50,7 @@ public partial class SettingsWindow : Window
         TleButton.IsEnabled = updateTle is not null;
         RebuildRows();
         if (openSatellites) Tabs.SelectedIndex = 1;
+        if (openApps) Tabs.SelectedItem = AppsTab;
         _syncing = true;
         CallBox.Text = settings.Callsign;
         LatBox.Text = F(settings.QthLat, "0.0000");
@@ -113,6 +114,11 @@ public partial class SettingsWindow : Window
         HamlibRigBox.ItemsSource = new List<object> { new HamlibRig(settings.HamlibRig, settings.HamlibRigName, "", "") };
         HamlibRigBox.SelectedIndex = 0;
         if (SelectedRadio == RadioModel.Hamlib) CatCivBox.Text = settings.HamlibCiv;
+        for (int i = 0; i < AppButton.Count; i++)
+        {
+            AppNames[i].Text = settings.Apps[i].Name;
+            AppCmds[i].Text = settings.Apps[i].Command;
+        }
         ShowCatHint();
         _syncing = false;
         _ready = true;
@@ -399,6 +405,9 @@ public partial class SettingsWindow : Window
             _set.SdrGainMode = TagOf(SdrGainModeBox) ?? _set.SdrGainMode;
             _set.SdrBiasTee = SdrBiasBox.IsChecked == true;
             _set.SdrAudioDevice = SdrAudioBox.SelectedIndex > 0 ? SdrAudioBox.SelectedItem as string ?? "" : "";
+            _set.Apps = Enumerable.Range(0, AppButton.Count)
+                                  .Select(i => new AppButton { Name = (AppNames[i].Text ?? "").Trim(), Command = (AppCmds[i].Text ?? "").Trim() })
+                                  .ToList();
             Close(true);
             return;
         }
@@ -416,6 +425,33 @@ public partial class SettingsWindow : Window
         if (!OperatingSystem.IsWindows()) return;
         var dev = SdrAudioBox.SelectedIndex > 0 ? SdrAudioBox.SelectedItem as string : "";
         Chime.Play(dev);
+    }
+
+    // ---------------------------------------------------------------------------------------
+    //  scheda App
+    // ---------------------------------------------------------------------------------------
+
+    private TextBox[] AppNames => [AppName0, AppName1, AppName2, AppName3, AppName4, AppName5];
+    private TextBox[] AppCmds => [AppCmd0, AppCmd1, AppCmd2, AppCmd3, AppCmd4, AppCmd5];
+
+    /// <summary>Sceglie il programma; gli argomenti già scritti restano.</summary>
+    private async void OnAppBrowse(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: string tag } || !int.TryParse(tag, out int i)) return;
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = $"Programma per «{(AppNames[i].Text ?? "").Trim()}»",
+            AllowMultiple = false,
+            FileTypeFilter =
+            [
+                new FilePickerFileType("Programmi") { Patterns = ["*.exe", "*.bat", "*.cmd", "*.py", "*.pyw", "*.lnk"] },
+                new FilePickerFileType("Tutti i file") { Patterns = ["*.*"] },
+            ],
+        });
+        if (files.Count == 0 || files[0].TryGetLocalPath() is not string path) return;
+        string args = GroundSat.Core.Apps.AppCommand.Split(AppCmds[i].Text).Args;
+        string exe = path.Contains(' ') ? $"\"{path}\"" : path;
+        AppCmds[i].Text = args.Length > 0 ? exe + " " + args : exe;
     }
 
     private void OnTabChanged(object? sender, SelectionChangedEventArgs e)

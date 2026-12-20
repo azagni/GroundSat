@@ -58,8 +58,28 @@ public partial class MainWindow
     private string? _sdrModeTx;     // trasmettitore a cui si riferisce la scelta mostrata nel selettore
 
     /// <summary>Dopo InitializeComponent: valori salvati e pannello come alla chiusura.</summary>
+    /// <summary>
+    /// Larghezza sotto la quale la riga dei comandi dell'SDR non ci sta con le etichette scritte
+    /// (misurata: tutti i comandi con le etichette ≈ 1065 px). Sotto, le etichette diventano suggerimenti.
+    /// </summary>
+    private const double SdrHeaderFullWidth = 1080;
+
+    private void CompactSdrHeader(double width)
+    {
+        bool compact = width < SdrHeaderFullWidth;
+        foreach (var c in SdrHeader.Children)
+            if (c is TextBlock { Classes: var cl } tb && cl.Contains("sdrlbl")) tb.IsVisible = !compact;
+    }
+
     private void InitSdr()
     {
+        SdrHeader.SizeChanged += (_, e) => CompactSdrHeader(e.NewSize.Width);
+        foreach (var (ctl, tip) in new (Control, string)[]
+                 {
+                     (SdrModeBox, "Modo"), (SdrSpanSlider, "Ampiezza della cascata"), (SdrGainSlider, "RF: guadagno della sorgente"),
+                     (SdrVolumeSlider, "AF: volume dell'audio demodulato"), (SdrContrastSlider, "Contrasto della cascata"),
+                 })
+            if (ToolTip.GetTip(ctl) is null) ToolTip.SetTip(ctl, tip);
         _sdrUpdating = true;
         SdrSpanSlider.Maximum = SdrSpans.Length - 1;
         SdrSpanSlider.Value = Math.Clamp(_set.SdrSpanIndex, 0, SdrSpans.Length - 1);

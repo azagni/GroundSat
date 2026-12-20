@@ -5,7 +5,7 @@
         x:Class="GroundSat.App.MainWindow"
         Icon="avares://GroundSat/Assets/Icon/groundsat.ico"
         Title="GroundSat"
-        Width="1560" Height="1000" MinWidth="1180" MinHeight="860"
+        Width="1560" Height="1000" MinWidth="1296" MinHeight="860"
         WindowStartupLocation="CenterScreen">
 
   <!--
@@ -15,11 +15,13 @@
       fascia bassa 330 (tabella + linea temporale 150), intestazione 44;
       radar 240. I messaggi compaiono per 10 s in basso a sinistra sulla mappa.
       Con l'SDR acceso la colonna sinistra è divisa 3:1 fra mappa e cascata (mappa −25%).
+      A destra, sotto l'intestazione, la colonna delle app esterne (104, sei pulsanti uguali).
+      Se la riga dell'SDR non ci sta, le etichette dei suoi comandi diventano suggerimenti.
   -->
-  <Grid Margin="12" RowDefinitions="44,12,*,12,330">
+  <Grid Margin="12" RowDefinitions="44,12,*,12,330" ColumnDefinitions="*,12,104">
 
     <!-- ===================== intestazione ===================== -->
-    <Grid Grid.Row="0" ColumnDefinitions="380,*,380">
+    <Grid Grid.Row="0" Grid.ColumnSpan="3" ColumnDefinitions="380,*,380">
       <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
         <TextBlock Text="GroundSat" FontSize="26" FontWeight="Bold" Foreground="{StaticResource GsGreen}" />
         <TextBlock x:Name="VersionText" FontSize="12" Foreground="{StaticResource GsDim}" VerticalAlignment="Bottom" Margin="0,0,0,5" />
@@ -80,11 +82,11 @@
       <!-- cascata SDR: una sola, ampiezza regolabile, segnale del satellite fermo al centro -->
       <Border x:Name="SdrPanel" Grid.Row="2" Classes="panel" Padding="12,8,12,10" IsVisible="False">
         <Grid RowDefinitions="24,6,*">
-          <Grid ColumnDefinitions="Auto,12,*,12,Auto,6,112,6,Auto,12,Auto,6,72,6,52,12,Auto,6,56,6,24,12,Auto,6,56,12,Auto,6,56,12,Auto,6,104,12,Auto">
+          <Grid x:Name="SdrHeader" ColumnDefinitions="Auto,12,*,12,Auto,6,112,6,Auto,12,Auto,6,72,6,52,12,Auto,6,56,6,24,12,Auto,6,56,12,Auto,6,56,12,Auto,6,104,12,Auto">
             <TextBlock Classes="title" Text="SDR" VerticalAlignment="Center" />
             <TextBlock x:Name="SdrCaption" Grid.Column="2" FontSize="12" Foreground="{StaticResource GsDim}"
                        VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-            <TextBlock Grid.Column="4" Classes="label" Text="Modo" />
+            <TextBlock Grid.Column="4" Classes="label sdrlbl" Text="Modo" />
             <ComboBox x:Name="SdrModeBox" Grid.Column="6" Height="24" MinHeight="24" FontSize="12" Padding="8,0"
                       HorizontalAlignment="Stretch" VerticalAlignment="Center" SelectionChanged="OnSdrMode"
                       ToolTip.Tip="Auto: il modo del trasmettitore SatNOGS. Una scelta a mano vale per questo trasmettitore e si ricorda">
@@ -97,25 +99,25 @@
             <ToggleButton x:Name="SdrDopplerToggle" Grid.Column="8" Classes="pill small" Content="DOPPLER"
                           IsCheckedChanged="OnSdrDoppler"
                           ToolTip.Tip="Acceso: il cursore segue il Doppler (il segnale resta sotto il cursore). Spento: il cursore resta sulla frequenza nominale e la traccia scorre. Vale solo per la cascata, si ricorda per trasmettitore" />
-            <TextBlock Grid.Column="10" Classes="label" Text="Ampiezza" />
+            <TextBlock Grid.Column="10" Classes="label sdrlbl" Text="Ampiezza" />
             <Slider x:Name="SdrSpanSlider" Grid.Column="12" Minimum="0" Maximum="9" TickFrequency="1"
                     IsSnapToTickEnabled="True" Theme="{StaticResource GsSlider}"
                     ValueChanged="OnSdrSpan" />
             <TextBlock x:Name="SdrSpanText" Grid.Column="14" Classes="label" Foreground="{StaticResource GsText}"
                        HorizontalAlignment="Right" />
-            <TextBlock Grid.Column="16" Classes="label" Text="RF" ToolTip.Tip="Guadagno della sorgente (passi del preset)" />
+            <TextBlock Grid.Column="16" Classes="label sdrlbl" Text="RF" ToolTip.Tip="Guadagno della sorgente (passi del preset)" />
             <Slider x:Name="SdrGainSlider" Grid.Column="18" Minimum="0" Maximum="21" TickFrequency="1"
                     IsSnapToTickEnabled="True" Theme="{StaticResource GsSlider}"
                     ValueChanged="OnSdrGain" />
             <TextBlock x:Name="SdrGainText" Grid.Column="20" Classes="label" Foreground="{StaticResource GsText}"
                        HorizontalAlignment="Right" />
-            <TextBlock Grid.Column="22" Classes="label" Text="AF" ToolTip.Tip="Volume dell'audio demodulato (a zero: muto)" />
+            <TextBlock Grid.Column="22" Classes="label sdrlbl" Text="AF" ToolTip.Tip="Volume dell'audio demodulato (a zero: muto)" />
             <Slider x:Name="SdrVolumeSlider" Grid.Column="24" Minimum="0" Maximum="100" Theme="{StaticResource GsSlider}" ValueChanged="OnSdrVolume" />
-            <TextBlock Grid.Column="26" Classes="label" Text="Contrasto"
+            <TextBlock Grid.Column="26" Classes="label sdrlbl" Text="Contrasto"
                        ToolTip.Tip="Gamma dei colori della cascata sopra il rumore: a destra più contrasto, i segnali deboli spiccano" />
             <Slider x:Name="SdrContrastSlider" Grid.Column="28" Minimum="0" Maximum="7" TickFrequency="1"
                     IsSnapToTickEnabled="True" Theme="{StaticResource GsSlider}" ValueChanged="OnSdrContrast" />
-            <TextBlock Grid.Column="30" Classes="label" Text="Clock"
+            <TextBlock Grid.Column="30" Classes="label sdrlbl" Text="Clock"
                        ToolTip.Tip="Correzione dell'errore del clock dell'SDR in ppm (positivo = oscillatore veloce). Rotella: ±0,1 (con Maiusc ±1); doppio clic: zero" />
             <Border Grid.Column="32" Height="22" CornerRadius="11" Background="{StaticResource GsPanel2}"
                     BorderBrush="{StaticResource GsLine}" BorderThickness="1.5" VerticalAlignment="Center"
@@ -183,6 +185,19 @@
         </Border>
       </Grid>
     </Grid>
+
+    <!-- ===================== app esterne ===================== -->
+    <Border Grid.Row="2" Grid.RowSpan="3" Grid.Column="2" Classes="panel" Padding="8,12,8,8">
+      <Grid RowDefinitions="Auto,10,*,8,*,8,*,8,*,8,*,8,*">
+        <TextBlock Classes="title" Text="APP" HorizontalAlignment="Center" />
+        <Button x:Name="App0" Grid.Row="2" Classes="app" Tag="0" Click="OnApp" />
+        <Button x:Name="App1" Grid.Row="4" Classes="app" Tag="1" Click="OnApp" />
+        <Button x:Name="App2" Grid.Row="6" Classes="app" Tag="2" Click="OnApp" />
+        <Button x:Name="App3" Grid.Row="8" Classes="app" Tag="3" Click="OnApp" />
+        <Button x:Name="App4" Grid.Row="10" Classes="app" Tag="4" Click="OnApp" />
+        <Button x:Name="App5" Grid.Row="12" Classes="app" Tag="5" Click="OnApp" />
+      </Grid>
+    </Border>
 
     <!-- ===================== passaggi + dati ===================== -->
     <Grid Grid.Row="4" ColumnDefinitions="*,12,380">
