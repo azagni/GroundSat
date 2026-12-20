@@ -388,7 +388,7 @@
             <TextBlock HorizontalAlignment="Center" FontSize="11" Foreground="{StaticResource GsDim}" TextAlignment="Center" TextWrapping="Wrap"
                        Text="Software libero: GNU Affero General Public License v3.0 o successiva (AGPL-3.0-or-later). Fornito senza alcuna garanzia." />
             <HyperlinkButton HorizontalAlignment="Center" FontSize="11" Padding="0" Foreground="{StaticResource GsCyan}"
-                             NavigateUri="https://github.com/azagni/GroundSat" Content="github.com/azagni/GroundSat" />
+                             NavigateUri="https://www.i2kbd.it/GroundSat/" Content="www.i2kbd.it/GroundSat" />
           </StackPanel>
 
           <TextBlock Classes="title" Text="CREDITI" FontSize="11" Margin="0,14,0,4" />

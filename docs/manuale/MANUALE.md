@@ -12,7 +12,7 @@
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
-<p class="cop-lic">Software libero · licenza GNU AGPL-3.0<br>github.com/azagni/GroundSat</p>
+<p class="cop-lic">Software libero · licenza GNU AGPL-3.0<br>www.i2kbd.it/GroundSat</p>
 
 </div>
 
