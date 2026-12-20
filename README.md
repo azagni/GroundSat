@@ -12,6 +12,9 @@ SDR reception and decoding in a single application. Documentation is in Italian 
 
 Autore: Alberto Zagni, I2KBD.
 
+**Manuale utente:** [docs/manuale/MANUALE.md](docs/manuale/MANUALE.md) · PDF da stampare:
+[GroundSat_Manuale.pdf](docs/manuale/GroundSat_Manuale.pdf).
+
 ## Stato
 
 **Fase 5, SDR (v0.5.0).**

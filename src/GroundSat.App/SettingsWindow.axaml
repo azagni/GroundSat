@@ -165,6 +165,8 @@
 
     <!-- radio CAT -->
     <TabItem Header="Radio" FontSize="15">
+      <!-- con il riquadro Hamlib la scheda è più alta della finestra: scorre -->
+      <ScrollViewer VerticalScrollBarVisibility="Auto">
       <StackPanel Spacing="12">
         <Border Classes="panel">
           <StackPanel Spacing="4">
@@ -246,6 +248,7 @@
         </Border>
         <TextBlock x:Name="CatHint" FontSize="11" Foreground="{StaticResource GsDim}" TextWrapping="Wrap" />
       </StackPanel>
+      </ScrollViewer>
     </TabItem>
 
     <!-- server per altri programmi -->

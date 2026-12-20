@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 380" width="980" height="380" font-family="Bahnschrift, 'Segoe UI', Arial, sans-serif">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8796a5"/></marker><marker id="arg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#39ff14"/></marker><marker id="ara" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ff9500"/></marker></defs>
+<rect width="980" height="380" fill="#0a0a0d"/>
+<text x="490.0" y="28" font-size="17" fill="#39ff14" text-anchor="middle" font-weight="bold">Catena di ricezione SDR</text>
+<rect x="20" y="70" width="160" height="92" rx="10" fill="#111318" stroke="#00d9ff" stroke-width="1.5"/>
+<text x="100.0" y="92" text-anchor="middle" font-size="14" font-weight="bold" fill="#00d9ff">Airspy R2 / Mini</text>
+<text x="100.0" y="112" text-anchor="middle" font-size="11.5" fill="#e8e8e8">sintonia f/(1+ppm·10⁻⁶)</text>
+<text x="100.0" y="128" text-anchor="middle" font-size="11.5" fill="#e8e8e8">I/Q 2,5 MS/s</text>
+<text x="100.0" y="144" text-anchor="middle" font-size="11.5" fill="#e8e8e8">guadagno RF 0…21</text>
+<line x1="180" y1="116" x2="230" y2="116" stroke="#8796a5" stroke-width="1.6" marker-end="url(#ar)"/>
+<rect x="230" y="50" width="200" height="70" rx="10" fill="#111318" stroke="#3a4a55" stroke-width="1.5"/>
+<text x="330.0" y="72" text-anchor="middle" font-size="14" font-weight="bold" fill="#39ff14">FFT larga</text>
+<text x="330.0" y="92" text-anchor="middle" font-size="11.5" fill="#e8e8e8">tutta la banda, 8192…65536 punti</text>
+<text x="330.0" y="108" text-anchor="middle" font-size="11.5" fill="#e8e8e8">ampiezze ≥ 100 kHz</text>
+<rect x="230" y="150" width="200" height="70" rx="10" fill="#111318" stroke="#3a4a55" stroke-width="1.5"/>
+<text x="330.0" y="172" text-anchor="middle" font-size="14" font-weight="bold" fill="#39ff14">NCO + decimatore ×52</text>
+<text x="330.0" y="192" text-anchor="middle" font-size="11.5" fill="#e8e8e8">segnale del satellite a 0 Hz</text>
+<text x="330.0" y="208" text-anchor="middle" font-size="11.5" fill="#e8e8e8">48 077 campioni/s</text>
+<line x1="180" y1="116" x2="230" y2="85" stroke="#8796a5" stroke-width="1.6" marker-end="url(#ar)"/>
+<line x1="180" y1="116" x2="230" y2="185" stroke="#8796a5" stroke-width="1.6" marker-end="url(#ar)"/>
+<rect x="480" y="150" width="200" height="70" rx="10" fill="#111318" stroke="#3a4a55" stroke-width="1.5"/>
+<text x="580.0" y="172" text-anchor="middle" font-size="14" font-weight="bold" fill="#39ff14">FFT di zoom</text>
+<text x="580.0" y="192" text-anchor="middle" font-size="11.5" fill="#e8e8e8">2048…8192 punti</text>
+<text x="580.0" y="208" text-anchor="middle" font-size="11.5" fill="#e8e8e8">ampiezze 3…40 kHz</text>
+<line x1="430" y1="185" x2="480" y2="185" stroke="#8796a5" stroke-width="1.6" marker-end="url(#ar)"/>
+<rect x="740" y="90" width="220" height="92" rx="10" fill="#111318" stroke="#39ff14" stroke-width="1.5"/>
+<text x="850.0" y="112" text-anchor="middle" font-size="14" font-weight="bold" fill="#39ff14">Cascata</text>
+<text x="850.0" y="132" text-anchor="middle" font-size="11.5" fill="#e8e8e8">riquadro di frequenze fermo</text>
+<text x="850.0" y="148" text-anchor="middle" font-size="11.5" fill="#e8e8e8">cursore = downlink con Doppler</text>
+<text x="850.0" y="164" text-anchor="middle" font-size="11.5" fill="#e8e8e8">banda del transponder in verde</text>
+<line x1="430" y1="85" x2="740" y2="120" stroke="#39ff14" stroke-width="1.6" marker-end="url(#arg)"/>
+<line x1="680" y1="185" x2="740" y2="150" stroke="#39ff14" stroke-width="1.6" marker-end="url(#arg)"/>
+<rect x="230" y="260" width="200" height="76" rx="10" fill="#111318" stroke="#3a4a55" stroke-width="1.5"/>
+<text x="330.0" y="282" text-anchor="middle" font-size="14" font-weight="bold" fill="#39ff14">NCO + decimatore (audio)</text>
+<text x="330.0" y="302" text-anchor="middle" font-size="11.5" fill="#e8e8e8">sul cursore, già corretto</text>
+<text x="330.0" y="318" text-anchor="middle" font-size="11.5" fill="#e8e8e8">per il Doppler</text>
+<line x1="180" y1="140" x2="230" y2="290" stroke="#8796a5" stroke-width="1.6" marker-end="url(#ar)"/>
+<rect x="480" y="260" width="200" height="76" rx="10" fill="#111318" stroke="#3a4a55" stroke-width="1.5"/>
+<text x="580.0" y="282" text-anchor="middle" font-size="14" font-weight="bold" fill="#39ff14">Demodulatore</text>
+<text x="580.0" y="302" text-anchor="middle" font-size="11.5" fill="#e8e8e8">USB · LSB · CW · FM</text>
+<text x="580.0" y="318" text-anchor="middle" font-size="11.5" fill="#e8e8e8">AGC · volume AF</text>
+<line x1="430" y1="298" x2="480" y2="298" stroke="#8796a5" stroke-width="1.6" marker-end="url(#ar)"/>
+<rect x="740" y="260" width="220" height="76" rx="10" fill="#111318" stroke="#3a4a55" stroke-width="1.5"/>
+<text x="850.0" y="282" text-anchor="middle" font-size="14" font-weight="bold" fill="#39ff14">Uscita audio</text>
+<text x="850.0" y="302" text-anchor="middle" font-size="11.5" fill="#e8e8e8">altoparlante, oppure cavo virtuale</text>
+<text x="850.0" y="318" text-anchor="middle" font-size="11.5" fill="#e8e8e8">verso le app esterne</text>
+<line x1="680" y1="298" x2="740" y2="298" stroke="#39ff14" stroke-width="1.6" marker-end="url(#arg)"/>
+</svg>

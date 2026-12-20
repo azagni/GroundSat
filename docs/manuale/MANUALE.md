@@ -1,0 +1,636 @@
+<img src="../../src/GroundSat.App/Assets/Icon/groundsat-256.png" alt="GroundSat" width="110" align="right">
+
+# GroundSat — Manuale utente
+
+**Versione del programma: 0.5.13** · dicembre 2026
+Progetto di Alberto Zagni, I2KBD · software libero, licenza GNU AGPL-3.0
+
+GroundSat è un programma di inseguimento satellitare per radioamatori che riunisce in
+un'unica finestra il tracking delle orbite, il calcolo dei passaggi, la correzione Doppler con il
+comando CAT della radio, il comando del rotore, la ricezione con un SDR e l'avvio dei programmi di
+decodifica. Nasce come sintesi di Orbitron, SkyRoof, OscarWatch e PstRotator.
+
+---
+
+## Indice
+
+1. [Installazione e requisiti](#1-installazione-e-requisiti)
+2. [GroundSat nella stazione](#2-groundsat-nella-stazione)
+3. [Primo avvio](#3-primo-avvio)
+4. [La finestra principale](#4-la-finestra-principale)
+5. [Intestazione, orologio e tempo simulato](#5-intestazione-orologio-e-tempo-simulato)
+6. [La mappa del mondo](#6-la-mappa-del-mondo)
+7. [Il cielo dal QTH](#7-il-cielo-dal-qth)
+8. [Passaggi e linea temporale](#8-passaggi-e-linea-temporale)
+9. [Dati del satellite, trasmettitori e Doppler](#9-dati-del-satellite-trasmettitori-e-doppler)
+10. [Strategie Doppler FULL, RX, TX, ISO](#10-strategie-doppler-full-rx-tx-iso)
+11. [Comando della radio (CAT)](#11-comando-della-radio-cat)
+12. [Rotore](#12-rotore)
+13. [Ricevitore SDR e cascata](#13-ricevitore-sdr-e-cascata)
+14. [Colonna delle app esterne](#14-colonna-delle-app-esterne)
+15. [Server per altri programmi](#15-server-per-altri-programmi)
+16. [Impostazioni, scheda per scheda](#16-impostazioni-scheda-per-scheda)
+17. [File e cartelle](#17-file-e-cartelle)
+18. [Problemi frequenti](#18-problemi-frequenti)
+19. [Licenza e crediti](#19-licenza-e-crediti)
+
+---
+
+## 1. Installazione e requisiti
+
+| | |
+|---|---|
+| Sistema operativo | Windows 10 o 11, 64 bit |
+| Programma | `GroundSat.exe`, un unico file autosufficiente: non serve installare .NET |
+| Internet | solo per scaricare TLE (CelesTrak) e trasmettitori (SatNOGS); poi funziona anche senza rete |
+| Facoltativi | radio con CAT, rotore GS-232 o PstRotator, SDR Airspy R2 o Mini, Hamlib (`rigctld`) |
+
+**Installazione.** Copiare `GroundSat.exe` in una cartella a scelta e avviarlo. Per l'SDR Airspy la
+libreria `airspy.dll` deve trovarsi accanto all'eseguibile (è inclusa nella distribuzione).
+
+**Compilazione dai sorgenti** (per chi sviluppa): serve l'SDK .NET 10; dalla cartella del
+repository `powershell -ExecutionPolicy Bypass -File build.ps1 publish` produce l'eseguibile in
+`%USERPROFILE%\build\GroundSat\publish\win-x64\`.
+
+All'avvio GroundSat è sempre in condizioni sicure: **CAT, TRACK del rotore e server sono spenti** o
+si riaccendono solo se lo si è chiesto nelle impostazioni; nessun comando parte verso radio o rotore
+finché l'operatore non preme il tasto corrispondente.
+
+---
+
+## 2. GroundSat nella stazione
+
+![Schema della stazione](img/schema-architettura.svg)
+
+GroundSat è il centro della stazione:
+
+- **dal satellite** arrivano, attraverso le antenne, il downlink alla radio e all'SDR;
+- **da Internet** arrivano gli elementi orbitali (TLE, CelesTrak) e l'elenco dei beacon e dei
+  transponder di ogni satellite (database SatNOGS);
+- **verso la radio** va il comando CAT con le frequenze di ricezione e trasmissione già corrette
+  per il Doppler (driver nativi per IC-7000, TS-2000, IC-9700, oppure qualunque radio tramite Hamlib);
+- **verso il rotore** vanno azimut ed elevazione (protocollo GS-232 su seriale, oppure attraverso
+  PstRotator);
+- **dall'SDR** arrivano i campioni I/Q per la cascata e per il demodulatore, il cui audio va
+  all'altoparlante o, tramite un cavo audio virtuale, ai programmi di decodifica;
+- **altri programmi** (SDR++, Gpredict, WSJT-X…) possono leggere frequenze e posizione del rotore
+  dai server compatibili Hamlib e PstRotator;
+- **la colonna delle app** avvia con un clic i programmi esterni di decodifica.
+
+---
+
+## 3. Primo avvio
+
+![Primo avvio in cinque passi](img/schema-primo-avvio.svg)
+
+1. **Stazione** — in *Impostazioni › Stazione* scrivere nominativo e locatore (oppure latitudine,
+   longitudine e quota). Il locatore e le coordinate si aggiornano a vicenda.
+2. **Satelliti** — in *Impostazioni › Satelliti* premere **Aggiorna TLE**, poi spuntare i satelliti
+   preferiti: sono quelli mostrati sulla mappa e nella tabella dei passaggi.
+3. **Radio** — in *Impostazioni › Radio* scegliere modello, porta e velocità, spuntare
+   *Collegamento attivo*; nella finestra principale il CAT si accende con il tasto **CAT**.
+4. **Rotore** — in *Impostazioni › Rotore* scegliere il controller e la porta; il rotore si muove
+   solo con **TRACK** o **PARK**.
+5. **SDR e app** — in *Impostazioni › SDR* scegliere sorgente e uscita audio, in *Impostazioni › App*
+   i programmi dei sei pulsanti.
+
+I passi 3, 4 e 5 sono facoltativi: senza radio, rotore e SDR GroundSat funziona come tracker puro.
+
+---
+
+## 4. La finestra principale
+
+![Panoramica della finestra principale](img/panoramica-numerata.png)
+
+| N. | Elemento | Paragrafo |
+|---|---|---|
+| 1 | Nome e versione del programma | [§5](#5-intestazione-orologio-e-tempo-simulato) |
+| 2 | Tasti del tempo: −10 m, −1 m, Ora, +1 m, +10 m | [§5](#5-intestazione-orologio-e-tempo-simulato) |
+| 3 | Orologio UTC e locale; tasti SDR e Impostazioni | [§5](#5-intestazione-orologio-e-tempo-simulato) |
+| 4 | Mappa del mondo | [§6](#6-la-mappa-del-mondo) |
+| 5 | Tasti della mappa | [§6](#6-la-mappa-del-mondo) |
+| 6 | Cascata SDR (si apre con il tasto SDR) | [§13](#13-ricevitore-sdr-e-cascata) |
+| 7 | Tabella dei prossimi passaggi | [§8](#8-passaggi-e-linea-temporale) |
+| 8 | Linea temporale dei passaggi | [§8](#8-passaggi-e-linea-temporale) |
+| 9 | Cielo dal QTH (radar) | [§7](#7-il-cielo-dal-qth) |
+| 10 | Rotore: indicatori e tasti TRACK, PARK, STOP | [§12](#12-rotore) |
+| 11 | Strategia Doppler e tasto CAT | [§10](#10-strategie-doppler-full-rx-tx-iso), [§11](#11-comando-della-radio-cat) |
+| 12 | Satellite selezionato, stato e trasmettitore | [§9](#9-dati-del-satellite-trasmettitori-e-doppler) |
+| 13 | Frequenze RX/TX con il Doppler e dati di posizione | [§9](#9-dati-del-satellite-trasmettitori-e-doppler) |
+| 14 | Colonna delle app esterne | [§14](#14-colonna-delle-app-esterne) |
+
+Con la cascata SDR chiusa la mappa occupa tutta la colonna sinistra:
+
+![Finestra senza SDR](img/finestra-senza-sdr.png)
+
+Il **satellite selezionato** è uno solo in ogni momento: è quello seguito da dati, radar, rotore,
+CAT e cascata. Si sceglie con un clic sul satellite nella mappa, su una riga della tabella dei
+passaggi, su un passaggio della linea temporale, oppure nella scheda *Impostazioni › Satelliti*.
+Nella mappa, nella tabella e nel grafico il selezionato è in **verde**.
+
+I **messaggi** del programma (errori, conferme) compaiono per 10 secondi in basso a sinistra sulla
+mappa, al posto del suggerimento d'uso.
+
+---
+
+## 5. Intestazione, orologio e tempo simulato
+
+![Intestazione](img/pannello-intestazione.png)
+
+- **Orologio**: grande in UTC, sotto in piccolo data e ora locale.
+- **Tasti del tempo**: −10 m, −1 m, +1 m, +10 m spostano il **tempo simulato**; **Ora** torna al
+  tempo reale. In tempo simulato l'orologio e il tasto *Ora* diventano **ambra** e sotto l'orologio
+  compare lo scarto (es. `SIMULATO +04:22`). Mappa, radar, dati, passaggi e Doppler seguono il tempo
+  simulato: serve per vedere in anticipo un passaggio, il percorso del rotore o la copertura.
+- **SDR**: apre e chiude la cascata sotto la mappa (§13).
+- **Impostazioni**: apre la finestra delle impostazioni (§16).
+
+> In tempo simulato il segnale acustico di AOS non suona (i salti avanti e indietro darebbero falsi
+> AOS); al ritorno al tempo reale si riparte da capo.
+
+---
+
+## 6. La mappa del mondo
+
+![Mappa](img/pannello-mappa.png)
+
+La mappa è una proiezione equirettangolare con le foto NASA del giorno e delle luci notturne; la
+linea del **terminatore** sfuma dal giorno (Sole a +0,5°) alla notte piena (Sole a −12°), passando
+per il crepuscolo. Sono disegnati:
+
+- il **QTH** (stella rossa) con nominativo e locatore;
+- i **satelliti preferiti**: pallino azzurro se non in vista, verde se in vista, vuoto (solo il
+  bordo) se il satellite è in eclisse; il selezionato ha un anello in più e l'etichetta verde;
+- i **footprint** (zona da cui il satellite è sopra l'orizzonte): verde pieno per il selezionato,
+  verde per quelli in vista, azzurro per gli altri;
+- la **traccia al suolo** del selezionato: mezza orbita passata tratteggiata, un'orbita futura gialla;
+- **Sole** (giallo) e **Luna** (grigia) nel loro punto subsolare e sublunare.
+
+| Comando | Effetto |
+|---|---|
+| Trascinare con il mouse | sposta la mappa in ogni direzione; in orizzontale si avvolge su se stessa |
+| Rotella, tasti **+** e **−** | ingrandisce e riduce |
+| Frecce della tastiera | spostano la mappa |
+| Doppio clic, tasto **⊕** | tutto il mondo, centrato sul QTH |
+| Tasto **★** | centra sul QTH |
+| Tasto **◎** | segue il satellite selezionato (si spegne da solo se si trascina la mappa) |
+| Tasto **◯** | footprint di tutti i satelliti o del solo selezionato |
+| Clic su un satellite | lo seleziona |
+
+La vista (centro, zoom, inseguimento) si ricorda alla chiusura.
+
+---
+
+## 7. Il cielo dal QTH
+
+![Cielo dal QTH](img/pannello-radar.png)
+
+Il radar è la proiezione polare del cielo vista dalla stazione: centro = zenit, cerchio esterno =
+orizzonte, cerchi a 30° e 60° di elevazione, Nord in alto.
+
+- Il **satellite selezionato** è il pallino verde cerchiato; il suo **passaggio** (in corso o
+  prossimo) è disegnato in giallo, tratteggiato nella parte già percorsa, con il punto **verde
+  all'AOS** e quello **rosso al LOS**.
+- Gli altri satelliti in vista sono pallini azzurri; il **Sole** (giallo) e la **Luna** (grigio
+  chiaro) compaiono quando sono sopra l'orizzonte.
+- In alto a destra: nome, stato del passaggio e elevazione massima.
+
+---
+
+## 8. Passaggi e linea temporale
+
+![Passaggi e linea temporale](img/pannello-passaggi.png)
+
+**Tabella.** I prossimi passaggi dei satelliti preferiti nelle 24 ore, in ordine di AOS: data, AOS,
+LOS, durata, elevazione massima (verde da 45° in su, bianca da 20°, grigia sotto), azimut di levata
+e di tramonto, stato.
+Lo stato è `IN CORSO · LOS fra mm:ss` (verde), `fra mm:ss` (ambra, ultimi minuti), oppure
+`fra x h yy min`. Un clic su una riga seleziona il satellite. Gli orari sono locali o UTC secondo
+*Impostazioni › Stazione*.
+
+**Linea temporale.** Ogni passaggio è una «campana» la cui altezza è l'elevazione (scala 0–90° a
+sinistra); la linea verticale verde è l'istante attuale (o simulato).
+
+| Comando | Effetto |
+|---|---|
+| Rotella | allarga o stringe l'intervallo di tempo mostrato |
+| Trascinare | scorre nel tempo |
+| Doppio clic | torna ad adesso |
+| Clic su un passaggio | seleziona il satellite |
+
+Sono considerati solo i passaggi sopra l'**elevazione minima** (*Impostazioni › Stazione*).
+
+---
+
+## 9. Dati del satellite, trasmettitori e Doppler
+
+![Dati del satellite](img/pannello-dati-satellite.png)
+
+**Riga del titolo.** Nome, numero NORAD e stato: **IN VISTA** (sopra l'elevazione minima),
+**SOTTO EL. MIN.** (sopra l'orizzonte ma sotto la soglia), **SOTTO L'ORIZZONTE**.
+
+**Trasmettitore.** La tendina elenca beacon e transponder del satellite, presi dal database SatNOGS
+(lo stesso usato da SkyRoof) più quelli del file dell'utente (§17). In verde i transponder attivi, in
+bianco gli altri trasmettitori attivi, in grigio i non attivi. La voce riporta downlink, uplink, se
+il transponder è invertente (`inv.`), il modo e il nome. La scelta si ricorda per satellite.
+
+**Riquadri RX e TX.** Sono le frequenze **da impostare a terra** in questo istante:
+
+- **RX ↓ downlink** — la frequenza di ricezione, con sotto lo spostamento Doppler;
+- **TX ↑ uplink** — la frequenza di trasmissione (solo per i transponder e i trasmettitori con
+  uplink), con il suo Doppler.
+
+Le cifre sono verdi quando la frequenza è corretta per il Doppler, bianche quando è ferma sulla
+nominale (secondo la strategia, §10). Senza trasmettitore scelto i riquadri mostrano il Doppler a
+145,9 e 435,0 MHz.
+
+**Dati di posizione.** Azimut ed elevazione; distanza e velocità radiale (positiva in
+allontanamento); quota e velocità orbitale; latitudine e longitudine del punto subsatellite; tempo
+all'AOS o al LOS; diametro del footprint; illuminazione del satellite (*illuminato* o *in eclisse*);
+locatore del punto subsatellite.
+
+### Il Doppler in un passaggio
+
+![Doppler in un passaggio](img/schema-doppler-passaggio.svg)
+
+Lo spostamento è Δf = −f·v<sub>r</sub>/c: con il satellite in avvicinamento la frequenza ricevuta è
+più alta della nominale, al TCA (massimo avvicinamento) passa per zero, in allontanamento è più
+bassa. A 435 MHz un satellite a 1000 km arriva a circa ±9 kHz, a 145,9 MHz a circa ±3 kHz; la
+variazione è più rapida attorno al TCA e tanto più ripida quanto più alto è il passaggio.
+
+### Transponder invertenti
+
+![Transponder invertente](img/schema-transponder.svg)
+
+In un transponder lineare **invertente** (come FO-29) l'estremo basso dell'uplink esce
+all'estremo alto del downlink: chi trasmette in LSB si ascolta in USB, e viceversa. GroundSat conosce
+il verso dal database (`inv.`) e calcola da solo l'uplink che corrisponde al punto ascoltato; nei
+transponder **diritti** il verso è lo stesso.
+
+---
+
+## 10. Strategie Doppler FULL, RX, TX, ISO
+
+![Strategie Doppler](img/schema-strategie-doppler.svg)
+
+I quattro tasti sotto il rotore scelgono **che cosa resta fermo** durante il passaggio:
+
+| Tasto | RX a terra | TX a terra | Quando usarlo |
+|---|---|---|---|
+| **FULL** | corretto | corretto | uso normale: il punto del transponder resta fermo, ci si sente sulla frequenza giusta e gli altri ci trovano dove ci aspettano |
+| **RX** | fisso sulla nominale | corretto | ascolto senza toccare il ricevitore (il segnale scorre), uplink sempre nello stesso punto del transponder |
+| **TX** | corretto | fisso sulla nominale | radio che non accetta la scrittura del TX, o per prove |
+| **ISO** | fermo dove lo sintonizzi | assorbe tutto il Doppler | isofrequenza (come UP/UP-DV di PstRotator): si resta sempre sulla stessa frequenza di ricezione; solo transponder lineari SSB/CW |
+
+Regole automatiche:
+
+- un trasmettitore **senza uplink** (beacon, telemetria) usa sempre FULL: si corregge solo l'RX;
+- **ISO** richiesto su un trasmettitore che non lo ammette (FM, digipeater a frequenza fissa)
+  diventa **RX**;
+- la strategia scelta si ricorda alla chiusura.
+
+---
+
+## 11. Comando della radio (CAT)
+
+Il CAT manda alla radio le frequenze dei riquadri RX e TX, riscrivendole quando cambiano di almeno
+il **passo** impostato (10 Hz di predefinito). Si accende e si spegne con il tasto **CAT** del
+pannello; all'avvio è sempre spento. Il tasto è:
+
+- **verde** con il CAT attivo e la radio che risponde;
+- **rosso** se la radio non risponde (porta sbagliata, radio spenta, velocità diversa);
+- **grigio** se il collegamento non è abilitato in *Impostazioni › Radio*.
+
+Il suggerimento del tasto (passandoci sopra con il mouse) riporta radio, porta e stato.
+
+**La manopola della radio.** Con *Manopola: sintonizza nel transponder* (predefinito) girare la
+manopola dell'RX sposta il punto ascoltato nel passabanda del transponder: GroundSat se ne accorge,
+ricalcola il punto lato satellite, e l'uplink lo segue. In ISO la manopola fissa il nuovo RX.
+
+**Modi.** Con *Modi: imposta USB/LSB/FM/CW* al cambio di trasmettitore la radio va nei modi del
+database SatNOGS (il TS-2000 usa i modi della memoria satellite).
+
+### Radio supportate
+
+| Radio | Gestione | Note |
+|---|---|---|
+| **Icom IC-7000** | half duplex, split | RX sul VFO A, TX sul VFO B; il VFO B non si aggiorna mentre si trasmette. Il TX si riscrive a passi più larghi (*Passo TX*, 50 Hz in SSB/CW, 500 Hz in FM) perché l'IC-7000 lo scrive solo selezionandolo. CI-V 70 |
+| **Kenwood TS-2000** | full duplex, modo satellite | GroundSat accende il modo satellite e spegne il TRACE; FA = downlink, FB = uplink. Porta COM in modo PC (non TNC) |
+| **Icom IC-9700** | full duplex, modo satellite | MAIN = uplink, SUB = downlink; porta USB della radio, velocità uguale al menu CI-V USB. CI-V A2 |
+| **Hamlib (rigctld)** | split o Main/Sub | qualunque radio dell'elenco di Hamlib, vedi sotto |
+
+### Radio tramite Hamlib
+
+![Impostazioni Radio con Hamlib](img/imp-radio-hamlib.png)
+
+Scegliendo **Hamlib (rigctld)** si apre il riquadro HAMLIB:
+
+- **Programma rigctld** — vuoto: GroundSat lo cerca da solo (Hamlib installato in Programmi, poi la
+  copia di WSJT-X); oppure *Sfoglia*.
+- **Modello** — l'elenco completo letto da `rigctld -l` (circa 300 radio); con la tendina aperta
+  digitare il costruttore per saltarci.
+- **Frequenze** — *Split VFO A/B* per le radio a un ricevitore (il TX non si tocca mentre si
+  trasmette); *Main/Sub satellite* per le radio con modo satellite (IC-9700, IC-910, FT-847…):
+  downlink sulla banda Sub, uplink sulla Main.
+- **rigctld esterno** — spento: GroundSat avvia `rigctld` con modello, porta, velocità e indirizzo
+  CI-V (facoltativo) e lo chiude all'uscita, sulla porta TCP 4534; acceso: usa un `rigctld` già in
+  funzione all'indirizzo `host:porta`, anche su un altro PC.
+
+La porta 4534 è diversa dalla 4532 del server rigctld di GroundSat (§15), così i due non si
+scontrano.
+
+---
+
+## 12. Rotore
+
+![Rotore e CAT](img/pannello-rotore-cat.png)
+
+Il pannello mostra due strumenti: a sinistra la **bussola d'azimut**, a destra il **quadrante
+d'elevazione** (0–90°). In **verde** la posizione del satellite, in **ambra** quella letta
+dall'antenna (con il rotore collegato). Sotto ciascuno il valore numerico.
+
+| Tasto | Effetto |
+|---|---|
+| **TRACK** | insegue il satellite selezionato; qualche minuto prima dell'AOS porta l'antenna sull'azimut di levata (*Anticipo sull'AOS*) |
+| **PARK** | spegne TRACK e porta l'antenna nella posizione di parcheggio |
+| **STOP** (rosso) | ferma subito il rotore e spegne TRACK |
+
+Il rotore **si muove solo** con TRACK acceso o con PARK; all'avvio TRACK è sempre spento. Si muove
+quando l'errore supera la **tolleranza** (3° di predefinito), così non lavora in continuazione.
+
+**Controller.** GS-232 su porta seriale (ARCO, ERC-M, interfacce Yaesu: comandi `C`/`C2` per la
+lettura, `M` o `W` per il movimento, `S` per lo stop), oppure **PstRotator** via UDP Control (porta
+12000, risposte sulla 12001), che a sua volta comanda qualunque controller.
+
+### Passaggi che attraversano il Nord
+
+![Corsa del rotore](img/schema-rotore-corsa.svg)
+
+Con una corsa 0–360° un passaggio che attraversa il Nord obbligherebbe il rotore a fare il giro
+completo a metà passaggio. Se il rotore ha la **sovrapposizione** (corsa fino a 450°, *Fine corsa
+azimut*), GroundSat sceglie per tutto il passaggio una sola rappresentazione dell'azimut (a o a+360°)
+in modo che il percorso stia dentro la corsa con un unico movimento continuo, a parità il più vicino
+alla posizione attuale dell'antenna.
+
+---
+
+## 13. Ricevitore SDR e cascata
+
+Il tasto **SDR** dell'intestazione apre sotto la mappa la cascata del downlink del satellite
+selezionato, già corretto per il Doppler; la mappa si riduce di un quarto. Sorgenti: **Airspy R2 /
+Mini** (libreria nativa `libairspy`) oppure **Simulazione** (segnali finti, per provare senza
+hardware).
+
+![Cascata annotata](img/sdr-annotata.png)
+
+| N. | Comando | Funzione |
+|---|---|---|
+| 1 | Didascalia | satellite, trasmettitore e modo; passandoci sopra i dettagli della sorgente |
+| 2 | **Modo** | *Auto* usa il modo del trasmettitore SatNOGS; una scelta a mano (USB, LSB, CW, FM) vale per quel trasmettitore e si ricorda |
+| 3 | **DOPPLER** | acceso: il cursore segue il Doppler e il segnale resta sotto il cursore; spento: il cursore resta sulla nominale e la traccia scorre. Si ricorda per trasmettitore |
+| 4 | **Ampiezza** | 3, 6, 12, 24, 40, 100, 250, 500 kHz, 1 MHz o tutta la banda |
+| 5 | **RF** | guadagno della sorgente, passi 0–21 del preset scelto |
+| 6 | **AF** | volume dell'audio demodulato (a zero: muto) |
+| 7 | **Contrasto** | gamma dei colori sopra il rumore, da 60 a 12 dB: a destra i segnali deboli spiccano |
+| 8 | **Clock** | correzione dell'errore dell'oscillatore dell'SDR in ppm (vedi sotto) |
+| 9 | **START / STOP** | avvia e ferma la ricezione |
+| 10 | Scala | frequenze assolute in MHz |
+| 11 | Barra verde | banda passante del transponder (sotto la scala) con i bordi riportati sulla cascata |
+| 12 | Zona ambra | banda passante del demodulatore (USB sopra il cursore, LSB sotto) |
+| 13 | Cursore | frequenza ascoltata, corretta per il Doppler se DOPPLER è acceso |
+
+**Sintonia con il mouse.** Un clic sulla cascata sintonizza in quel punto **come la manopola della
+radio**: nei transponder sceglie il punto del passabanda e l'uplink segue (con il CAT acceso anche la
+radio).
+
+**Riquadro fermo.** Come in SkyRoof, il riquadro delle frequenze resta fermo e si sposta a scatti
+solo quando il cursore si avvicina al bordo; così la cascata non si sfasa.
+
+**Livello automatico.** Il colore del rumore si regola da solo (20° percentile della riga, media
+lenta): con *Contrasto* si sceglie solo quanto spazio dare ai segnali sopra il rumore.
+
+**Etichette compatte.** Se la finestra è stretta, le scritte Modo, Ampiezza, RF, AF, Contrasto e
+Clock spariscono e restano come suggerimenti al passaggio del mouse; i comandi restano tutti.
+
+### Correzione del clock (ppm)
+
+L'oscillatore dell'SDR ha un errore di qualche ppm: a 435 MHz 1 ppm sono 435 Hz. La casella
+**Clock** lo corregge a passi di 0,1 ppm (±50): **−** e **+**, oppure la rotella (con Maiusc a passi
+di 1 ppm); doppio clic azzera. Il suggerimento mostra l'equivalente in Hz alla frequenza attuale.
+
+**Taratura.** Sintonizzare un segnale di frequenza nota (beacon, ripetitore, segnale di
+riferimento): se compare **più in basso** del vero, **aumentare** i ppm; se compare più in alto,
+diminuirli. Il valore si salva.
+
+### Come funziona la catena di ricezione
+
+![Catena SDR](img/schema-catena-sdr.svg)
+
+L'Airspy campiona a 2,5 MS/s, sintonizzato su f/(1+ppm·10⁻⁶). Per le ampiezze strette (fino a
+40 kHz) un oscillatore numerico (NCO) porta il segnale del satellite a 0 Hz e un decimatore ×52 lo
+riduce a circa 48 000 campioni/s, su cui gira una FFT di zoom da 2048 a 8192 punti (risoluzione fino
+a circa 6 Hz). Per le ampiezze larghe si usa una FFT sull'intera banda (da 8192 a 65 536 punti). Le
+FFT sono scelte in modo da avere circa una riga di colore per pixel e, se più lunghe del passo fra
+le righe, si sovrappongono: la cascata scorre a 25 righe al secondo. Un secondo NCO con decimatore,
+già centrato sul cursore corretto per il Doppler, alimenta il demodulatore USB/LSB/CW/FM con AGC.
+
+**Uscita audio.** Si sceglie in *Impostazioni › SDR*. Attenzione: la *predefinita di Windows* può
+essere il codec USB della radio. Per mandare l'audio a un programma di decodifica (§14) scegliere un
+**cavo audio virtuale** (es. VB-Cable) e indicarlo come ingresso nel programma di decodifica.
+
+### Segnale acustico di AOS
+
+Con *Audio AOS* attivo (*Impostazioni › Stazione*) GroundSat suona un breve «plin plon» quando il
+satellite seguito supera l'elevazione minima, sull'uscita audio dell'SDR. Non suona all'avvio con il
+satellite già in vista, nei passaggi radenti che oscillano attorno alla soglia, né in tempo simulato.
+
+---
+
+## 14. Colonna delle app esterne
+
+![Colonna delle app](img/pannello-colonna-app.png)
+
+Sei pulsanti a destra della finestra aprono i programmi di decodifica. Quelli predefiniti sono
+**FT4**, **Telemetria**, **Deep CW**, **SSTV**, **AX.25** e **CubeSat 10 GHz**; nome e programma si
+cambiano in *Impostazioni › App*.
+
+- Sotto il nome compare il **programma** configurato, oppure *da configurare*.
+- Un clic **avvia** il programma; un pulsante *da configurare* apre direttamente la scheda App.
+- Finché il programma aperto da GroundSat è in esecuzione il pulsante è **verde** e un nuovo clic ne
+  porta avanti la finestra invece di aprirne un'altra copia.
+- Chiudendo GroundSat i programmi aperti restano aperti.
+
+![Impostazioni App](img/imp-app.png)
+
+**Riga di comando.** Si scrive come nei collegamenti di Windows: percorso del programma (fra
+virgolette se contiene spazi) seguito dagli argomenti. Vanno bene anche file `.bat`, `.cmd`, `.py` e
+`.lnk`. Negli argomenti questi segnaposto diventano il satellite e il trasmettitore selezionati:
+
+| Segnaposto | Valore | Esempio |
+|---|---|---|
+| `{sat}` | nome del satellite | `JAS-2 (FO-29)` |
+| `{norad}` | numero NORAD | `24278` |
+| `{freq}` | downlink nominale in Hz | `435850000` |
+| `{modo}` | modo del trasmettitore (SatNOGS) | `USB` |
+
+Il nome del satellite contiene spazi: scriverlo fra virgolette, per esempio
+`"C:\Decoder\dec.exe" --sat "{sat}" --freq {freq}`.
+
+Al primo avvio GroundSat cerca da solo **WSJT-X** (FT4), **MMSSTV** (SSTV), **Direwolf** e
+**SoundModem** (AX.25) nelle cartelle d'installazione abituali.
+
+---
+
+## 15. Server per altri programmi
+
+![Impostazioni Rete](img/imp-rete.png)
+
+GroundSat può fare da «radio» e da «rotore» per altri programmi:
+
+| Server | Porta | Uso |
+|---|---|---|
+| **rigctld** (Hamlib NET rigctl) | 4532 | SDR++, SDR Console, WSJT-X… leggono la frequenza RX già corretta per il Doppler; sintonizzando scelgono dove ascoltare nel transponder (come la manopola) |
+| **rotctld** (Hamlib NET rotctl) | 4533 | Gpredict, Look4Sat… leggono e muovono il rotore di GroundSat (un movimento da fuori spegne TRACK) |
+| **UDP come PstRotator** | 12000 (risposte 12001) | i programmi che comandano PstRotator comandano il rotore di GroundSat: AZIMUTH, ELEVATION, STOP, PARK, TRACK, AZ?, EL?, MODE? |
+
+I server sono **spenti di predefinito**. *Accesso: solo da questo PC* li limita a 127.0.0.1; spento,
+sono raggiungibili dalla rete locale (Windows può chiedere il permesso del firewall). La
+**trasmissione (PTT) e l'uplink non si comandano da fuori**.
+
+---
+
+## 16. Impostazioni, scheda per scheda
+
+Le impostazioni si applicano con **Salva**; **Annulla** le scarta. Radio, rotore, server e SDR
+ripartono subito con i nuovi valori.
+
+### Stazione
+
+![Stazione](img/imp-stazione.png)
+
+| Campo | Significato |
+|---|---|
+| Nominativo | scritto sulla mappa accanto al QTH |
+| Locatore | Maidenhead a 6 caratteri; aggiorna latitudine e longitudine |
+| Latitudine, longitudine | gradi decimali, Nord ed Est positivi |
+| Quota | metri sul livello del mare |
+| Elevazione minima | soglia per «in vista», per i passaggi e per l'AOS (0–60°) |
+| Aggiorna TLE dopo | ore dopo le quali TLE e trasmettitori si riscaricano all'avvio |
+| Passaggi e grafico in | ora locale o UTC (l'orologio mostra sempre entrambe) |
+| Audio AOS | segnale acustico all'AOS; **Prova** lo fa sentire sull'uscita audio scelta nella scheda SDR |
+
+### Satelliti
+
+![Satelliti](img/imp-satelliti.png)
+
+Elenco di tutti i satelliti del catalogo (in alto il numero dei preferiti e il totale). La spunta
+rende un satellite **preferito**; la riga selezionata diventa il satellite seguito. **★ Preferiti**
+mostra solo i preferiti; la casella di ricerca filtra per nome o numero NORAD. **Aggiorna TLE**
+scarica TLE da CelesTrak (gruppi amateur, cubesat, weather, stations) e trasmettitori da SatNOGS;
+**Trasmettitori** apre il file dell'utente (§17).
+
+### Rotore
+
+![Rotore](img/imp-rotore.png)
+
+| Campo | Significato |
+|---|---|
+| Collegamento attivo | abilita il rotore |
+| Controller | GS-232 su seriale, oppure PstRotator (UDP Control) |
+| Porta, velocità | porta COM; la velocità è irrilevante sulle porte USB CDC come l'ARCO |
+| PstRotator (host : porta) | PC dove gira PstRotator e porta UDP Control (12000); in PstRotator attivare *Setup › UDP Control* |
+| Elevazione | il rotore muove anche l'elevazione (ERC-M, G-5500: comandi `W`/`C2`); spento per i rotori solo azimut (comandi `M`/`C`) |
+| Fine corsa azimut | 360, o fino a 450 con la sovrapposizione oltre il Nord |
+| Tolleranza | errore oltre il quale il rotore si muove (0,5–20°) |
+| Anticipo sull'AOS | minuti prima dell'AOS in cui, con TRACK, si va sull'azimut di levata |
+| Parcheggio AZ / EL | posizione del tasto PARK |
+
+### Radio
+
+![Radio, parte alta](img/imp-radio-hamlib.png) ![Radio, parte bassa](img/imp-radio-doppler.png)
+
+| Campo | Significato |
+|---|---|
+| Collegamento attivo | abilita il CAT (che poi si accende con il tasto CAT) |
+| Radio | IC-7000, TS-2000, IC-9700 o Hamlib (rigctld) |
+| Porta, velocità | porta COM e velocità impostate nella radio (CI-V, menu PC) |
+| Indirizzo CI-V | solo Icom, esadecimale: 70 per l'IC-7000, A2 per l'IC-9700; per Hamlib facoltativo |
+| Riquadro HAMLIB | vedi §11 |
+| Passo | variazione minima prima di riscrivere le frequenze (10 Hz per SSB/CW) |
+| Manopola | la manopola dell'RX sceglie il punto del transponder |
+| Modi | imposta USB/LSB/FM/CW al cambio di trasmettitore |
+| Passo TX IC-7000 | passo più largo per il VFO B dell'IC-7000 |
+
+La scheda scorre: le ultime righe e il testo d'aiuto si vedono con la rotella.
+
+### Rete
+
+Vedi §15.
+
+### SDR
+
+![SDR](img/imp-sdr.png)
+
+| Campo | Significato |
+|---|---|
+| Sorgente | Airspy R2 / Mini oppure Simulazione |
+| Campioni I/Q | R2: 2,5 o 10 MS/s; Mini: 3 o 6 MS/s. Per i satelliti basta la più bassa |
+| Preset di guadagno | *Linearity* con segnali forti vicini, *Sensitivity* per il minimo rumore |
+| Bias-tee | 4,5 V sul connettore d'antenna, solo per alimentare un LNA |
+| Uscita audio | scheda su cui suona l'audio demodulato e il segnale di AOS |
+
+### App
+
+Vedi §14.
+
+### Info
+
+![Info](img/imp-info.png)
+
+Versione, autore, licenza e crediti dei dati e delle librerie usate.
+
+---
+
+## 17. File e cartelle
+
+| File | Contenuto |
+|---|---|
+| `%APPDATA%\GroundSat\settings.json` | tutte le impostazioni, compresa la vista della mappa e le scelte per trasmettitore |
+| `%APPDATA%\GroundSat\transmitters-user.json` | trasmettitori dell'utente: aggiunte e correzioni al database SatNOGS, nello stesso formato; si apre con *Impostazioni › Satelliti › Trasmettitori* e si rilegge con *Aggiorna TLE* o al riavvio |
+| `%APPDATA%\GroundSat\tle.txt`, `transmitters.json` | copie locali di TLE e trasmettitori SatNOGS, usate anche senza rete |
+| `%APPDATA%\GroundSat\save-error.txt` | compare solo se le impostazioni non si sono potute salvare |
+
+Al primo avvio senza copia propria dei trasmettitori, GroundSat usa quella di SkyRoof se presente.
+
+---
+
+## 18. Problemi frequenti
+
+| Sintomo | Causa e rimedio |
+|---|---|
+| Tasto **CAT** rosso | la radio non risponde: controllare porta, velocità, indirizzo CI-V, che nessun altro programma tenga aperta la porta |
+| La radio salta fra VFO durante la trasmissione (IC-7000) | normale in split: il VFO B si riscrive solo a passi di *Passo TX*; non si tocca mentre si trasmette |
+| Hamlib: «rigctld non trovato» | installare Hamlib o indicare `rigctld.exe` con *Sfoglia* (va bene anche quello di WSJT-X) |
+| Hamlib Main/Sub rifiutato | la radio non ha il modo satellite in Hamlib: usare *Split VFO A/B* |
+| Rotore fermo con TRACK acceso | il satellite è sotto l'orizzonte e manca più dell'*Anticipo* all'AOS, oppure l'errore è sotto la *Tolleranza* |
+| SDR: «airspy.dll non trovata» | copiare `airspy.dll` accanto a `GroundSat.exe` |
+| Nessun audio dall'SDR | AF a zero, oppure uscita audio sbagliata (*Impostazioni › SDR*); la predefinita di Windows può essere il codec della radio |
+| Il segnale non è sotto il cursore | tarare il **Clock** in ppm su un segnale noto; controllare che DOPPLER sia acceso |
+| Server non avviati | la porta è già usata da un altro programma (es. un altro rigctld sulla 4532): cambiarla in *Impostazioni › Rete* |
+| TLE vecchi | *Impostazioni › Satelliti › Aggiorna TLE*; senza rete si usa la copia locale |
+| Le etichette dei comandi SDR non si vedono | la finestra è stretta: allargarla, oppure leggere i suggerimenti passando sopra i comandi |
+
+---
+
+## 19. Licenza e crediti
+
+GroundSat è software libero, distribuito con licenza **GNU Affero General Public License v3.0 o
+successiva**. Sorgenti: <https://github.com/azagni/GroundSat>.
+
+- SGP4/SDP4: porting del codice di David Vallado (AIAA 2006-6753), verificato sui 33 casi ufficiali.
+- TLE: CelesTrak (T.S. Kelso). Trasmettitori: database SatNOGS (Libre Space Foundation, CC BY-SA 4.0).
+- Foto della Terra: NASA Earth Observatory, Blue Marble e Black Marble.
+- Interfaccia: Avalonia UI (MIT). Audio: NAudio. Airspy: libairspy (BSD). Hamlib (LGPL), usato come
+  programma esterno.
+
+Dettagli completi in [CREDITS.md](../../CREDITS.md).

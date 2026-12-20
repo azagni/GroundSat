@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 420" width="960" height="420" font-family="Bahnschrift, 'Segoe UI', Arial, sans-serif">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8796a5"/></marker><marker id="arg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#39ff14"/></marker><marker id="ara" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ff9500"/></marker></defs>
+<rect width="960" height="420" fill="#0a0a0d"/>
+<text x="480.0" y="28" font-size="17" fill="#39ff14" text-anchor="middle" font-weight="bold">Strategie Doppler: cosa resta fermo e cosa si corregge</text>
+<rect x="20" y="50" width="220" height="350" rx="12" fill="#111318" stroke="#39ff14" stroke-width="1.5"/>
+<rect x="90.0" y="62" width="80" height="26" rx="13" fill="#14551a" stroke="#39ff14" stroke-width="1.5"/>
+<text x="130.0" y="80" font-size="14" fill="#39ff14" text-anchor="middle" font-weight="bold">FULL</text>
+<text x="130.0" y="108" font-size="12" fill="#e8e8e8" text-anchor="middle" font-weight="normal">RX corretto · TX corretto</text>
+<rect x="38" y="125" width="184" height="70" fill="#1a1e27" stroke="#3a4a55"/>
+<text x="42" y="138" font-size="10.5" fill="#8796a5" text-anchor="start" font-weight="normal">RX a terra</text>
+<path d="M46.0,142.1 L50.2,142.2 L54.4,142.3 L58.6,142.3 L62.8,142.5 L67.0,142.6 L71.2,142.8 L75.4,143.0 L79.6,143.4 L83.8,143.8 L88.0,144.4 L92.2,145.1 L96.4,146.1 L100.6,147.2 L104.8,148.7 L109.0,150.5 L113.2,152.6 L117.4,155.1 L121.6,157.9 L125.8,160.9 L130.0,164.0 L134.2,167.1 L138.4,170.1 L142.6,172.9 L146.8,175.4 L151.0,177.5 L155.2,179.3 L159.4,180.8 L163.6,181.9 L167.8,182.9 L172.0,183.6 L176.2,184.2 L180.4,184.6 L184.6,185.0 L188.8,185.2 L193.0,185.4 L197.2,185.5 L201.4,185.7 L205.6,185.7 L209.8,185.8 L214.0,185.9" fill="none" stroke="#39ff14" stroke-width="2"/>
+<text x="218" y="190" font-size="9.5" fill="#39ff14" text-anchor="end" font-weight="normal">segue il Doppler</text>
+<rect x="38" y="220" width="184" height="70" fill="#1a1e27" stroke="#3a4a55"/>
+<text x="42" y="233" font-size="10.5" fill="#8796a5" text-anchor="start" font-weight="normal">TX a terra</text>
+<path d="M46.0,280.9 L50.2,280.8 L54.4,280.7 L58.6,280.7 L62.8,280.5 L67.0,280.4 L71.2,280.2 L75.4,280.0 L79.6,279.6 L83.8,279.2 L88.0,278.6 L92.2,277.9 L96.4,276.9 L100.6,275.8 L104.8,274.3 L109.0,272.5 L113.2,270.4 L117.4,267.9 L121.6,265.1 L125.8,262.1 L130.0,259.0 L134.2,255.9 L138.4,252.9 L142.6,250.1 L146.8,247.6 L151.0,245.5 L155.2,243.7 L159.4,242.2 L163.6,241.1 L167.8,240.1 L172.0,239.4 L176.2,238.8 L180.4,238.4 L184.6,238.0 L188.8,237.8 L193.0,237.6 L197.2,237.5 L201.4,237.3 L205.6,237.3 L209.8,237.2 L214.0,237.1" fill="none" stroke="#ff9500" stroke-width="2"/>
+<text x="218" y="285" font-size="9.5" fill="#ff9500" text-anchor="end" font-weight="normal">segue il Doppler</text>
+<text x="130.0" y="335" font-size="11" fill="#e8e8e8" text-anchor="middle" font-weight="normal">Il punto ascoltato sul satellite resta</text>
+<text x="130.0" y="351" font-size="11" fill="#e8e8e8" text-anchor="middle" font-weight="normal">fermo; si sente il proprio segnale</text>
+<text x="130.0" y="367" font-size="11" fill="#e8e8e8" text-anchor="middle" font-weight="normal">sulla stessa frequenza del satellite.</text>
+<rect x="254" y="50" width="220" height="350" rx="12" fill="#111318" stroke="#3a4a55" stroke-width="1.5"/>
+<rect x="324.0" y="62" width="80" height="26" rx="13" fill="#14551a" stroke="#39ff14" stroke-width="1.5"/>
+<text x="364.0" y="80" font-size="14" fill="#39ff14" text-anchor="middle" font-weight="bold">RX</text>
+<text x="364.0" y="108" font-size="12" fill="#e8e8e8" text-anchor="middle" font-weight="normal">RX fisso · TX corretto</text>
+<rect x="272" y="125" width="184" height="70" fill="#1a1e27" stroke="#3a4a55"/>
+<text x="276" y="138" font-size="10.5" fill="#8796a5" text-anchor="start" font-weight="normal">RX a terra</text>
+<line x1="280" y1="164.0" x2="448" y2="164.0" stroke="#39ff14" stroke-width="2"/>
+<text x="452" y="190" font-size="9.5" fill="#39ff14" text-anchor="end" font-weight="normal">fermo</text>
+<rect x="272" y="220" width="184" height="70" fill="#1a1e27" stroke="#3a4a55"/>
+<text x="276" y="233" font-size="10.5" fill="#8796a5" text-anchor="start" font-weight="normal">TX a terra</text>
+<path d="M280.0,280.9 L284.2,280.8 L288.4,280.7 L292.6,280.7 L296.8,280.5 L301.0,280.4 L305.2,280.2 L309.4,280.0 L313.6,279.6 L317.8,279.2 L322.0,278.6 L326.2,277.9 L330.4,276.9 L334.6,275.8 L338.8,274.3 L343.0,272.5 L347.2,270.4 L351.4,267.9 L355.6,265.1 L359.8,262.1 L364.0,259.0 L368.2,255.9 L372.4,252.9 L376.6,250.1 L380.8,247.6 L385.0,245.5 L389.2,243.7 L393.4,242.2 L397.6,241.1 L401.8,240.1 L406.0,239.4 L410.2,238.8 L414.4,238.4 L418.6,238.0 L422.8,237.8 L427.0,237.6 L431.2,237.5 L435.4,237.3 L439.6,237.3 L443.8,237.2 L448.0,237.1" fill="none" stroke="#ff9500" stroke-width="2"/>
+<text x="452" y="285" font-size="9.5" fill="#ff9500" text-anchor="end" font-weight="normal">segue il Doppler</text>
+<text x="364.0" y="335" font-size="11" fill="#e8e8e8" text-anchor="middle" font-weight="normal">Ricevitore sulla nominale: il segnale</text>
+<text x="364.0" y="351" font-size="11" fill="#e8e8e8" text-anchor="middle" font-weight="normal">scorre in ricezione; il proprio uplink</text>
+<text x="364.0" y="367" font-size="11" fill="#e8e8e8" text-anchor="middle" font-weight="normal">arriva sempre nello stesso punto.</text>
+<rect x="488" y="50" width="220" height="350" rx="12" fill="#111318" stroke="#3a4a55" stroke-width="1.5"/>
+<rect x="558.0" y="62" width="80" height="26" rx="13" fill="#14551a" stroke="#39ff14" stroke-width="1.5"/>
+<text x="598.0" y="80" font-size="14" fill="#39ff14" text-anchor="middle" font-weight="bold">TX</text>
+<text x="598.0" y="108" font-size="12" fill="#e8e8e8" text-anchor="middle" font-weight="normal">RX corretto · TX fisso</text>
+<rect x="506" y="125" width="184" height="70" fill="#1a1e27" stroke="#3a4a55"/>
+<text x="510" y="138" font-size="10.5" fill="#8796a5" text-anchor="start" font-weight="normal">RX a terra</text>
+<path d="M514.0,142.1 L518.2,142.2 L522.4,142.3 L526.6,142.3 L530.8,142.5 L535.0,142.6 L539.2,142.8 L543.4,143.0 L547.6,143.4 L551.8,143.8 L556.0,144.4 L560.2,145.1 L564.4,146.1 L568.6,147.2 L572.8,148.7 L577.0,150.5 L581.2,152.6 L585.4,155.1 L589.6,157.9 L593.8,160.9 L598.0,164.0 L602.2,167.1 L606.4,170.1 L610.6,172.9 L614.8,175.4 L619.0,177.5 L623.2,179.3 L627.4,180.8 L631.6,181.9 L635.8,182.9 L640.0,183.6 L644.2,184.2 L648.4,184.6 L652.6,185.0 L656.8,185.2 L661.0,185.4 L665.2,185.5 L669.4,185.7 L673.6,185.7 L677.8,185.8 L682.0,185.9" fill="none" stroke="#39ff14" stroke-width="2"/>
+<text x="686" y="190" font-size="9.5" fill="#39ff14" text-anchor="end" font-weight="normal">segue il Doppler</text>
+<rect x="506" y="220" width="184" height="70" fill="#1a1e27" stroke="#3a4a55"/>
+<text x="510" y="233" font-size="10.5" fill="#8796a5" text-anchor="start" font-weight="normal">TX a terra</text>
+<line x1="514" y1="259.0" x2="682" y2="259.0" stroke="#ff9500" stroke-width="2"/>
+<text x="686" y="285" font-size="9.5" fill="#ff9500" text-anchor="end" font-weight="normal">fermo</text>
+<text x="598.0" y="335" font-size="11" fill="#e8e8e8" text-anchor="middle" font-weight="normal">Trasmettitore sulla nominale: lo</text>
+<text x="598.0" y="351" font-size="11" fill="#e8e8e8" text-anchor="middle" font-weight="normal">ascolto è corretto, il proprio segnale</text>
+<text x="598.0" y="367" font-size="11" fill="#e8e8e8" text-anchor="middle" font-weight="normal">scorre nel transponder.</text>
+<rect x="722" y="50" width="220" height="350" rx="12" fill="#111318" stroke="#3a4a55" stroke-width="1.5"/>
+<rect x="792.0" y="62" width="80" height="26" rx="13" fill="#14551a" stroke="#39ff14" stroke-width="1.5"/>
+<text x="832.0" y="80" font-size="14" fill="#39ff14" text-anchor="middle" font-weight="bold">ISO</text>
+<text x="832.0" y="108" font-size="12" fill="#e8e8e8" text-anchor="middle" font-weight="normal">RX fermo · TX assorbe tutto</text>
+<rect x="740" y="125" width="184" height="70" fill="#1a1e27" stroke="#3a4a55"/>
+<text x="744" y="138" font-size="10.5" fill="#8796a5" text-anchor="start" font-weight="normal">RX a terra</text>
+<line x1="748" y1="164.0" x2="916" y2="164.0" stroke="#39ff14" stroke-width="2"/>
+<text x="920" y="190" font-size="9.5" fill="#39ff14" text-anchor="end" font-weight="normal">fermo</text>
+<rect x="740" y="220" width="184" height="70" fill="#1a1e27" stroke="#3a4a55"/>
+<text x="744" y="233" font-size="10.5" fill="#8796a5" text-anchor="start" font-weight="normal">TX a terra</text>
+<path d="M748.0,280.9 L752.2,280.8 L756.4,280.7 L760.6,280.7 L764.8,280.5 L769.0,280.4 L773.2,280.2 L777.4,280.0 L781.6,279.6 L785.8,279.2 L790.0,278.6 L794.2,277.9 L798.4,276.9 L802.6,275.8 L806.8,274.3 L811.0,272.5 L815.2,270.4 L819.4,267.9 L823.6,265.1 L827.8,262.1 L832.0,259.0 L836.2,255.9 L840.4,252.9 L844.6,250.1 L848.8,247.6 L853.0,245.5 L857.2,243.7 L861.4,242.2 L865.6,241.1 L869.8,240.1 L874.0,239.4 L878.2,238.8 L882.4,238.4 L886.6,238.0 L890.8,237.8 L895.0,237.6 L899.2,237.5 L903.4,237.3 L907.6,237.3 L911.8,237.2 L916.0,237.1" fill="none" stroke="#ff9500" stroke-width="2"/>
+<text x="920" y="285" font-size="9.5" fill="#ff9500" text-anchor="end" font-weight="normal">segue il Doppler</text>
+<text x="832.0" y="335" font-size="11" fill="#e8e8e8" text-anchor="middle" font-weight="normal">Isofrequenza: RX dove lo sintonizzi,</text>
+<text x="832.0" y="351" font-size="11" fill="#e8e8e8" text-anchor="middle" font-weight="normal">il TX compensa anche il Doppler di</text>
+<text x="832.0" y="367" font-size="11" fill="#e8e8e8" text-anchor="middle" font-weight="normal">discesa. Solo transponder SSB/CW.</text>
+</svg>

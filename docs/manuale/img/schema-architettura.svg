@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 460" width="940" height="460" font-family="Bahnschrift, 'Segoe UI', Arial, sans-serif">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8796a5"/></marker><marker id="arg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#39ff14"/></marker><marker id="ara" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ff9500"/></marker></defs>
+<rect width="940" height="460" fill="#0a0a0d"/>
+<text x="470" y="30" font-size="18" fill="#39ff14" text-anchor="middle" font-weight="bold">GroundSat nella stazione</text>
+<rect x="380" y="210" width="180" height="120" rx="10" fill="#111318" stroke="#39ff14" stroke-width="1.5"/>
+<text x="470.0" y="232" text-anchor="middle" font-size="14" font-weight="bold" fill="#39ff14">GroundSat</text>
+<text x="470.0" y="252" text-anchor="middle" font-size="11.5" fill="#e8e8e8">orbite SGP4 · passaggi</text>
+<text x="470.0" y="268" text-anchor="middle" font-size="11.5" fill="#e8e8e8">Doppler · CAT · rotore</text>
+<text x="470.0" y="284" text-anchor="middle" font-size="11.5" fill="#e8e8e8">cascata SDR · demodulatore</text>
+<text x="470.0" y="300" text-anchor="middle" font-size="11.5" fill="#e8e8e8">server · app esterne</text>
+<rect x="30" y="60" width="200" height="74" rx="10" fill="#111318" stroke="#3a4a55" stroke-width="1.5"/>
+<text x="130.0" y="82" text-anchor="middle" font-size="14" font-weight="bold" fill="#39ff14">Internet</text>
+<text x="130.0" y="102" text-anchor="middle" font-size="11.5" fill="#e8e8e8">TLE da CelesTrak</text>
+<text x="130.0" y="118" text-anchor="middle" font-size="11.5" fill="#e8e8e8">trasmettitori da SatNOGS</text>
+<line x1="230" y1="110" x2="380" y2="230" stroke="#8796a5" stroke-width="1.6" marker-end="url(#ar)"/>
+<rect x="380" y="60" width="180" height="74" rx="10" fill="#111318" stroke="#00d9ff" stroke-width="1.5"/>
+<text x="470.0" y="82" text-anchor="middle" font-size="14" font-weight="bold" fill="#00d9ff">Satellite</text>
+<text x="470.0" y="102" text-anchor="middle" font-size="11.5" fill="#e8e8e8">beacon · transponder</text>
+<text x="470.0" y="118" text-anchor="middle" font-size="11.5" fill="#e8e8e8">downlink / uplink</text>
+<line x1="380" y1="120" x2="230" y2="222" stroke="#00d9ff" stroke-width="1.6" stroke-dasharray="5,4" marker-end="url(#ar)"/>
+<line x1="395" y1="134" x2="230" y2="335" stroke="#00d9ff" stroke-width="1.6" stroke-dasharray="5,4" marker-end="url(#ar)"/>
+<text x="318" y="150" font-size="11" fill="#00d9ff" text-anchor="middle" font-weight="normal">RF</text>
+<rect x="30" y="200" width="200" height="90" rx="10" fill="#111318" stroke="#3a4a55" stroke-width="1.5"/>
+<text x="130.0" y="222" text-anchor="middle" font-size="14" font-weight="bold" fill="#39ff14">Radio (CAT)</text>
+<text x="130.0" y="242" text-anchor="middle" font-size="11.5" fill="#e8e8e8">IC-7000 · TS-2000 · IC-9700</text>
+<text x="130.0" y="258" text-anchor="middle" font-size="11.5" fill="#e8e8e8">o qualunque radio Hamlib</text>
+<text x="130.0" y="274" text-anchor="middle" font-size="11.5" fill="#e8e8e8">frequenze RX/TX corrette</text>
+<line x1="230" y1="245" x2="380" y2="255" stroke="#39ff14" stroke-width="1.6" marker-start="url(#arg)" marker-end="url(#arg)"/>
+<text x="300" y="240" font-size="11" fill="#8796a5" text-anchor="middle" font-weight="normal">seriale / rigctld</text>
+<rect x="30" y="320" width="200" height="74" rx="10" fill="#111318" stroke="#3a4a55" stroke-width="1.5"/>
+<text x="130.0" y="342" text-anchor="middle" font-size="14" font-weight="bold" fill="#39ff14">SDR Airspy R2 / Mini</text>
+<text x="130.0" y="362" text-anchor="middle" font-size="11.5" fill="#e8e8e8">I/Q 2,5 MS/s via USB</text>
+<text x="130.0" y="378" text-anchor="middle" font-size="11.5" fill="#e8e8e8">cascata e audio</text>
+<line x1="230" y1="350" x2="380" y2="300" stroke="#39ff14" stroke-width="1.6" marker-end="url(#arg)"/>
+<rect x="710" y="60" width="200" height="90" rx="10" fill="#111318" stroke="#3a4a55" stroke-width="1.5"/>
+<text x="810.0" y="82" text-anchor="middle" font-size="14" font-weight="bold" fill="#39ff14">Rotore</text>
+<text x="810.0" y="102" text-anchor="middle" font-size="11.5" fill="#e8e8e8">GS-232 (ARCO, ERC-M)</text>
+<text x="810.0" y="118" text-anchor="middle" font-size="11.5" fill="#e8e8e8">o tramite PstRotator (UDP)</text>
+<text x="810.0" y="134" text-anchor="middle" font-size="11.5" fill="#e8e8e8">TRACK · PARK · STOP</text>
+<line x1="560" y1="230" x2="710" y2="120" stroke="#39ff14" stroke-width="1.6" marker-start="url(#arg)" marker-end="url(#arg)"/>
+<rect x="710" y="190" width="200" height="104" rx="10" fill="#111318" stroke="#3a4a55" stroke-width="1.5"/>
+<text x="810.0" y="212" text-anchor="middle" font-size="14" font-weight="bold" fill="#39ff14">Server per altri programmi</text>
+<text x="810.0" y="232" text-anchor="middle" font-size="11.5" fill="#e8e8e8">rigctld · porta 4532</text>
+<text x="810.0" y="248" text-anchor="middle" font-size="11.5" fill="#e8e8e8">rotctld · porta 4533</text>
+<text x="810.0" y="264" text-anchor="middle" font-size="11.5" fill="#e8e8e8">UDP come PstRotator · 12000</text>
+<text x="810.0" y="280" text-anchor="middle" font-size="11.5" fill="#e8e8e8">SDR++, Gpredict, WSJT-X…</text>
+<line x1="560" y1="260" x2="710" y2="245" stroke="#8796a5" stroke-width="1.6" marker-start="url(#ar)" marker-end="url(#ar)"/>
+<rect x="710" y="330" width="200" height="90" rx="10" fill="#111318" stroke="#3a4a55" stroke-width="1.5"/>
+<text x="810.0" y="352" text-anchor="middle" font-size="14" font-weight="bold" fill="#39ff14">App esterne</text>
+<text x="810.0" y="372" text-anchor="middle" font-size="11.5" fill="#e8e8e8">FT4 · telemetria · Deep CW</text>
+<text x="810.0" y="388" text-anchor="middle" font-size="11.5" fill="#e8e8e8">SSTV · AX.25 · CubeSat</text>
+<text x="810.0" y="404" text-anchor="middle" font-size="11.5" fill="#e8e8e8">audio da cavo virtuale</text>
+<line x1="560" y1="310" x2="710" y2="370" stroke="#8796a5" stroke-width="1.6" marker-end="url(#ar)"/>
+<text x="625" y="360" font-size="11" fill="#8796a5" text-anchor="middle" font-weight="normal">avvio + audio</text>
+<rect x="380" y="380" width="180" height="60" rx="10" fill="#111318" stroke="#3a4a55" stroke-width="1.5"/>
+<text x="470.0" y="402" text-anchor="middle" font-size="14" font-weight="bold" fill="#39ff14">Uscita audio</text>
+<text x="470.0" y="422" text-anchor="middle" font-size="11.5" fill="#e8e8e8">altoparlante o cavo virtuale</text>
+<line x1="470" y1="330" x2="470" y2="380" stroke="#8796a5" stroke-width="1.6" marker-end="url(#ar)"/>
+</svg>
