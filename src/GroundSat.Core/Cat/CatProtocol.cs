@@ -12,7 +12,7 @@ namespace GroundSat.Core.Cat;
 public enum CatMode { Lsb, Usb, Cw, Fm, Am }
 
 /// <summary>Radio supportate.</summary>
-public enum RadioModel { Ic7000, Ts2000, Ic9700 }
+public enum RadioModel { Ic7000, Ts2000, Ic9700, Hamlib }
 
 public static class Radios
 {
@@ -21,6 +21,7 @@ public static class Radios
         RadioModel.Ic7000 => "Icom IC-7000",
         RadioModel.Ts2000 => "Kenwood TS-2000",
         RadioModel.Ic9700 => "Icom IC-9700",
+        RadioModel.Hamlib => "Hamlib (rigctld)",
         _ => m.ToString(),
     };
 
@@ -35,8 +36,9 @@ public static class Radios
     /// <summary>Indirizzo CI-V predefinito (solo Icom).</summary>
     public static byte DefaultCivAddress(RadioModel m) => m == RadioModel.Ic9700 ? (byte)0xA2 : (byte)0x70;
 
-    /// <summary>Full duplex vero (uplink e downlink contemporanei): TS-2000 e IC-9700 in modo satellite.</summary>
-    public static bool FullDuplex(RadioModel m) => m != RadioModel.Ic7000;
+    /// <summary>Full duplex vero (uplink e downlink contemporanei): TS-2000 e IC-9700 in modo satellite.
+    /// Per Hamlib dipende dalla gestione dei VFO: vale <see cref="IRadioDriver.FullDuplex"/>.</summary>
+    public static bool FullDuplex(RadioModel m) => m is RadioModel.Ts2000 or RadioModel.Ic9700;
 }
 
 /// <summary>Modi da impostare per downlink e uplink, ricavati dai campi SatNOGS.</summary>

@@ -6,6 +6,7 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
 using GroundSat.Core.Cat;
 using GroundSat.Core.Geo;
 using GroundSat.Core.Tracking;
@@ -105,6 +106,13 @@ public partial class SettingsWindow : Window
         CatTxStepBox.Text = settings.CatTxStepHz.ToString(CultureInfo.InvariantCulture);
         CatDialBox.IsChecked = settings.CatFollowDial;
         CatModesBox.IsChecked = settings.CatSetModes;
+        HamlibExeBox.Text = settings.HamlibExe;
+        HamlibVfoBox.SelectedIndex = settings.HamlibVfo == "MainSub" ? 1 : 0;
+        HamlibExtBox.IsChecked = settings.HamlibExternal;
+        HamlibHostBox.Text = $"{settings.HamlibHost}:{settings.HamlibPort.ToString(CultureInfo.InvariantCulture)}";
+        HamlibRigBox.ItemsSource = new List<object> { new HamlibRig(settings.HamlibRig, settings.HamlibRigName, "", "") };
+        HamlibRigBox.SelectedIndex = 0;
+        if (SelectedRadio == RadioModel.Hamlib) CatCivBox.Text = settings.HamlibCiv;
         ShowCatHint();
         _syncing = false;
         _ready = true;
@@ -233,16 +241,71 @@ public partial class SettingsWindow : Window
         if (_syncing || CatBaudBox is null) return;
         var m = SelectedRadio;
         CatBaudBox.Text = Radios.DefaultBaud(m).ToString(CultureInfo.InvariantCulture);
-        CatCivBox.Text = m == RadioModel.Ts2000 ? "" : Radios.DefaultCivAddress(m).ToString("X2", CultureInfo.InvariantCulture);
+        CatCivBox.Text = m is RadioModel.Ts2000 ? "" : m is RadioModel.Hamlib ? _set.HamlibCiv
+                       : Radios.DefaultCivAddress(m).ToString("X2", CultureInfo.InvariantCulture);
         ShowCatHint();
+    }
+
+    // ---- Hamlib: elenco delle radio letto da rigctld -l, una volta per eseguibile
+
+    private string? _rigsFrom;
+
+    private string? HamlibExePath() =>
+        string.IsNullOrWhiteSpace(HamlibExeBox.Text) ? Rigctld.Find() : HamlibExeBox.Text.Trim().Trim('"');
+
+    private async void LoadHamlibRigs()
+    {
+        string? exe = HamlibExePath();
+        HamlibExeBox.Watermark = string.IsNullOrWhiteSpace(HamlibExeBox.Text)
+            ? exe is null ? "rigctld non trovato: installa Hamlib o indica il percorso" : "automatico: " + exe
+            : "";
+        if (exe is null || exe == _rigsFrom || !File.Exists(exe)) return;
+        _rigsFrom = exe;
+        int id = (HamlibRigBox.SelectedItem as HamlibRig)?.Id ?? _set.HamlibRig;
+        var rigs = await Task.Run(() => Rigctld.ListRigs(exe));
+        if (rigs.Count == 0) { CatHint.Text = "Non riesco a leggere l'elenco delle radio da " + exe; return; }
+        rigs = rigs.OrderBy(r => r.Maker, StringComparer.OrdinalIgnoreCase).ThenBy(r => r.Model, StringComparer.OrdinalIgnoreCase).ToList();
+        HamlibRigBox.ItemsSource = rigs;
+        HamlibRigBox.SelectedItem = rigs.FirstOrDefault(r => r.Id == id) ?? rigs.FirstOrDefault(r => r.Id == 1);
+    }
+
+    private void OnHamlibExeChanged(object? sender, RoutedEventArgs e) => LoadHamlibRigs();
+
+    private async void OnHamlibBrowse(object? sender, RoutedEventArgs e)
+    {
+        var files = await StorageProvider.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
+        {
+            Title = "Programma rigctld di Hamlib",
+            AllowMultiple = false,
+            FileTypeFilter = [new Avalonia.Platform.Storage.FilePickerFileType("rigctld") { Patterns = ["rigctld*.exe"] }],
+        });
+        if (files.Count > 0 && files[0].TryGetLocalPath() is string path)
+        {
+            HamlibExeBox.Text = path;
+            LoadHamlibRigs();
+        }
+    }
+
+    private static bool TryHostPort(string? text, out string host, out int port)
+    {
+        host = ""; port = 0;
+        string t = (text ?? "").Trim();
+        int c = t.LastIndexOf(':');
+        if (c <= 0) return false;
+        host = t[..c].Trim();
+        return host.Length > 0 && TryPort(t[(c + 1)..], out port);
     }
 
     private void ShowCatHint()
     {
         var m = SelectedRadio;
+        bool hamlib = m == RadioModel.Hamlib;
+        HamlibPanel.IsVisible = hamlib;
+        if (hamlib) LoadHamlibRigs();
         CatCivBox.IsEnabled = m != RadioModel.Ts2000;
         CatHint.Text = m switch
         {
+            RadioModel.Hamlib => "Hamlib: qualunque radio dell'elenco di rigctld. GroundSat avvia rigctld (porta, velocità e, se indicato, indirizzo CI-V qui sopra; CI-V vuoto = quello di Hamlib) e lo chiude all'uscita. «Split» per le radio a un ricevitore, «Main/Sub» per quelle con modo satellite (IC-9700, IC-910, FT-847…).",
             RadioModel.Ic9700 => "IC-9700: GroundSat la mette in modo satellite; MAIN = uplink, SUB = downlink. Porta USB della radio, velocità uguale a quella del menu CI-V USB.",
             RadioModel.Ts2000 => "TS-2000: GroundSat accende il modo satellite e spegne il TRACE; FA = downlink, FB = uplink. Porta COM della radio in modo PC (non TNC), RTS alto.",
             _ => "IC-7000: half duplex. RX sul VFO A, TX sul VFO B in split; il VFO B non si aggiorna mentre trasmetti. Con la USB Interface III usare la porta CAT del router.",
@@ -268,8 +331,13 @@ public partial class SettingsWindow : Window
         else if (!TryPort(NetRigPortBox.Text, out int rigPort) || !TryPort(NetRotPortBox.Text, out int rotPort) || !TryPort(NetPstPortBox.Text, out int netPstPort))
             err = "Rete: porta non valida (1-65534).";
         else if (!int.TryParse(CatBaudBox.Text, out int catBaud) || catBaud < 300) err = "Radio: velocità non valida.";
-        else if (SelectedRadio != RadioModel.Ts2000 && !byte.TryParse(CatCivBox.Text, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out _))
+        else if (SelectedRadio != RadioModel.Ts2000 && !(SelectedRadio == RadioModel.Hamlib && string.IsNullOrWhiteSpace(CatCivBox.Text))
+                 && !byte.TryParse(CatCivBox.Text, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out _))
             err = "Radio: indirizzo CI-V esadecimale (es. 70, A2).";
+        else if (SelectedRadio == RadioModel.Hamlib && HamlibRigBox.SelectedItem is not HamlibRig)
+            err = "Hamlib: scegli il modello della radio.";
+        else if (SelectedRadio == RadioModel.Hamlib && !TryHostPort(HamlibHostBox.Text, out _, out _))
+            err = "Hamlib: indirizzo del rigctld come host:porta (es. 127.0.0.1:4534).";
         else if (!int.TryParse(CatStepBox.Text, out int catStep) || catStep < 1 || catStep > 1000) err = "Radio: passo tra 1 e 1000 Hz.";
         else if (!int.TryParse(CatTxStepBox.Text, out int catTxStep) || catTxStep < 1 || catTxStep > 1000) err = "Radio: passo TX tra 1 e 1000 Hz.";
         else
@@ -308,7 +376,20 @@ public partial class SettingsWindow : Window
             _set.CatRadio = SelectedRadio.ToString();
             _set.CatPort = CatPortBox.SelectedItem as string ?? _set.CatPort;
             _set.CatBaud = catBaud;
-            if (SelectedRadio != RadioModel.Ts2000) _set.CatCivAddress = (CatCivBox.Text ?? "").Trim().ToUpperInvariant();
+            if (SelectedRadio == RadioModel.Hamlib)
+            {
+                _set.HamlibCiv = (CatCivBox.Text ?? "").Trim().ToUpperInvariant();
+                _set.HamlibExe = (HamlibExeBox.Text ?? "").Trim().Trim('"');
+                if (HamlibRigBox.SelectedItem is HamlibRig hr)
+                {
+                    _set.HamlibRig = hr.Id;
+                    _set.HamlibRigName = $"{hr.Maker} {hr.Model}".Trim();
+                }
+                _set.HamlibVfo = HamlibVfoBox.SelectedIndex == 1 ? "MainSub" : "Split";
+                _set.HamlibExternal = HamlibExtBox.IsChecked == true;
+                if (TryHostPort(HamlibHostBox.Text, out string hh, out int hp)) { _set.HamlibHost = hh; _set.HamlibPort = hp; }
+            }
+            else if (SelectedRadio != RadioModel.Ts2000) _set.CatCivAddress = (CatCivBox.Text ?? "").Trim().ToUpperInvariant();
             _set.CatStepHz = catStep;
             _set.CatTxStepHz = catTxStep;
             _set.CatFollowDial = CatDialBox.IsChecked == true;

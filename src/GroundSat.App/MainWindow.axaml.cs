@@ -40,6 +40,8 @@ public partial class MainWindow : Window
     private double? _isoRxHz;          // ISO: RX a terra fissato dall'operatore (ora: all'ingresso in ISO)
     private double? _satDownHz;        // frequenza ascoltata lato satellite scelta con la manopola (null = centro)
     private CatService? _cat;
+    /// <summary>rigctld avviato da GroundSat per il CAT via Hamlib (null se esterno o non usato).</summary>
+    private Rigctld? _hamlibd;
     private string _catKey = "";
     private int _dialSeen;
     private string? _catTxUuid;
@@ -634,10 +636,14 @@ public partial class MainWindow : Window
     private void StartCat()
     {
         string key = _set.CatEnabled ? $"{_set.CatRadio}|{_set.CatPort}|{_set.CatBaud}|{_set.CatCivAddress}|{_set.CatStepHz}|{_set.CatTxStepHz}|{_set.CatSetModes}" : "";
+        if (_set.CatEnabled && CatModel() == RadioModel.Hamlib)
+            key += $"|{_set.HamlibExe}|{_set.HamlibRig}|{_set.HamlibVfo}|{_set.HamlibCiv}|{_set.HamlibExternal}|{_set.HamlibHost}|{_set.HamlibPort}";
         if (key == _catKey && (_cat is not null || key == "")) return;
         _catKey = key;
         _cat?.Dispose();
         _cat = null;
+        _hamlibd?.Dispose();
+        _hamlibd = null;
         CatToggle.IsChecked = false;
         _catStatusShown = "";
         if (!_set.CatEnabled) { ShowCatState(); return; }
@@ -646,8 +652,28 @@ public partial class MainWindow : Window
         string port = _set.CatPort;
         int baud = _set.CatBaud;
         bool rts = model == RadioModel.Ts2000;
-        _cat = new CatService(() => new SerialCatPort(port, baud, rts), RadioDrivers.Create(model, civ),
-                              new CatOptions { StepHz = Math.Max(1, _set.CatStepHz), HalfDuplexTxStepHz = Math.Max(1, _set.CatTxStepHz), SetModes = _set.CatSetModes });
+        var opt = new CatOptions { StepHz = Math.Max(1, _set.CatStepHz), HalfDuplexTxStepHz = Math.Max(1, _set.CatTxStepHz), SetModes = _set.CatSetModes };
+        if (model == RadioModel.Hamlib)
+        {
+            // rigctld avviato da noi (e chiuso con il CAT) o già in funzione; il servizio si ricollega da solo
+            string host = _set.HamlibHost;
+            int tcp = _set.HamlibPort;
+            Rigctld? rig = null;
+            if (!_set.HamlibExternal)
+            {
+                string exe = string.IsNullOrWhiteSpace(_set.HamlibExe) ? Rigctld.Find() ?? "rigctld.exe" : _set.HamlibExe;
+                rig = _hamlibd = new Rigctld(exe, _set.HamlibRig, port, baud, tcp, _set.HamlibCiv);
+                host = "127.0.0.1";
+            }
+            var vfo = _set.HamlibVfo == "MainSub" ? HamlibVfoMode.MainSub : HamlibVfoMode.Split;
+            _cat = new CatService(() =>
+            {
+                rig?.EnsureRunning();
+                return new TcpCatPort(host, tcp);
+            }, new HamlibDriver(vfo), opt);
+        }
+        else
+            _cat = new CatService(() => new SerialCatPort(port, baud, rts), RadioDrivers.Create(model, civ), opt);
         ShowCatState();
     }
 
@@ -688,7 +714,9 @@ public partial class MainWindow : Window
             ToolTip.SetTip(CatToggle, "Radio non attiva: Impostazioni › Radio");
             return;
         }
-        string where = $"{Radios.Name(_cat.Model)} {_set.CatPort}";
+        string where = _cat.Model == RadioModel.Hamlib
+            ? $"Hamlib {_set.HamlibRigName}" + (_set.HamlibExternal ? $" su {_set.HamlibHost}:{_set.HamlibPort}" : $" {_set.CatPort}")
+            : $"{Radios.Name(_cat.Model)} {_set.CatPort}";
         string st = _cat.Status;
         if (Math.Abs(_offset.TotalSeconds) >= 1 && CatToggle.IsChecked == true) st = "CAT sospeso: tempo simulato";
         CatToggle.Classes.Set("catoff", false);
@@ -997,6 +1025,7 @@ public partial class MainWindow : Window
         _timer.Stop();
         _rot?.Dispose();
         _cat?.Dispose();
+        _hamlibd?.Dispose();
         StopServers();
         _http.Dispose();
         base.OnClosed(e);

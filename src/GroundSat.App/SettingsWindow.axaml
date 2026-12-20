@@ -190,6 +190,38 @@
             </Grid>
           </StackPanel>
         </Border>
+        <Border x:Name="HamlibPanel" Classes="panel" IsVisible="False">
+          <StackPanel Spacing="4">
+            <TextBlock Classes="title" Text="HAMLIB" Margin="0,0,0,6" />
+            <Grid ColumnDefinitions="170,*,8,Auto" RowDefinitions="36,36,36,36">
+              <TextBlock Classes="label" Text="Programma rigctld" />
+              <TextBox Grid.Column="1" x:Name="HamlibExeBox" VerticalAlignment="Center" LostFocus="OnHamlibExeChanged"
+                       ToolTip.Tip="Vuoto: GroundSat lo cerca da solo (Hamlib installato in Programmi, poi la copia di WSJT-X)" />
+              <Button Grid.Column="3" Classes="pill small" Content="Sfoglia" Click="OnHamlibBrowse" VerticalAlignment="Center" />
+
+              <TextBlock Grid.Row="1" Classes="label" Text="Modello" />
+              <ComboBox Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3" x:Name="HamlibRigBox" HorizontalAlignment="Stretch"
+                        VerticalAlignment="Center" IsTextSearchEnabled="True" MaxDropDownHeight="360"
+                        ToolTip.Tip="Elenco letto da rigctld -l. Con la tendina aperta digita il costruttore per saltarci (es. Icom)" />
+
+              <TextBlock Grid.Row="2" Classes="label" Text="Frequenze" />
+              <ComboBox Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="3" x:Name="HamlibVfoBox" HorizontalAlignment="Stretch" VerticalAlignment="Center">
+                <ComboBoxItem Content="Split VFO A/B (half duplex)" Tag="Split"
+                              ToolTip.Tip="Radio a un ricevitore: RX sul VFO A, TX sul VFO B in split; il TX non si tocca mentre trasmetti" />
+                <ComboBoxItem Content="Main/Sub satellite (full duplex)" Tag="MainSub"
+                              ToolTip.Tip="Radio con modo satellite (IC-9700, IC-910, FT-847…): downlink sulla banda Sub, uplink sulla Main" />
+              </ComboBox>
+
+              <TextBlock Grid.Row="3" Classes="label" Text="rigctld esterno" />
+              <Grid Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="3" ColumnDefinitions="Auto,12,*">
+                <CheckBox x:Name="HamlibExtBox" Content="già avviato, su" VerticalAlignment="Center"
+                          ToolTip.Tip="Spento: GroundSat avvia rigctld con modello, porta e velocità qui sopra e lo chiude all'uscita" />
+                <TextBox Grid.Column="2" x:Name="HamlibHostBox" VerticalAlignment="Center"
+                         ToolTip.Tip="indirizzo:porta del rigctld (anche quando lo avvia GroundSat si usa questa porta)" />
+              </Grid>
+            </Grid>
+          </StackPanel>
+        </Border>
         <Border Classes="panel">
           <StackPanel Spacing="4">
             <TextBlock Classes="title" Text="DOPPLER" Margin="0,0,0,6" />

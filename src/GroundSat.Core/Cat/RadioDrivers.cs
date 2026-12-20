@@ -69,6 +69,8 @@ public interface IRadioDriver
     long? ReadRx(ICatPort p);
     /// <summary>True se la radio trasmette; null se non si sa.</summary>
     bool? Transmitting(ICatPort p);
+    /// <summary>Uplink e downlink contemporanei (altrimenti il TX si scrive di rado e mai in trasmissione).</summary>
+    bool FullDuplex => Radios.FullDuplex(Model);
 }
 
 public static class RadioDrivers
@@ -77,6 +79,7 @@ public static class RadioDrivers
     {
         RadioModel.Ts2000 => new Ts2000Driver(),
         RadioModel.Ic9700 => new Ic9700Driver(civAddress ?? Radios.DefaultCivAddress(m)),
+        RadioModel.Hamlib => new HamlibDriver(HamlibVfoMode.Split),
         _ => new Ic7000Driver(civAddress ?? Radios.DefaultCivAddress(m)),
     };
 }

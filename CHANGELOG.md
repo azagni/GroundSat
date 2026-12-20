@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.5.11 — 20/12/2026
+
+- Radio tramite Hamlib: nuova voce «Hamlib (rigctld)» in Impostazioni › Radio, per qualunque radio
+  dell'elenco di Hamlib. GroundSat avvia rigctld (modello, porta COM, velocità, CI-V facoltativo; porta
+  TCP 4534 per non scontrarsi col proprio server rigctld su 4532) e lo chiude all'uscita, oppure usa un
+  rigctld già in funzione (anche su un altro PC). rigctld si trova da solo (Hamlib installato in
+  Programmi, poi la copia di WSJT-X) o si indica con «Sfoglia»; l'elenco dei modelli è letto da
+  `rigctld -l`.
+- Due gestioni delle frequenze: «Split VFO A/B» (half duplex, come l'IC-7000: il TX non si tocca in
+  trasmissione) e «Main/Sub satellite» (full duplex: modo satellite se previsto, downlink Sub, uplink Main).
+- Protocollo esteso di rigctld (ogni risposta chiusa da RPRT), errori di Hamlib tradotti in italiano;
+  la manopola della radio sposta la frequenza nel transponder come con i driver nativi.
+
 ## 0.5.10 — 20/12/2026
 
 - Cascata SDR a risoluzione più alta: la FFT si adatta all'ampiezza per avere circa 1024 righe

@@ -137,7 +137,7 @@ public sealed class CatService : IDisposable
     {
         // half duplex (IC-7000 in split): durante la trasmissione la radio mostra il VFO B, quindi
         // la lettura sembrerebbe un giro di manopola e il VFO B non va toccato: si salta il ciclo
-        if (!Radios.FullDuplex(_drv.Model) && _drv.Transmitting(port) == true)
+        if (!_drv.FullDuplex && _drv.Transmitting(port) == true)
         {
             Status = "in trasmissione";
             return;
@@ -176,7 +176,7 @@ public sealed class CatService : IDisposable
             long tx = Round(txHz);
             CatMode? txMode = _opt.SetModes ? t.TxMode : null;
             bool txModeDue = txMode is not null && _txModeSet != txMode;
-            int txStep = Radios.FullDuplex(_drv.Model) ? _opt.StepHz
+            int txStep = _drv.FullDuplex ? _opt.StepHz
                        : Math.Max(_opt.StepHz, t.TxMode == CatMode.Fm ? _opt.HalfDuplexTxStepFmHz : _opt.HalfDuplexTxStepHz);
             if (txW is null || Math.Abs(tx - txW.Value) >= txStep || txModeDue)
             {

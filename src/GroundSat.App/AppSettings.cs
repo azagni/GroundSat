@@ -68,6 +68,22 @@ public sealed class AppSettings
     /// <summary>Imposta anche i modi (USB/LSB/FM/CW) al cambio di trasmettitore.</summary>
     public bool CatSetModes { get; set; } = true;
 
+    // radio tramite Hamlib (CatRadio = "Hamlib"): rigctld avviato da GroundSat o già in funzione
+    /// <summary>Percorso di rigctld; vuoto = cercato da solo (Hamlib installato, WSJT-X).</summary>
+    public string HamlibExe { get; set; } = "";
+    /// <summary>Numero del modello Hamlib (rigctld -l); 1 = Dummy, per le prove.</summary>
+    public int HamlibRig { get; set; } = 1;
+    public string HamlibRigName { get; set; } = "Hamlib Dummy";
+    /// <summary>"Split" (VFO A/B, half duplex) o "MainSub" (modo satellite, full duplex).</summary>
+    public string HamlibVfo { get; set; } = "Split";
+    /// <summary>Indirizzo CI-V esadecimale passato a rigctld (-c); vuoto = quello di Hamlib.</summary>
+    public string HamlibCiv { get; set; } = "";
+    /// <summary>Usa un rigctld già avviato (anche su un altro PC) invece di avviarlo.</summary>
+    public bool HamlibExternal { get; set; }
+    public string HamlibHost { get; set; } = "127.0.0.1";
+    /// <summary>Porta TCP di rigctld: 4534, per non scontrarsi col server rigctld di GroundSat (4532).</summary>
+    public int HamlibPort { get; set; } = 4534;
+
     // server per altri programmi (fase 4)
     public bool NetRigctld { get; set; }
     public int NetRigctldPort { get; set; } = 4532;
