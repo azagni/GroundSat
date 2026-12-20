@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.7 — 20/12/2026
+
+- Segnale acustico «plin plon» all'acquisizione del satellite seguito (supera l'elevazione minima),
+  sull'uscita audio dell'SDR; una volta per passaggio, solo in tempo reale, mai all'avvio o al cambio
+  di satellite già in vista. Si attiva e si prova in Impostazioni › Stazione › Passaggi › «Audio AOS».
+
 ## 0.5.6 — 20/12/2026
 
 - Pannello del satellite: frequenze RX e TX con due decimali (passo di 10 Hz).

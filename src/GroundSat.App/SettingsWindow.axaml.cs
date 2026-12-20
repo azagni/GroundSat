@@ -58,6 +58,7 @@ public partial class SettingsWindow : Window
         MinElBox.Text = F(settings.MinElevationDeg, "0.#");
         TleAgeBox.Text = F(settings.TleMaxAgeHours, "0.#");
         LocalTimeBox.IsChecked = settings.UseLocalTime;
+        AosChimeBox.IsChecked = settings.AosChime;
         RotEnabledBox.IsChecked = settings.RotatorEnabled;
         var ports = System.IO.Ports.SerialPort.GetPortNames().OrderBy(p => p.Length).ThenBy(p => p).ToList();
         if (!ports.Contains(settings.RotatorPort)) ports.Insert(0, settings.RotatorPort);
@@ -280,6 +281,7 @@ public partial class SettingsWindow : Window
             _set.MinElevationDeg = minEl;
             _set.TleMaxAgeHours = age;
             _set.UseLocalTime = LocalTimeBox.IsChecked == true;
+            _set.AosChime = AosChimeBox.IsChecked == true;
             // preferiti nell'ordine di prima, i nuovi in coda
             _set.Favorites = _set.Favorites.Where(_favorites.Contains).Concat(_favorites.Except(_set.Favorites)).ToList();
             _set.SelectedId = _selectedId;
@@ -326,6 +328,14 @@ public partial class SettingsWindow : Window
     private readonly Action? _editTransmitters;
 
     private void OnTxFile(object? sender, RoutedEventArgs e) => _editTransmitters?.Invoke();
+
+    /// <summary>Ascolto del segnale di AOS sull'uscita audio scelta (anche non ancora salvata).</summary>
+    private void OnChimeTest(object? sender, RoutedEventArgs e)
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var dev = SdrAudioBox.SelectedIndex > 0 ? SdrAudioBox.SelectedItem as string : "";
+        Chime.Play(dev);
+    }
 
     private void OnTabChanged(object? sender, SelectionChangedEventArgs e)
     {

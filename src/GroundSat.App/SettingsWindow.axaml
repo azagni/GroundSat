@@ -37,7 +37,7 @@
     <Border Classes="panel">
       <StackPanel Spacing="4">
         <TextBlock Classes="title" Text="PASSAGGI" Margin="0,0,0,6" />
-        <Grid ColumnDefinitions="170,*" RowDefinitions="36,36,36">
+        <Grid ColumnDefinitions="170,*" RowDefinitions="36,36,36,36">
           <TextBlock Classes="label" Text="Elevazione minima (°)" />
           <TextBox Grid.Column="1" x:Name="MinElBox" VerticalAlignment="Center" />
 
@@ -46,6 +46,14 @@
 
           <TextBlock Grid.Row="2" Classes="label" Text="Passaggi e grafico in" />
           <CheckBox Grid.Row="2" Grid.Column="1" x:Name="LocalTimeBox" Content="ora locale (altrimenti UTC)" ToolTip.Tip="Tabella dei passaggi, linea temporale e radar; l'orologio mostra sempre entrambe" />
+
+          <TextBlock Grid.Row="3" Classes="label" Text="Audio AOS" />
+          <Grid Grid.Row="3" Grid.Column="1" ColumnDefinitions="*,Auto" VerticalAlignment="Center">
+            <CheckBox x:Name="AosChimeBox" Content="abilitato"
+                      ToolTip.Tip="Il satellite seguito supera l'elevazione minima (solo in tempo reale). Suona sull'uscita audio scelta nella scheda SDR" />
+            <Button Grid.Column="1" Classes="pill small" Content="Prova" Click="OnChimeTest"
+                    ToolTip.Tip="Suona il segnale sull'uscita audio scelta nella scheda SDR" />
+          </Grid>
         </Grid>
       </StackPanel>
     </Border>

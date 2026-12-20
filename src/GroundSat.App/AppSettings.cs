@@ -23,6 +23,8 @@ public sealed class AppSettings
     /// salvato non impone più l'UTC.
     /// </summary>
     public bool UseLocalTime { get; set; } = true;
+    /// <summary>«Plin plon» all'acquisizione del satellite seguito (sull'uscita audio dell'SDR).</summary>
+    public bool AosChime { get; set; } = true;
 
     /// <summary>Satelliti preferiti (numeri NORAD): sulla mappa e nella tabella dei passaggi.</summary>
     public List<int> Favorites { get; set; } = [25544, 27607, 7530, 24278, 44909, 43017, 53106, 39444, 22825, 43678];

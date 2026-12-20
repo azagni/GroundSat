@@ -61,6 +61,7 @@ public partial class MainWindow : Window
 
     // passaggi: ricalcolati quando cambiano preferiti o QTH, o quando la tabella si esaurisce
     private int _passesVersion;
+    private readonly AosWatcher _aos = new();
     private bool _passesDirty = true;
     private DateTime _passesFrom = DateTime.MinValue;
     private IReadOnlyList<TimelinePass> _timeline = [];
@@ -354,6 +355,7 @@ public partial class MainWindow : Window
                 tb.Text = "—";
             VLoc.Text = "—";
             VRxDop.Text = VTxDop.Text = "";
+            _aos.Reset();
             SatStatus.Text = sat is null ? "NESSUN TLE" : "NON PROPAGABILE";
             Rotator.SetState(double.NaN, double.NaN, false, _rot?.Position?.AzDeg, _rot?.Position?.ElDeg);
             UpdateCat(null, null);
@@ -365,6 +367,9 @@ public partial class MainWindow : Window
         RefreshTransmitters(sat.NoradId);
         var la = s.Look;
         bool inView = la.ElDeg > _set.MinElevationDeg;
+        if (_aos.Update(sat.NoradId, la.ElDeg, _set.MinElevationDeg, Math.Abs(_offset.TotalSeconds) < 1)
+            && _set.AosChime && OperatingSystem.IsWindows())
+            Chime.Play(_set.SdrAudioDevice);
         SatStatus.Text = inView ? "IN VISTA" : la.ElDeg > 0 ? "SOTTO EL. MIN." : "SOTTO L'ORIZZONTE";
         var chip = inView ? Palette.Green : Palette.Dim;
         SatStatus.Foreground = chip;
