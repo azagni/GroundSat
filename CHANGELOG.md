@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.6 — 20/12/2026
+
+- Pannello del satellite: frequenze RX e TX con due decimali (passo di 10 Hz).
+
 ## 0.5.5 — 20/12/2026
 
 - Impostazioni: scheda «Info» con icona, versione, autore, licenza, link al repository e crediti.

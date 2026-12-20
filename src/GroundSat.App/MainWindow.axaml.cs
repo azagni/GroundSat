@@ -436,8 +436,8 @@ public partial class MainWindow : Window
     private void UpdateTransmitterFields(double rangeRateKmS)
     {
         _lastRangeRate = rangeRateKmS;
-        // kHz con separatore delle migliaia, come sul display della radio: 145.925,3
-        static string K(double hz) => (hz / 1000).ToString("#,0.0", It);
+        // kHz con separatore delle migliaia e passo di 10 Hz: 145.925,34
+        static string K(double hz) => (hz / 1000).ToString("#,0.00", It);
         static string Dk(double hz) => (hz / 1000).ToString("+0.000;−0.000", It) + " kHz";
         var tx = (TxCombo.SelectedItem as TxItem)?.Tx;
         ShowDopplerButtons(tx);
