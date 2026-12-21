@@ -8,6 +8,7 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using GroundSat.Core.Decoders;
 using GroundSat.Core.Sdr;
 
 // AudioOut è solo Windows: si crea dopo il controllo OperatingSystem.IsWindows(), altrove resta null
@@ -55,81 +56,42 @@ public partial class MainWindow
     private int _sdrDrift = -1;     // verso del Doppler: −1 in discesa (il caso tipico), +1 in salita
     private string _sdrInfo = "";
     private bool _sdrUpdating;
+    private DemodMode _sdrModeCw = DemodMode.Cw;   // modo con cui il decoder CW cerca la nota
     private string? _sdrModeTx;     // trasmettitore a cui si riferisce la scelta mostrata nel selettore
 
-    /// <summary>Spazio minimo per la frequenza del cursore prima di nascondere le etichette.</summary>
-    private const double SdrCaptionMinWidth = 112;
-
-    // colonne della riga dei comandi: spazi etichetta-comando e cursori (vedi MainWindow.axaml)
-    private static readonly int[] SdrLabelGaps = [5, 11, 17, 23, 29, 35, 41];
-    private static readonly (int Gap, int Col, double Width)[] SdrValueCols = [(25, 26, 26), (31, 32, 38), (37, 38, 38)];
-    private static readonly (int Col, double Full, double Narrow)[] SdrSliderCols =
-        [(12, 72, 52), (18, 56, 40), (24, 56, 40), (30, 56, 40), (36, 56, 40), (42, 104, 88)];
+    /// <summary>Larghezza di un gruppo sotto la quale nome e valore («Offset +20 dB») non stanno affiancati.</summary>
+    private const double SdrGroupMinWidth = 88;
 
     /// <summary>
-    /// Etichette scritte se tutto ci sta lasciando almeno <see cref="SdrCaptionMinWidth"/> alla frequenza;
-    /// altrimenti diventano suggerimenti, e se non basta ancora si accorciano cursori e casella ppm. Le larghezze
-    /// si misurano (colonne fisse e larghezza naturale di etichette e tasti), niente soglie a mano.
+    /// I cinque gruppi si dividono in parti uguali lo spazio libero. Se diventano troppo stretti la riga prima
+    /// guadagna spazio (titolo nascosto, margini e casella ppm ridotti); se non basta spariscono i nomi: resta
+    /// il valore sul suo cursore, il nome nel suggerimento.
     /// </summary>
     private void CompactSdrHeader(double width)
     {
         var cols = SdrHeader.ColumnDefinitions;
-        double fixedFull = 0, auto = 0, labels = 0, gaps = 0;
-        for (int i = 0; i < cols.Count; i++)
-        {
-            if (i == 2) continue;                                   // la frequenza (colonna *)
-            var full = SdrSliderCols.FirstOrDefault(s => s.Col == i);
-            if (full.Col == i) fixedFull += full.Full;
-            else if (SdrLabelGaps.Contains(i)) gaps += 6;
-            else if (SdrValueCols.FirstOrDefault(v => v.Col == i) is { Col: > 0 } v) fixedFull += v.Width;
-            else if (SdrValueCols.Any(v => v.Gap == i)) fixedFull += 6;
-            else if (cols[i].Width.IsAbsolute) fixedFull += cols[i].Width.Value;
-        }
-        foreach (var c in SdrHeader.Children)
-        {
-            int col = Grid.GetColumn(c);
-            if (col == 2 || !cols[col].Width.IsAuto) continue;
-            if (c is TextBlock { Classes: var cl } tb && cl.Contains("sdrlbl"))
-            {
-                // un'etichetta nascosta misura zero: vale la larghezza misurata quando era visibile
-                if (tb.IsVisible) { tb.Measure(Size.Infinity); _sdrLabelW[tb] = tb.DesiredSize.Width; }
-                labels += _sdrLabelW.GetValueOrDefault(tb, 40);
-            }
-            else
-            {
-                c.Measure(Size.Infinity);
-                auto += c.DesiredSize.Width;
-            }
-        }
-        // quattro gradi: tutto; senza etichette; cursori corti; senza i valori di AF, Contrasto e Floor
-        double bare = fixedFull + auto + SdrCaptionMinWidth;
-        double shorter = SdrSliderCols.Sum(s => s.Full - s.Narrow);
-        bool compact = width < bare + labels + gaps, narrow = width < bare, tiny = width < bare - shorter;
-        foreach (var c in SdrHeader.Children)
-            if (c is TextBlock { Classes: var cl } tb && cl.Contains("sdrlbl")) tb.IsVisible = !compact;
-        // spazi fra etichetta e comando: inutili con le etichette nascoste
-        foreach (int i in SdrLabelGaps) cols[i].Width = new GridLength(compact ? 0 : 6);
-        foreach (var (col, f, n) in SdrSliderCols) cols[col].Width = new GridLength(narrow ? n : f);
-        // i valori restano comunque nei suggerimenti dei cursori
-        foreach (var (gap, val, w) in SdrValueCols)
-        {
-            cols[gap].Width = new GridLength(tiny ? 0 : 6);
-            cols[val].Width = new GridLength(tiny ? 0 : w);
-        }
+        SdrCaption.Measure(Size.Infinity);
+        SdrDopplerToggle.Measure(Size.Infinity);
+        const double title = 26, start = 64;
+        double used = title + 12 + SdrCaption.DesiredSize.Width + 12 + 106 + 6 + SdrDopplerToggle.DesiredSize.Width + 20 + 20 + 104 + 12 + start;
+        bool compact = (width - used - 4 * 18) / 5 < SdrGroupMinWidth;
+        double tight = SdrCaption.DesiredSize.Width + 8 + 106 + 6 + SdrDopplerToggle.DesiredSize.Width + 10 + 10 + 88 + 8 + start;
+        bool names = !compact || (width - tight - 4 * 8) / 5 >= SdrGroupMinWidth;
+        SdrTitle.IsVisible = !compact;
+        cols[1].Width = new GridLength(compact ? 0 : 12);
+        cols[3].Width = new GridLength(compact ? 8 : 12);
+        cols[7].Width = cols[9].Width = new GridLength(compact ? 10 : 20);
+        cols[10].Width = new GridLength(compact ? 88 : 104);
+        cols[11].Width = new GridLength(compact ? 8 : 12);
+        SdrGroups.ColumnSpacing = compact ? 8 : 18;
+        foreach (var g in SdrGroups.Children.OfType<Grid>())
+            foreach (var tb in g.Children.OfType<StackPanel>().SelectMany(s => s.Children.OfType<TextBlock>()))
+                if (tb.Classes.Contains("sdrlbl")) tb.IsVisible = names;
     }
-
-    private readonly Dictionary<TextBlock, double> _sdrLabelW = [];
 
     private void InitSdr()
     {
         SdrHeader.SizeChanged += (_, e) => CompactSdrHeader(e.NewSize.Width);
-        foreach (var (ctl, tip) in new (Control, string)[]
-                 {
-                     (SdrModeBox, "Modo"), (SdrSpanSlider, "Span: larghezza della cascata"), (SdrGainSlider, "RF: guadagno della sorgente"),
-                     (SdrVolumeSlider, "AF: volume dell'audio demodulato"), (SdrContrastSlider, "Contrasto della cascata"),
-                     (SdrFloorSlider, "Floor: livello del nero della cascata"),
-                 })
-            if (ToolTip.GetTip(ctl) is null) ToolTip.SetTip(ctl, tip);
         _sdrUpdating = true;
         SdrSpanSlider.Maximum = SdrSpans.Length - 1;
         SdrSpanSlider.Value = Math.Clamp(_set.SdrSpanIndex, 0, SdrSpans.Length - 1);
@@ -141,7 +103,6 @@ public partial class MainWindow
         Waterfall.RangeDb = SdrContrasts[(int)SdrContrastSlider.Value];
         SdrFloorSlider.Value = Math.Clamp(_set.SdrFloorDb, -10, 20);
         Waterfall.FloorOffsetDb = SdrFloorSlider.Value;
-        ToolTip.SetTip(SdrFloorSlider, FloorTip());
         ShowSdrLevels();
         SdrSpanText.Text = SpanLabel(SdrSpans[(int)SdrSpanSlider.Value], _set.SdrSampleRate);
         ShowPpm();
@@ -220,7 +181,6 @@ public partial class MainWindow
         if (_sdrUpdating) return;
         _set.SdrContrastIndex = (int)SdrContrastSlider.Value;
         Waterfall.RangeDb = SdrContrasts[_set.SdrContrastIndex];
-        ToolTip.SetTip(SdrContrastSlider, $"{Waterfall.RangeDb:0} dB dal rumore al colore pieno");
         ShowSdrLevels();
     }
 
@@ -229,13 +189,12 @@ public partial class MainWindow
         if (_sdrUpdating) return;
         _set.SdrFloorDb = (int)SdrFloorSlider.Value;
         Waterfall.FloorOffsetDb = _set.SdrFloorDb;
-        ToolTip.SetTip(SdrFloorSlider, FloorTip());
         ShowSdrLevels();
     }
 
     /// <summary>
-    /// Valori accanto ai cursori: AF 0…100, Contrasto in dB di gamma dei colori (meno dB = più contrasto),
-    /// Floor in dB rispetto al rumore.
+    /// Valori sopra i cursori: AF 0…100; Gain, quanto si amplifica la scala dei colori rispetto alla gamma più
+    /// larga (60 dB = ×1, 12 dB = ×5); Offset, il livello del nero in dB rispetto al rumore.
     /// </summary>
     /// <summary>Didascalia di stato (SDR fermo, nessun downlink): testo piccolo e grigio, non la frequenza.</summary>
     private void PlainCaption()
@@ -248,14 +207,11 @@ public partial class MainWindow
     private void ShowSdrLevels()
     {
         SdrVolumeText.Text = ((int)SdrVolumeSlider.Value).ToString(It);
-        SdrContrastText.Text = $"{Waterfall.RangeDb:0} dB";
+        SdrContrastText.Text = "×" + (SdrContrasts[0] / Waterfall.RangeDb).ToString("0.0", It);
         SdrFloorText.Text = $"{Signed(Waterfall.FloorOffsetDb, 0)} dB";
     }
 
     private void OnSdrFloorReset(object? sender, Avalonia.Input.TappedEventArgs e) => SdrFloorSlider.Value = 0;
-
-    private string FloorTip() =>
-        $"Fondo della cascata: nero {Signed(Waterfall.FloorOffsetDb, 0)} dB rispetto al rumore (a destra più scuro; doppio clic: zero)";
 
     // ---- correzione del clock dell'SDR (ppm)
 
@@ -429,7 +385,8 @@ public partial class MainWindow
         _audio = null;
         SdrStartButton.Content = "START";
         SdrStartButton.Classes.Remove("stop");
-        SdrCaption.Text = "fermo · Impostazioni › SDR per sorgente e preset";
+        SdrCaption.Text = "fermo";
+        ToolTip.SetTip(SdrCaption, "SDR fermo: START per avviarlo; sorgente e preset in Impostazioni › SDR");
         PlainCaption();
     }
 
@@ -500,6 +457,11 @@ public partial class MainWindow
         // 8192 punti (5,9 Hz, finestra 170 ms sovrapposta); spettro largo fino a 65536 solo quando si vede
         rx.Zoom.RequestSize(zoom ? SpectrumAnalyzer.SizeFor(rx.ZoomRate, shown, 1024, 2048, 8192) : 2048);
         rx.Wide.RequestSize(zoom || full ? 8192 : SpectrumAnalyzer.SizeFor(fs, shown, 1024, 8192, 65536, up: true));
+        if (t is not null && _dec is CwDecoder cw)
+        {
+            _sdrModeCw = ToDemod(t.Mode);
+            cw.SetIqMode(_sdrModeCw);                               // la nota si cerca dove la si ascolta
+        }
         if (_demod is { } dm)
         {
             // il demodulatore segue la sintonia (downlink corretto per il Doppler), non il riquadro
@@ -537,7 +499,8 @@ public partial class MainWindow
         else
         {
             Waterfall.MarkerHz = Waterfall.BandLowHz = Waterfall.BandHighHz = double.NaN;
-            SdrCaption.Text = "nessun downlink: scegli un satellite e un trasmettitore";
+            SdrCaption.Text = "nessun downlink";
+            ToolTip.SetTip(SdrCaption, "Scegli un satellite e un trasmettitore");
             PlainCaption();
         }
     }

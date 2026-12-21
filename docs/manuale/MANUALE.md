@@ -8,7 +8,7 @@
 
 <p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e decodifica dei pacchetti in un'unica finestra</p>
 
-<p class="cop-ver">Versione 0.6.8 · dicembre 2026</p>
+<p class="cop-ver">Versione 0.6.9 · dicembre 2026</p>
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
@@ -409,16 +409,17 @@ hardware).
 | 1 | Frequenza | frequenza del cursore in kHz (verde con il satellite in vista); passandoci sopra Doppler, trasmettitore, modo e dettagli della sorgente |
 | 2 | **Modo** | *Auto* usa il modo del trasmettitore SatNOGS; una scelta a mano (USB, LSB, CW, FM) vale per quel trasmettitore e si ricorda |
 | 3 | **DOPPLER** | acceso: il cursore segue il Doppler e il segnale resta sotto il cursore; spento: il cursore resta sulla nominale e la traccia scorre. Si ricorda per trasmettitore |
-| 4 | **Span** | larghezza della cascata: 3, 6, 12, 24, 40, 100, 250, 500 kHz, 1 MHz o tutta la banda; il valore a destra |
+| 4 | **Span** | larghezza della cascata: 3, 6, 12, 24, 40, 100, 250, 500 kHz, 1 MHz o tutta la banda |
 | 5 | **RF** | guadagno della sorgente, passi 0–21 del preset scelto |
-| 6 | **AF** | volume dell'audio demodulato, 0…100 a destra del cursore (a zero: muto) |
-| 7 | **Contrasto**, **Floor** | *Contrasto*: gamma dei colori sopra il rumore, da 60 a 12 dB (il valore a destra: meno dB, più contrasto); a destra i segnali deboli spiccano. *Floor*: livello del nero rispetto al rumore, da −10 a +20 dB (il valore a destra); a destra il fondo si scurisce, utile quando con molto contrasto il rumore diventa un tappeto chiaro. Doppio clic: zero |
-| 8 | **Clock** | correzione dell'errore dell'oscillatore dell'SDR in ppm (vedi sotto) |
-| 9 | **START / STOP** | avvia e ferma la ricezione |
-| 10 | Scala | frequenze assolute in MHz |
-| 11 | Barra verde | banda passante del transponder (sotto la scala) con i bordi riportati sulla cascata |
-| 12 | Zona ambra | banda passante del demodulatore (USB sopra il cursore, LSB sotto) |
-| 13 | Cursore | frequenza ascoltata, corretta per il Doppler se DOPPLER è acceso |
+| 6 | **AF** | volume dell'audio demodulato, 0…100 (a zero: muto) |
+| 7 | **Gain** | contrasto dei colori della cascata, da ×1 (60 dB dal rumore al colore pieno) a ×5 (12 dB): a destra i segnali deboli spiccano. Agisce solo sui colori: il guadagno del ricevitore è RF |
+| 8 | **Offset** | livello del nero rispetto al rumore, da −10 a +20 dB; a destra il fondo si scurisce, utile quando con molto Gain il rumore diventa un tappeto chiaro. Doppio clic: zero |
+| 9 | **Clock** (ppm) | correzione dell'errore dell'oscillatore dell'SDR in ppm (vedi sotto) |
+| 10 | **START / STOP** | avvia e ferma la ricezione |
+| 11 | Scala | frequenze assolute in MHz |
+| 12 | Barra verde | banda passante del transponder (sotto la scala) con i bordi riportati sulla cascata |
+| 13 | Zona ambra | banda passante del demodulatore (USB sopra il cursore, LSB sotto) |
+| 14 | Cursore | frequenza ascoltata, corretta per il Doppler se DOPPLER è acceso |
 
 **Sintonia con il mouse.** Un clic sulla cascata sintonizza in quel punto **come la manopola della
 radio**: nei transponder sceglie il punto del passabanda e l'uplink segue (con il CAT acceso anche la
@@ -428,13 +429,12 @@ radio).
 solo quando il cursore si avvicina al bordo; così la cascata non si sfasa.
 
 **Livello automatico.** Il colore del rumore si regola da solo (20° percentile della riga, media
-lenta): con *Contrasto* si sceglie quanto spazio dare ai segnali sopra il rumore, con *Floor* quanto
+lenta): con *Gain* si sceglie quanto spazio dare ai segnali sopra il rumore, con *Offset* quanto
 scuro resta il rumore. Il fondo cambia sulle righe nuove: quelle già disegnate restano come sono.
 
-**Etichette compatte.** Se la finestra è stretta la riga si riduce a gradi, misurando lo spazio: prima
-spariscono le scritte Modo, Span, RF, AF, Contrasto, Floor e Clock (restano come suggerimenti al
-passaggio del mouse), poi si accorciano i cursori, infine spariscono i valori di AF, Contrasto e Floor
-(restano nei suggerimenti); i comandi restano tutti.
+**Nome e valore.** Sopra ognuno dei cinque cursori ci sono il suo nome e il suo valore; i cursori si
+dividono in parti uguali lo spazio libero. Se la finestra è stretta la riga prima si compatta (margini,
+casella Clock), poi nasconde i nomi: restano i valori, e i nomi nei suggerimenti al passaggio del mouse.
 
 ### Correzione del clock (ppm)
 
@@ -566,8 +566,9 @@ canale (circa 6 dB di Eb/N0 per bit d'informazione), 19 su 20 a 4 dB: il codice 
 circa 2 dB sull'AX.25. Durante la telemetria FUNcube i dati casuali formano ogni tanto dei falsi flag
 HDLC: quelle non sono contate fra le trame AX.25 scartate.
 
-**Come funziona il decoder CW.** Il segnale scende in banda base a circa 2000 campioni/s: dall'SDR il
-canale complesso (la portante attesa entro ±800 Hz dal centro), dalla scheda audio la nota della radio
+**Come funziona il decoder CW.** Il segnale scende in banda base a circa 4000 campioni/s: dall'SDR il
+canale complesso, con la nota cercata **dove la si ascolta** secondo il modo scelto per l'SDR (USB: da
+300 Hz sotto a 2700 Hz sopra il cursore; LSB: il contrario; CW e FM: entro ±800 Hz), dalla scheda audio la nota della radio
 in CW o USB fra 400 e 1400 Hz. Ogni 0,25 s una FFT dell'ultimo secondo (risoluzione 1 Hz) cerca la
 nota, in tutto il campo finché non c'è e poi entro ±40 Hz da quella seguita, così segue il Doppler
 residuo (provato con 15 Hz/s). Un oscillatore porta la nota a zero, un passa-basso a 40 Hz (banda
@@ -579,10 +580,13 @@ in punti e linee, e il punto stimato si media con le pause dentro le lettere (il
 primi e allunga le seconde della stessa quantità); provato da 12 a 40 wpm e con tempi irregolari del
 ±20 %, come un tasto a mano. Una pausa di 1,5 s (o 60 caratteri) chiude la riga del registro, che si
 ridecodifica tutta con la velocità stimata alla fine: anche le prime lettere, lette quando la velocità
-non era ancora nota, escono giuste. Mentre la riga arriva, il riquadro dell'ultimo pacchetto diventa **IN RICEZIONE · 20 WPM** e mostra
+non era ancora nota, escono giuste. Mentre la riga arriva, il riquadro a destra diventa **IN RICEZIONE**, con **Velocità** e
+**Nota** (la distanza dal cursore: in USB è la nota che si ascolta), e mostra
 il testo lettera per lettera (aggiornato ogni 0,1 s), con in coda i punti e le linee della lettera
-ancora incompleta (`CQ CQ DE GSSIM TLM 73 ·−−−−`); chiusa la riga torna «Ultimo pacchetto». Nel
-registro la riga comincia con la velocità, per esempio `[20 wpm]`;
+ancora incompleta (`CQ CQ DE GSSIM TLM 73 ·−−−−`); chiusa la riga diventa **ULTIMA RIGA**, con in più l'**SNR**. A
+sinistra, al posto del registro a righe, c'è **tutto il testo di seguito**, senza ora, OK e dB, con in coda in
+verde quello che sta arrivando: scorre da solo finché si è in fondo, e si può selezionare e copiare. Il
+registro su disco resta riga per riga, con ora, SNR e velocità (`[20 wpm]`);
 `*` è un carattere non riconosciuto; i segnali di servizio senza carattere proprio compaiono come
 `<SK>`, `<HH>`, `<SN>` (AR è `+`, BT è `=`, KN è `(`). Sensibilità misurata a 20 wpm: 5 % di caratteri
 sbagliati con 4 dB di SNR in 500 Hz (circa −3 dB in 2,5 kHz), sotto l'1 % da 6 dB. Una riga si scarta
@@ -807,6 +811,7 @@ Al primo avvio senza copia propria dei trasmettitori, GroundSat usa quella di Sk
 | Decoder: «Auto · nessuno» | per il modo del trasmettitore non c'è ancora un decoder integrato: sceglierne uno a mano o usare un programma esterno |
 | G3RUH 9600 dalla scheda audio: nessun pacchetto | serve l'uscita dati 9600 della radio (discriminatore senza deenfasi), non quella dell'altoparlante; la radio in FM larga |
 | SSTV: nessuna immagine | in Auto serve il VIS all'inizio: per un'immagine presa a metà scegliere il modo a mano (Modo › PD120 per la ISS); dalla scheda audio la radio in FM con l'audio non filtrato (niente filtri stretti o deenfasi esagerata) |
+| CW dall'SDR: niente testo | nella cascata il segnale deve cadere nella zona ascoltata: in USB da 300 Hz sotto a 2700 Hz sopra il cursore, in CW entro 800 Hz. Finché non c'è una nota il riquadro SEGNALE resta piatto e «in cerca» |
 | CW dalla scheda audio: niente testo | la nota deve stare fra 400 e 1400 Hz (pitch della radio); il riquadro SEGNALE dice se la nota è agganciata |
 | BPSK 1200 dalla scheda audio: nessun pacchetto | la radio in USB, il segnale fra circa 700 e 2300 Hz d'audio; per la FUNcube serve il segnale continuo per almeno 5 s (una trama intera) |
 | Decoder acceso ma nessun pacchetto | controllare che la cascata SDR sia aperta (ingresso SDR) e che DOPPLER sia acceso; con la scheda audio, il livello d'ingresso (accanto al diagramma a occhio) |

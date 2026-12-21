@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using GroundSat.Core.Decoders;
+using GroundSat.Core.Sdr;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -177,6 +178,45 @@ public class CwTests(ITestOutputHelper log)
         for (int i = 0; i < iq.Length; i += 1920) dec.ProcessIq(iq.AsSpan(i, Math.Min(1920, iq.Length - i)));
         Assert.Equal(Beacon, Text(got));
         Assert.InRange(dec.ToneHz, df - 3, df + 3);
+    }
+
+    /// <summary>
+    /// SDR in USB o LSB: il cursore è sulla portante soppressa e il beacon si sente come nota nella banda passante.
+    /// Si deve leggere in tutta la banda udibile, e anche con il cursore messo sopra la traccia (0 Hz).
+    /// </summary>
+    [Theory]
+    [InlineData(DemodMode.Usb, 0)]
+    [InlineData(DemodMode.Usb, 600)]
+    [InlineData(DemodMode.Usb, 1000)]
+    [InlineData(DemodMode.Usb, 1500)]
+    [InlineData(DemodMode.Usb, 2500)]
+    [InlineData(DemodMode.Lsb, -1000)]
+    [InlineData(DemodMode.Lsb, -2500)]
+    [InlineData(DemodMode.Cw, -700)]
+    [InlineData(DemodMode.Cw, 700)]
+    public void Iq_SidebandTone(DemodMode mode, double df)
+    {
+        double fs = 48076.923;
+        var env = Morse.Keying(Beacon, 20, fs, 1.5, 4);
+        var rnd = new Random(9);
+        var iq = new float[2 * env.Length];
+        double ph = 0;
+        // SNR del tono acceso 10 dB in 500 Hz
+        double sigma = Math.Sqrt(0.01 / 10 / 500 * fs / 2);
+        for (int k = 0; k < env.Length; k++)
+        {
+            ph += 2 * Math.PI * df / fs;
+            iq[2 * k] = (float)(0.1 * env[k] * Math.Cos(ph) + sigma * Gauss(rnd));
+            iq[2 * k + 1] = (float)(0.1 * env[k] * Math.Sin(ph) + sigma * Gauss(rnd));
+        }
+        var dec = new CwDecoder(fs);
+        dec.SetIqMode(mode);
+        var got = new List<DecodedFrame>();
+        dec.Frame += got.Add;
+        for (int i = 0; i < iq.Length; i += 1920) dec.ProcessIq(iq.AsSpan(i, Math.Min(1920, iq.Length - i)));
+        // a 10 dB la prima lettera può sbagliare (pochi casi su 100, in qualunque punto della banda)
+        Assert.InRange(Levenshtein(Text(got), Beacon), 0, 1);
+        Assert.InRange(dec.LastToneHz, df - 3, df + 3);
     }
 
     [Fact(Skip = "misura: si lancia a mano")]

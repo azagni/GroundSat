@@ -82,13 +82,12 @@
 
       <!-- cascata SDR: una sola, ampiezza regolabile, segnale del satellite fermo al centro -->
       <Border x:Name="SdrPanel" Grid.Row="2" Classes="panel" Padding="12,8,12,10" IsVisible="False">
-        <Grid RowDefinitions="24,6,*">
-          <Grid x:Name="SdrHeader" ColumnDefinitions="Auto,12,*,12,Auto,6,106,6,Auto,12,Auto,6,72,6,52,12,Auto,6,56,6,24,12,Auto,6,56,6,26,12,Auto,6,56,6,38,12,Auto,6,56,6,38,12,Auto,6,104,12,Auto">
-            <TextBlock Classes="title" Text="SDR" VerticalAlignment="Center" />
-            <TextBlock x:Name="SdrCaption" Grid.Column="2" FontSize="12" FontFeatures="+tnum" Foreground="{StaticResource GsDim}"
+        <Grid RowDefinitions="30,6,*">
+          <Grid x:Name="SdrHeader" ColumnDefinitions="Auto,12,Auto,12,106,6,Auto,20,*,20,104,12,Auto">
+            <TextBlock x:Name="SdrTitle" Classes="title" Text="SDR" VerticalAlignment="Center" />
+            <TextBlock x:Name="SdrCaption" Grid.Column="2" MinWidth="96" FontSize="12" FontFeatures="+tnum" Foreground="{StaticResource GsDim}"
                        VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-            <TextBlock Grid.Column="4" Classes="label sdrlbl" Text="Modo" />
-            <ComboBox x:Name="SdrModeBox" Grid.Column="6" Height="24" MinHeight="24" FontSize="12" Padding="8,0"
+            <ComboBox x:Name="SdrModeBox" Grid.Column="4" Height="24" MinHeight="24" FontSize="12" Padding="8,0"
                       HorizontalAlignment="Stretch" VerticalAlignment="Center" SelectionChanged="OnSdrMode"
                       ToolTip.Tip="Auto: il modo del trasmettitore SatNOGS. Una scelta a mano vale per questo trasmettitore e si ricorda">
               <ComboBoxItem x:Name="SdrModeAuto" Content="Auto" Tag="" />
@@ -97,43 +96,48 @@
               <ComboBoxItem Content="CW" Tag="Cw" />
               <ComboBoxItem Content="FM" Tag="Fm" />
             </ComboBox>
-            <ToggleButton x:Name="SdrDopplerToggle" Grid.Column="8" Classes="pill small" Content="DOPPLER"
+            <ToggleButton x:Name="SdrDopplerToggle" Grid.Column="6" Classes="pill small" Content="DOPPLER"
                           IsCheckedChanged="OnSdrDoppler"
                           ToolTip.Tip="Acceso: il cursore segue il Doppler (il segnale resta sotto il cursore). Spento: il cursore resta sulla frequenza nominale e la traccia scorre. Vale solo per la cascata, si ricorda per trasmettitore" />
-            <TextBlock Grid.Column="10" Classes="label sdrlbl" Text="Span" ToolTip.Tip="Larghezza della cascata" />
-            <Slider x:Name="SdrSpanSlider" Grid.Column="12" Minimum="0" Maximum="9" TickFrequency="1"
-                    IsSnapToTickEnabled="True" Theme="{StaticResource GsSlider}"
-                    ValueChanged="OnSdrSpan" />
-            <TextBlock x:Name="SdrSpanText" Grid.Column="14" Classes="label" Foreground="{StaticResource GsText}"
-                       HorizontalAlignment="Right" />
-            <TextBlock Grid.Column="16" Classes="label sdrlbl" Text="RF" ToolTip.Tip="Guadagno della sorgente (passi del preset)" />
-            <Slider x:Name="SdrGainSlider" Grid.Column="18" Minimum="0" Maximum="21" TickFrequency="1"
-                    IsSnapToTickEnabled="True" Theme="{StaticResource GsSlider}"
-                    ValueChanged="OnSdrGain" />
-            <TextBlock x:Name="SdrGainText" Grid.Column="20" Classes="label" Foreground="{StaticResource GsText}"
-                       HorizontalAlignment="Right" />
-            <TextBlock Grid.Column="22" Classes="label sdrlbl" Text="AF" ToolTip.Tip="Volume dell'audio demodulato (a zero: muto)" />
-            <Slider x:Name="SdrVolumeSlider" Grid.Column="24" Minimum="0" Maximum="100" Theme="{StaticResource GsSlider}" ValueChanged="OnSdrVolume" />
-            <TextBlock x:Name="SdrVolumeText" Grid.Column="26" Classes="label" Foreground="{StaticResource GsText}"
-                       HorizontalAlignment="Right" FontFeatures="+tnum" ToolTip.Tip="Volume, 0…100 (0: muto)" />
-            <TextBlock Grid.Column="28" Classes="label sdrlbl" Text="Contrasto"
-                       ToolTip.Tip="Gamma dei colori della cascata sopra il rumore: a destra più contrasto, i segnali deboli spiccano" />
-            <Slider x:Name="SdrContrastSlider" Grid.Column="30" Minimum="0" Maximum="7" TickFrequency="1"
-                    IsSnapToTickEnabled="True" Theme="{StaticResource GsSlider}" ValueChanged="OnSdrContrast" />
-            <TextBlock x:Name="SdrContrastText" Grid.Column="32" Classes="label" Foreground="{StaticResource GsText}"
-                       HorizontalAlignment="Right" FontFeatures="+tnum"
-                       ToolTip.Tip="Gamma dei colori in dB, dal rumore al colore pieno: meno dB, più contrasto" />
-            <TextBlock Grid.Column="34" Classes="label sdrlbl" Text="Floor"
-                       ToolTip.Tip="Livello del nero della cascata rispetto al rumore: a destra il fondo si scurisce, a sinistra si schiarisce. Doppio clic: zero" />
-            <Slider x:Name="SdrFloorSlider" Grid.Column="36" Minimum="-10" Maximum="20" TickFrequency="1"
-                    IsSnapToTickEnabled="True" Theme="{StaticResource GsSlider}" ValueChanged="OnSdrFloor"
-                    DoubleTapped="OnSdrFloorReset" />
-            <TextBlock x:Name="SdrFloorText" Grid.Column="38" Classes="label" Foreground="{StaticResource GsText}"
-                       HorizontalAlignment="Right" FontFeatures="+tnum"
-                       ToolTip.Tip="Livello del nero in dB rispetto al rumore: positivo, fondo più scuro (doppio clic sul cursore: zero)" />
-            <TextBlock Grid.Column="40" Classes="label sdrlbl" Text="Clock"
-                       ToolTip.Tip="Correzione dell'errore del clock dell'SDR in ppm (positivo = oscillatore veloce). Rotella: ±0,1 (con Maiusc ±1); doppio clic: zero" />
-            <Border Grid.Column="42" Height="22" CornerRadius="11" Background="{StaticResource GsPanel2}"
+            <!-- cinque gruppi uguali: nome e valore attaccati, sopra il loro cursore -->
+            <UniformGrid x:Name="SdrGroups" Grid.Column="8" Rows="1" Columns="5" ColumnSpacing="18">
+              <Grid RowDefinitions="14,16" ToolTip.Tip="Span: larghezza della cascata">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <TextBlock Classes="label sdrlbl" Text="Span" />
+                  <TextBlock x:Name="SdrSpanText" Classes="label" Foreground="{StaticResource GsText}" FontFeatures="+tnum" />
+                </StackPanel>
+                <Slider Grid.Row="1" x:Name="SdrSpanSlider" Minimum="0" Maximum="9" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="OnSdrSpan" Height="16" Theme="{StaticResource GsSlider}" />
+              </Grid>
+              <Grid RowDefinitions="14,16" ToolTip.Tip="RF: guadagno della sorgente (passi del preset)">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <TextBlock Classes="label sdrlbl" Text="RF" />
+                  <TextBlock x:Name="SdrGainText" Classes="label" Foreground="{StaticResource GsText}" FontFeatures="+tnum" />
+                </StackPanel>
+                <Slider Grid.Row="1" x:Name="SdrGainSlider" Minimum="0" Maximum="21" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="OnSdrGain" Height="16" Theme="{StaticResource GsSlider}" />
+              </Grid>
+              <Grid RowDefinitions="14,16" ToolTip.Tip="AF: volume dell'audio demodulato, 0…100 (0: muto)">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <TextBlock Classes="label sdrlbl" Text="AF" />
+                  <TextBlock x:Name="SdrVolumeText" Classes="label" Foreground="{StaticResource GsText}" FontFeatures="+tnum" />
+                </StackPanel>
+                <Slider Grid.Row="1" x:Name="SdrVolumeSlider" Minimum="0" Maximum="100" ValueChanged="OnSdrVolume" Height="16" Theme="{StaticResource GsSlider}" />
+              </Grid>
+              <Grid RowDefinitions="14,16" ToolTip.Tip="Gain: contrasto dei colori della cascata (non il guadagno del ricevitore, che è RF). A destra i segnali deboli spiccano; ×1 = 60 dB dal rumore al colore pieno, ×5 = 12 dB">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <TextBlock Classes="label sdrlbl" Text="Gain" />
+                  <TextBlock x:Name="SdrContrastText" Classes="label" Foreground="{StaticResource GsText}" FontFeatures="+tnum" />
+                </StackPanel>
+                <Slider Grid.Row="1" x:Name="SdrContrastSlider" Minimum="0" Maximum="7" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="OnSdrContrast" Height="16" Theme="{StaticResource GsSlider}" />
+              </Grid>
+              <Grid RowDefinitions="14,16" ToolTip.Tip="Offset: livello del nero della cascata rispetto al rumore. A destra il fondo si scurisce, a sinistra si schiarisce. Doppio clic sul cursore: zero">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <TextBlock Classes="label sdrlbl" Text="Offset" />
+                  <TextBlock x:Name="SdrFloorText" Classes="label" Foreground="{StaticResource GsText}" FontFeatures="+tnum" />
+                </StackPanel>
+                <Slider Grid.Row="1" x:Name="SdrFloorSlider" Minimum="-10" Maximum="20" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="OnSdrFloor" DoubleTapped="OnSdrFloorReset" Height="16" Theme="{StaticResource GsSlider}" />
+              </Grid>
+            </UniformGrid>
+            <Border Grid.Column="10" Height="22" ToolTip.Tip="Clock: correzione dell'errore dell'oscillatore dell'SDR in ppm (positivo = oscillatore veloce). Rotella: ±0,1 (con Maiusc ±1); doppio clic: zero" CornerRadius="11" Background="{StaticResource GsPanel2}"
                     BorderBrush="{StaticResource GsLine}" BorderThickness="1.5" VerticalAlignment="Center"
                     PointerWheelChanged="OnSdrPpmWheel" DoubleTapped="OnSdrPpmReset">
               <Grid ColumnDefinitions="22,*,22">
@@ -143,7 +147,7 @@
                 <Button Grid.Column="2" Classes="step" Content="+" Tag="1" Click="OnSdrPpmStep" />
               </Grid>
             </Border>
-            <Button x:Name="SdrStartButton" Grid.Column="44" Classes="pill small" Content="START" MinWidth="64"
+            <Button x:Name="SdrStartButton" Grid.Column="12" Classes="pill small" Content="START" MinWidth="64"
                     Click="OnSdrStartStop" />
           </Grid>
           <c:WaterfallView x:Name="Waterfall" Grid.Row="2" RangeDb="45" ShowSpectrum="False" />
@@ -316,6 +320,11 @@
               <Panel x:Name="LogPanel" Grid.Column="1">
                 <!-- SSTV: le ultime 9 immagini salvate, 3 × 3, la più recente in alto a sinistra -->
                 <UniformGrid x:Name="SstvGallery" Rows="3" Columns="3" IsVisible="False" HorizontalAlignment="Left" VerticalAlignment="Top" />
+                <!-- CW: tutto il testo di seguito, che scorre mentre arriva (selezionabile) -->
+                <ScrollViewer x:Name="CwScroll" IsVisible="False" HorizontalScrollBarVisibility="Disabled">
+                  <SelectableTextBlock x:Name="CwText" Margin="10,6,14,8" TextWrapping="Wrap" FontFamily="{StaticResource GsMono}"
+                                       FontSize="15" LineHeight="22" Foreground="{StaticResource GsText}" />
+                </ScrollViewer>
                 <ListBox x:Name="DecoderLog" Classes="log">
                   <ListBox.ItemTemplate>
                     <DataTemplate x:DataType="app:PacketRow">

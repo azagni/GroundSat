@@ -16,10 +16,11 @@ public interface IScopeSource
 }
 
 /// <summary>
-/// Decoder CW per i beacon dei satelliti. Dal canale complesso dell'SDR (tono attorno a 0 Hz, ±800 Hz)
+/// Decoder CW per i beacon dei satelliti. Dal canale complesso dell'SDR (in CW ±800 Hz dal cursore; in USB
+/// da −300 a +2700 Hz, in LSB il contrario: tutta la banda che si ascolta, vedi <see cref="SetIqMode"/>)
 /// oppure dall'audio della radio in CW/USB (nota fra 400 e 1400 Hz).
 /// <list type="bullet">
-/// <item>Banda base complessa a ~2000 campioni/s; ogni 0,25 s una FFT di 1 s (risoluzione 1 Hz) trova la
+/// <item>Banda base complessa a ~4000 campioni/s; ogni 0,25 s una FFT di 1 s (risoluzione 1 Hz) trova la
 /// nota: in tutto il campo finché non c'è, poi entro ±40 Hz da quella seguita (Doppler residuo). Il canale
 /// lavora con un secondo di ritardo, così non si perde l'inizio della trasmissione.</item>
 /// <item>Oscillatore sulla nota, passa-basso a 40 Hz (banda 80 Hz), inviluppo a 500 campioni/s.</item>
@@ -33,9 +34,9 @@ public interface IScopeSource
 /// </summary>
 public sealed class CwDecoder : IAudioDecoder, IIqDecoder, IScopeSource
 {
-    private const double Fs2Target = 2000, EnvRate = 500, LpHz = 40;
-    private const double AudioCenter = 900, AudioSearch = 500, IqSearch = 800, TrackHz = 40;
-    private const int FftN = 2048;
+    private const double Fs2Target = 4000, EnvRate = 500, LpHz = 40;
+    private const double AudioCenter = 900, AudioSearch = 500, TrackHz = 40;
+    private const int FftN = 4096;
 
     private readonly double _fs;
     private readonly FrequencyShifter _mix;
@@ -43,6 +44,10 @@ public sealed class CwDecoder : IAudioDecoder, IIqDecoder, IScopeSource
     private readonly double _fs2;
     private float[] _work = [], _out = [];
     private bool _audio;
+    // finestra di ricerca dall'SDR: centro (Hz dal cursore) e semiampiezza
+    private readonly FrequencyShifter _iqMix;
+    private double _iqCenter, _iqSearch = 800;
+    private volatile int _iqModeReq = -1;
 
     // ricerca della nota
     private readonly Fft _fft = new(FftN);
@@ -85,7 +90,36 @@ public sealed class CwDecoder : IAudioDecoder, IIqDecoder, IScopeSource
     /// <summary>Velocità stimata (parole al minuto, PARIS: punto = 1200/wpm ms).</summary>
     public double Wpm => 1200 / _dotMs;
     /// <summary>Nota seguita (Hz: in audio la frequenza del tono, dall'SDR lo scostamento dal centro), NaN se non c'è.</summary>
-    public double ToneHz => double.IsNaN(_toneHz) ? double.NaN : _toneHz + (_audio ? AudioCenter : 0);
+    public double ToneHz => double.IsNaN(_toneHz) ? double.NaN : _toneHz + (_audio ? AudioCenter : _iqCenter);
+    /// <summary>Ultima nota seguita (come <see cref="ToneHz"/>, ma resta dopo la fine della trasmissione).</summary>
+    public double LastToneHz { get; private set; } = double.NaN;
+
+    /// <summary>
+    /// Dove cercare la nota nel canale dell'SDR, secondo il modo del demodulatore: in USB e LSB il cursore è sulla
+    /// portante soppressa e il beacon sta nella banda laterale; negli altri modi sta attorno al cursore. Si può
+    /// chiamare da un altro thread; vale dal blocco successivo.
+    /// </summary>
+    public void SetIqMode(DemodMode mode) => _iqModeReq = (int)mode;
+
+    private void ApplyIqMode()
+    {
+        int req = _iqModeReq;
+        if (req < 0) return;
+        _iqModeReq = -1;
+        (double center, double search) = (DemodMode)req switch
+        {
+            DemodMode.Usb => (1200.0, 1500.0),
+            DemodMode.Lsb => (-1200.0, 1500.0),
+            _ => (0.0, 800.0),
+        };
+        if (center == _iqCenter && search == _iqSearch) return;
+        Lose();                                           // la riga in corso si chiude con la vecchia finestra
+        (_iqCenter, _iqSearch) = (center, search);
+        _iqMix.OffsetHz = center;
+        Array.Clear(_ring);
+        Array.Clear(_avg);
+        _rfill = 0;
+    }
     /// <summary>
     /// Testo della riga in corso, non ancora nel registro, con in coda i punti e le linee della lettera che
     /// sta arrivando («·−»). Vuoto fra una riga e l'altra; si può leggere da un altro thread.
@@ -113,6 +147,7 @@ public sealed class CwDecoder : IAudioDecoder, IIqDecoder, IScopeSource
         _fs2 = sampleRate / factor;
         _dec = new Decimator(factor);
         _mix = new FrequencyShifter(sampleRate) { OffsetHz = AudioCenter };
+        _iqMix = new FrequencyShifter(sampleRate);
         int n = ((int)(_fs2 / LpHz * 2)) | 1;
         _lp = Decimator.LowPass(n, LpHz / _fs2);
         _hi = new float[2 * n];
@@ -141,16 +176,18 @@ public sealed class CwDecoder : IAudioDecoder, IIqDecoder, IScopeSource
         Baseband(w);
     }
 
-    /// <summary>Canale complesso dell'SDR, I,Q interlacciati: la portante si cerca entro ±800 Hz dal centro.</summary>
+    /// <summary>Canale complesso dell'SDR, I,Q interlacciati, centrato sul cursore.</summary>
     public void ProcessIq(ReadOnlySpan<float> iq)
     {
         _audio = false;
+        ApplyIqMode();
         if (_work.Length < iq.Length) _work = new float[iq.Length];
         var w = _work.AsSpan(0, iq.Length);
         iq.CopyTo(w);
         float acc = 0;
         for (int k = 0; k < iq.Length; k++) acc += iq[k] * iq[k];
         if (iq.Length > 0) Stats.Level = MathF.Sqrt(acc / (iq.Length / 2));
+        if (_iqCenter != 0) _iqMix.Process(w);
         Baseband(w);
     }
 
@@ -203,7 +240,7 @@ public sealed class CwDecoder : IAudioDecoder, IIqDecoder, IScopeSource
         for (int k = 0; k < FftN; k++) _avg[k] = 0.6 * _avg[k] + 0.4 * _buf[k].Magnitude * _buf[k].Magnitude;
         double binHz = _fs2 / FftN;
         double lo, hi;
-        if (double.IsNaN(_toneHz)) { lo = -(_audio ? AudioSearch : IqSearch); hi = -lo; }
+        if (double.IsNaN(_toneHz)) { lo = -(_audio ? AudioSearch : _iqSearch); hi = -lo; }
         else { lo = _toneHz - TrackHz; hi = _toneHz + TrackHz; }
         int a = (int)Math.Ceiling(lo / binHz), b = (int)Math.Floor(hi / binHz);
         double best = 0;
@@ -217,7 +254,7 @@ public sealed class CwDecoder : IAudioDecoder, IIqDecoder, IScopeSource
         }
         // rumore: mediana dello spettro in tutto il campo di ricerca
         var all = new List<double>();
-        double span = _audio ? AudioSearch : IqSearch;
+        double span = _audio ? AudioSearch : _iqSearch;
         for (int k = (int)(-span / binHz); k <= (int)(span / binHz); k++) all.Add(_avg[(k + FftN) & (FftN - 1)]);
         all.Sort();
         double med = Math.Max(all[all.Count / 2], 1e-30);
@@ -233,6 +270,7 @@ public sealed class CwDecoder : IAudioDecoder, IIqDecoder, IScopeSource
         double frac = Math.Abs(den) > 1e-30 ? Math.Clamp(0.5 * (y0 - y2) / den, -0.5, 0.5) : 0;
         double f = (bi + frac) * binHz;
         _toneHz = double.IsNaN(_toneHz) ? f : 0.5 * _toneHz + 0.5 * f;
+        LastToneHz = ToneHz;
     }
 
     private void Lose()

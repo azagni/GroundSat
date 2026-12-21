@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.6.9 — 21/12/2026
+
+- Corretto: decoder CW dall'SDR con il ricevitore in USB o LSB. Cercava la nota solo entro ±800 Hz dal cursore,
+  che in banda laterale è la portante soppressa: un beacon ascoltato a 1000 Hz non si leggeva mai. Ora la
+  cerca in tutta la banda ascoltata (USB da −300 a +2700 Hz, LSB il contrario; CW e FM ±800 Hz come prima).
+- CW: al posto del registro a righe, tutto il testo decodificato di seguito, senza ora, OK e dB; quello che sta
+  arrivando è in coda, in verde. Si può selezionare e copiare. Il registro su disco resta riga per riga.
+- CW: riquadro «Ultima riga» con Velocità, Nota e SNR al posto dei campi AX.25 (Da, A · via, Byte); il messaggio
+  d'attesa dice dove si cerca la nota e se per ora non ce n'è; il contatore conta le righe.
+- Riga dei comandi dell'SDR: modo e DOPPLER accanto alla frequenza; cinque cursori larghi uguali (Span, RF, AF,
+  Gain, Offset) con nome e valore attaccati, sopra il cursore. «Contrasto» diventa **Gain** (×1…×5) e
+  «Floor» diventa **Offset** (dB).
+
 ## 0.6.8 — 21/12/2026
 
 - SSTV, parametri di ricezione sopra l'immagine (come in MMSSTV): **Modo** (Auto dal VIS, oppure un modo
