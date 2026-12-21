@@ -57,40 +57,77 @@ public partial class MainWindow
     private bool _sdrUpdating;
     private string? _sdrModeTx;     // trasmettitore a cui si riferisce la scelta mostrata nel selettore
 
+    /// <summary>Spazio minimo per la frequenza del cursore prima di nascondere le etichette.</summary>
+    private const double SdrCaptionMinWidth = 112;
+
+    // colonne della riga dei comandi: spazi etichetta-comando e cursori (vedi MainWindow.axaml)
+    private static readonly int[] SdrLabelGaps = [5, 11, 17, 23, 29, 35, 41];
+    private static readonly (int Gap, int Col, double Width)[] SdrValueCols = [(25, 26, 26), (31, 32, 38), (37, 38, 38)];
+    private static readonly (int Col, double Full, double Narrow)[] SdrSliderCols =
+        [(12, 72, 52), (18, 56, 40), (24, 56, 40), (30, 56, 40), (36, 56, 40), (42, 104, 88)];
+
     /// <summary>
-    /// Larghezza sotto la quale la riga dei comandi dell'SDR non ci sta con le etichette scritte
-    /// (misurata: tutti i comandi con le etichette ≈ 1065 px, più ≈ 112 del cursore Fondo). Sotto, le etichette
-    /// diventano suggerimenti.
+    /// Etichette scritte se tutto ci sta lasciando almeno <see cref="SdrCaptionMinWidth"/> alla frequenza;
+    /// altrimenti diventano suggerimenti, e se non basta ancora si accorciano cursori e casella ppm. Le larghezze
+    /// si misurano (colonne fisse e larghezza naturale di etichette e tasti), niente soglie a mano.
     /// </summary>
-    private const double SdrHeaderFullWidth = 1190;
-
-    /// <summary>Sotto questa larghezza (finestra vicina al minimo di 1180) anche slider e casella ppm si accorciano.</summary>
-    private const double SdrHeaderNarrowWidth = 915;
-
     private void CompactSdrHeader(double width)
     {
-        bool compact = width < SdrHeaderFullWidth, narrow = width < SdrHeaderNarrowWidth;
+        var cols = SdrHeader.ColumnDefinitions;
+        double fixedFull = 0, auto = 0, labels = 0, gaps = 0;
+        for (int i = 0; i < cols.Count; i++)
+        {
+            if (i == 2) continue;                                   // la frequenza (colonna *)
+            var full = SdrSliderCols.FirstOrDefault(s => s.Col == i);
+            if (full.Col == i) fixedFull += full.Full;
+            else if (SdrLabelGaps.Contains(i)) gaps += 6;
+            else if (SdrValueCols.FirstOrDefault(v => v.Col == i) is { Col: > 0 } v) fixedFull += v.Width;
+            else if (SdrValueCols.Any(v => v.Gap == i)) fixedFull += 6;
+            else if (cols[i].Width.IsAbsolute) fixedFull += cols[i].Width.Value;
+        }
+        foreach (var c in SdrHeader.Children)
+        {
+            int col = Grid.GetColumn(c);
+            if (col == 2 || !cols[col].Width.IsAuto) continue;
+            if (c is TextBlock { Classes: var cl } tb && cl.Contains("sdrlbl"))
+            {
+                // un'etichetta nascosta misura zero: vale la larghezza misurata quando era visibile
+                if (tb.IsVisible) { tb.Measure(Size.Infinity); _sdrLabelW[tb] = tb.DesiredSize.Width; }
+                labels += _sdrLabelW.GetValueOrDefault(tb, 40);
+            }
+            else
+            {
+                c.Measure(Size.Infinity);
+                auto += c.DesiredSize.Width;
+            }
+        }
+        // quattro gradi: tutto; senza etichette; cursori corti; senza i valori di AF, Contrasto e Floor
+        double bare = fixedFull + auto + SdrCaptionMinWidth;
+        double shorter = SdrSliderCols.Sum(s => s.Full - s.Narrow);
+        bool compact = width < bare + labels + gaps, narrow = width < bare, tiny = width < bare - shorter;
         foreach (var c in SdrHeader.Children)
             if (c is TextBlock { Classes: var cl } tb && cl.Contains("sdrlbl")) tb.IsVisible = !compact;
-        var cols = SdrHeader.ColumnDefinitions;
         // spazi fra etichetta e comando: inutili con le etichette nascoste
-        foreach (int i in new[] { 5, 11, 17, 23, 27, 31, 35 }) cols[i].Width = new GridLength(compact ? 0 : 6);
-        cols[12].Width = new GridLength(narrow ? 52 : 72);      // ampiezza
-        cols[18].Width = new GridLength(narrow ? 40 : 56);      // RF
-        cols[24].Width = new GridLength(narrow ? 40 : 56);      // AF
-        cols[28].Width = new GridLength(narrow ? 40 : 56);      // contrasto
-        cols[32].Width = new GridLength(narrow ? 40 : 56);      // fondo
-        cols[36].Width = new GridLength(narrow ? 88 : 104);     // clock (ppm)
+        foreach (int i in SdrLabelGaps) cols[i].Width = new GridLength(compact ? 0 : 6);
+        foreach (var (col, f, n) in SdrSliderCols) cols[col].Width = new GridLength(narrow ? n : f);
+        // i valori restano comunque nei suggerimenti dei cursori
+        foreach (var (gap, val, w) in SdrValueCols)
+        {
+            cols[gap].Width = new GridLength(tiny ? 0 : 6);
+            cols[val].Width = new GridLength(tiny ? 0 : w);
+        }
     }
+
+    private readonly Dictionary<TextBlock, double> _sdrLabelW = [];
 
     private void InitSdr()
     {
         SdrHeader.SizeChanged += (_, e) => CompactSdrHeader(e.NewSize.Width);
         foreach (var (ctl, tip) in new (Control, string)[]
                  {
-                     (SdrModeBox, "Modo"), (SdrSpanSlider, "Ampiezza della cascata"), (SdrGainSlider, "RF: guadagno della sorgente"),
+                     (SdrModeBox, "Modo"), (SdrSpanSlider, "Span: larghezza della cascata"), (SdrGainSlider, "RF: guadagno della sorgente"),
                      (SdrVolumeSlider, "AF: volume dell'audio demodulato"), (SdrContrastSlider, "Contrasto della cascata"),
-                     (SdrFloorSlider, "Fondo della cascata"),
+                     (SdrFloorSlider, "Floor: livello del nero della cascata"),
                  })
             if (ToolTip.GetTip(ctl) is null) ToolTip.SetTip(ctl, tip);
         _sdrUpdating = true;
@@ -105,6 +142,7 @@ public partial class MainWindow
         SdrFloorSlider.Value = Math.Clamp(_set.SdrFloorDb, -10, 20);
         Waterfall.FloorOffsetDb = SdrFloorSlider.Value;
         ToolTip.SetTip(SdrFloorSlider, FloorTip());
+        ShowSdrLevels();
         SdrSpanText.Text = SpanLabel(SdrSpans[(int)SdrSpanSlider.Value], _set.SdrSampleRate);
         ShowPpm();
         _sdrUpdating = false;
@@ -183,6 +221,7 @@ public partial class MainWindow
         _set.SdrContrastIndex = (int)SdrContrastSlider.Value;
         Waterfall.RangeDb = SdrContrasts[_set.SdrContrastIndex];
         ToolTip.SetTip(SdrContrastSlider, $"{Waterfall.RangeDb:0} dB dal rumore al colore pieno");
+        ShowSdrLevels();
     }
 
     private void OnSdrFloor(object? sender, Avalonia.Controls.Primitives.RangeBaseValueChangedEventArgs e)
@@ -191,6 +230,26 @@ public partial class MainWindow
         _set.SdrFloorDb = (int)SdrFloorSlider.Value;
         Waterfall.FloorOffsetDb = _set.SdrFloorDb;
         ToolTip.SetTip(SdrFloorSlider, FloorTip());
+        ShowSdrLevels();
+    }
+
+    /// <summary>
+    /// Valori accanto ai cursori: AF 0…100, Contrasto in dB di gamma dei colori (meno dB = più contrasto),
+    /// Floor in dB rispetto al rumore.
+    /// </summary>
+    /// <summary>Didascalia di stato (SDR fermo, nessun downlink): testo piccolo e grigio, non la frequenza.</summary>
+    private void PlainCaption()
+    {
+        SdrCaption.FontSize = 12;
+        SdrCaption.FontWeight = Avalonia.Media.FontWeight.Normal;
+        SdrCaption.Foreground = Palette.Dim;
+    }
+
+    private void ShowSdrLevels()
+    {
+        SdrVolumeText.Text = ((int)SdrVolumeSlider.Value).ToString(It);
+        SdrContrastText.Text = $"{Waterfall.RangeDb:0} dB";
+        SdrFloorText.Text = $"{Signed(Waterfall.FloorOffsetDb, 0)} dB";
     }
 
     private void OnSdrFloorReset(object? sender, Avalonia.Input.TappedEventArgs e) => SdrFloorSlider.Value = 0;
@@ -253,6 +312,7 @@ public partial class MainWindow
     {
         if (_sdrUpdating) return;
         _set.SdrVolume = (int)SdrVolumeSlider.Value;
+        ShowSdrLevels();
         SdrFollow();
     }
 
@@ -370,6 +430,7 @@ public partial class MainWindow
         SdrStartButton.Content = "START";
         SdrStartButton.Classes.Remove("stop");
         SdrCaption.Text = "fermo · Impostazioni › SDR per sorgente e preset";
+        PlainCaption();
     }
 
     private DateTime _sdrRetuned;
@@ -456,7 +517,11 @@ public partial class MainWindow
         Waterfall.RelativeScale = false;
         if (t is not null)
         {
-            ToolTip.SetTip(SdrCaption, t.Label + "\nModo " + t.ModeText + " · " + t.ModeWhy + "\n" + _sdrInfo);
+            double dop = t.RxHz - t.NominalHz;
+            ToolTip.SetTip(SdrCaption, $"Frequenza del cursore (RX), Doppler {Signed(dop / 1000, 3)} kHz"
+                                       + (t.InView ? "" : " · sotto l'orizzonte")
+                                       + (rx.DroppedSamples > 0 ? $" · campioni persi {rx.DroppedSamples:N0}" : "")
+                                       + "\n" + t.Label + "\nModo " + t.ModeText + " · " + t.ModeWhy + "\n" + _sdrInfo);
             string auto = $"Auto ({t.AutoMode})";
             if (SdrModeAuto.Content as string != auto) SdrModeAuto.Content = auto;
             Waterfall.BandLowHz = t.BandLowHz;
@@ -464,15 +529,16 @@ public partial class MainWindow
             Waterfall.MarkerHz = t.RxHz;
             Waterfall.MarkerWidthHz = t.PassbandHz;
             Waterfall.MarkerShiftHz = t.PassbandShiftHz;
-            double dop = t.RxHz - t.NominalHz;
-            SdrCaption.Text = $"RX {(t.RxHz / 1000).ToString("#,0.0", It)} · Doppler "
-                              + Signed(dop / 1000, 3) + " kHz · " + t.ModeText + (t.InView ? "" : " · sotto l'orizzonte")
-                              + (rx.DroppedSamples > 0 ? $" · campioni persi {rx.DroppedSamples:N0}" : "");
+            SdrCaption.Text = (t.RxHz / 1000).ToString("#,0.00", It) + " kHz";
+            SdrCaption.FontSize = 13;
+            SdrCaption.FontWeight = Avalonia.Media.FontWeight.SemiBold;
+            SdrCaption.Foreground = t.InView ? Palette.Green : Palette.Text;
         }
         else
         {
             Waterfall.MarkerHz = Waterfall.BandLowHz = Waterfall.BandHighHz = double.NaN;
             SdrCaption.Text = "nessun downlink: scegli un satellite e un trasmettitore";
+            PlainCaption();
         }
     }
 

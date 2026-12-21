@@ -142,6 +142,18 @@ public sealed class AppSettings
     public Dictionary<string, string> DecoderByTx { get; set; } = [];
     /// <summary>All'AOS, con il decoder acceso, passa alla scheda Decoder e dopo il LOS torna ai Passaggi.</summary>
     public bool DecoderAutoTab { get; set; } = true;
+    /// <summary>SSTV: modo scelto a mano ("" = solo dal VIS); con un modo l'immagine parte anche senza VIS.</summary>
+    public string SstvMode { get; set; } = "";
+    /// <summary>SSTV: filtro dei pixel, "Auto", "Wide" o "Narrow".</summary>
+    public string SstvFilter { get; set; } = "Auto";
+    /// <summary>SSTV: cartella delle immagini PNG ("" = Immagini\GroundSat SSTV).</summary>
+    public string SstvFolder { get; set; } = "";
+    /// <summary>Cartella effettiva delle immagini SSTV.</summary>
+    public string SstvFolderPath => SstvFolder.Trim().Length > 0 ? SstvFolder.Trim() : DefaultSstvFolder;
+    public static string DefaultSstvFolder =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "GroundSat SSTV");
+    /// <summary>SSTV: correzione automatica dell'inclinazione.</summary>
+    public bool SstvSlant { get; set; } = true;
     /// <summary>Scheda della fascia bassa alla chiusura: 0 Passaggi, 1 Decoder, 2 Altro.</summary>
     public int BottomTab { get; set; }
 

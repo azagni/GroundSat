@@ -83,9 +83,9 @@
       <!-- cascata SDR: una sola, ampiezza regolabile, segnale del satellite fermo al centro -->
       <Border x:Name="SdrPanel" Grid.Row="2" Classes="panel" Padding="12,8,12,10" IsVisible="False">
         <Grid RowDefinitions="24,6,*">
-          <Grid x:Name="SdrHeader" ColumnDefinitions="Auto,12,*,12,Auto,6,112,6,Auto,12,Auto,6,72,6,52,12,Auto,6,56,6,24,12,Auto,6,56,12,Auto,6,56,12,Auto,6,56,12,Auto,6,104,12,Auto">
+          <Grid x:Name="SdrHeader" ColumnDefinitions="Auto,12,*,12,Auto,6,106,6,Auto,12,Auto,6,72,6,52,12,Auto,6,56,6,24,12,Auto,6,56,6,26,12,Auto,6,56,6,38,12,Auto,6,56,6,38,12,Auto,6,104,12,Auto">
             <TextBlock Classes="title" Text="SDR" VerticalAlignment="Center" />
-            <TextBlock x:Name="SdrCaption" Grid.Column="2" FontSize="12" Foreground="{StaticResource GsDim}"
+            <TextBlock x:Name="SdrCaption" Grid.Column="2" FontSize="12" FontFeatures="+tnum" Foreground="{StaticResource GsDim}"
                        VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
             <TextBlock Grid.Column="4" Classes="label sdrlbl" Text="Modo" />
             <ComboBox x:Name="SdrModeBox" Grid.Column="6" Height="24" MinHeight="24" FontSize="12" Padding="8,0"
@@ -100,7 +100,7 @@
             <ToggleButton x:Name="SdrDopplerToggle" Grid.Column="8" Classes="pill small" Content="DOPPLER"
                           IsCheckedChanged="OnSdrDoppler"
                           ToolTip.Tip="Acceso: il cursore segue il Doppler (il segnale resta sotto il cursore). Spento: il cursore resta sulla frequenza nominale e la traccia scorre. Vale solo per la cascata, si ricorda per trasmettitore" />
-            <TextBlock Grid.Column="10" Classes="label sdrlbl" Text="Ampiezza" />
+            <TextBlock Grid.Column="10" Classes="label sdrlbl" Text="Span" ToolTip.Tip="Larghezza della cascata" />
             <Slider x:Name="SdrSpanSlider" Grid.Column="12" Minimum="0" Maximum="9" TickFrequency="1"
                     IsSnapToTickEnabled="True" Theme="{StaticResource GsSlider}"
                     ValueChanged="OnSdrSpan" />
@@ -114,18 +114,26 @@
                        HorizontalAlignment="Right" />
             <TextBlock Grid.Column="22" Classes="label sdrlbl" Text="AF" ToolTip.Tip="Volume dell'audio demodulato (a zero: muto)" />
             <Slider x:Name="SdrVolumeSlider" Grid.Column="24" Minimum="0" Maximum="100" Theme="{StaticResource GsSlider}" ValueChanged="OnSdrVolume" />
-            <TextBlock Grid.Column="26" Classes="label sdrlbl" Text="Contrasto"
+            <TextBlock x:Name="SdrVolumeText" Grid.Column="26" Classes="label" Foreground="{StaticResource GsText}"
+                       HorizontalAlignment="Right" FontFeatures="+tnum" ToolTip.Tip="Volume, 0…100 (0: muto)" />
+            <TextBlock Grid.Column="28" Classes="label sdrlbl" Text="Contrasto"
                        ToolTip.Tip="Gamma dei colori della cascata sopra il rumore: a destra più contrasto, i segnali deboli spiccano" />
-            <Slider x:Name="SdrContrastSlider" Grid.Column="28" Minimum="0" Maximum="7" TickFrequency="1"
+            <Slider x:Name="SdrContrastSlider" Grid.Column="30" Minimum="0" Maximum="7" TickFrequency="1"
                     IsSnapToTickEnabled="True" Theme="{StaticResource GsSlider}" ValueChanged="OnSdrContrast" />
-            <TextBlock Grid.Column="30" Classes="label sdrlbl" Text="Fondo"
+            <TextBlock x:Name="SdrContrastText" Grid.Column="32" Classes="label" Foreground="{StaticResource GsText}"
+                       HorizontalAlignment="Right" FontFeatures="+tnum"
+                       ToolTip.Tip="Gamma dei colori in dB, dal rumore al colore pieno: meno dB, più contrasto" />
+            <TextBlock Grid.Column="34" Classes="label sdrlbl" Text="Floor"
                        ToolTip.Tip="Livello del nero della cascata rispetto al rumore: a destra il fondo si scurisce, a sinistra si schiarisce. Doppio clic: zero" />
-            <Slider x:Name="SdrFloorSlider" Grid.Column="32" Minimum="-10" Maximum="20" TickFrequency="1"
+            <Slider x:Name="SdrFloorSlider" Grid.Column="36" Minimum="-10" Maximum="20" TickFrequency="1"
                     IsSnapToTickEnabled="True" Theme="{StaticResource GsSlider}" ValueChanged="OnSdrFloor"
                     DoubleTapped="OnSdrFloorReset" />
-            <TextBlock Grid.Column="34" Classes="label sdrlbl" Text="Clock"
+            <TextBlock x:Name="SdrFloorText" Grid.Column="38" Classes="label" Foreground="{StaticResource GsText}"
+                       HorizontalAlignment="Right" FontFeatures="+tnum"
+                       ToolTip.Tip="Livello del nero in dB rispetto al rumore: positivo, fondo più scuro (doppio clic sul cursore: zero)" />
+            <TextBlock Grid.Column="40" Classes="label sdrlbl" Text="Clock"
                        ToolTip.Tip="Correzione dell'errore del clock dell'SDR in ppm (positivo = oscillatore veloce). Rotella: ±0,1 (con Maiusc ±1); doppio clic: zero" />
-            <Border Grid.Column="36" Height="22" CornerRadius="11" Background="{StaticResource GsPanel2}"
+            <Border Grid.Column="42" Height="22" CornerRadius="11" Background="{StaticResource GsPanel2}"
                     BorderBrush="{StaticResource GsLine}" BorderThickness="1.5" VerticalAlignment="Center"
                     PointerWheelChanged="OnSdrPpmWheel" DoubleTapped="OnSdrPpmReset">
               <Grid ColumnDefinitions="22,*,22">
@@ -135,7 +143,7 @@
                 <Button Grid.Column="2" Classes="step" Content="+" Tag="1" Click="OnSdrPpmStep" />
               </Grid>
             </Border>
-            <Button x:Name="SdrStartButton" Grid.Column="38" Classes="pill small" Content="START" MinWidth="64"
+            <Button x:Name="SdrStartButton" Grid.Column="44" Classes="pill small" Content="START" MinWidth="64"
                     Click="OnSdrStartStop" />
           </Grid>
           <c:WaterfallView x:Name="Waterfall" Grid.Row="2" RangeDb="45" ShowSpectrum="False" />
@@ -271,13 +279,43 @@
           <!-- Decoder: registro dei pacchetti a sinistra, segnale e ultimo pacchetto a destra -->
           <Grid x:Name="DecoderBody" Grid.Row="2" ColumnDefinitions="*,12,372" IsVisible="False">
             <Border Classes="well" Padding="2,4">
-              <Grid ColumnDefinitions="Auto,*">
+              <Grid RowDefinitions="Auto,*">
+              <!-- SSTV: parametri di ricezione (come in MMSSTV), solo con il decoder SSTV -->
+              <WrapPanel x:Name="SstvBar" IsVisible="False" Margin="4,2,4,6" ItemSpacing="16" LineSpacing="6">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <TextBlock Classes="label" Text="Modo" VerticalAlignment="Center" />
+                  <ComboBox x:Name="SstvModeBox" Width="160" Height="26" MinHeight="26" FontSize="12" Padding="8,0"
+                          VerticalAlignment="Center" MaxDropDownHeight="360" SelectionChanged="OnSstvParam"
+                          ToolTip.Tip="Auto: il modo dal VIS all'inizio della trasmissione. Un modo scelto a mano fa partire l'immagine anche senza VIS, appena arrivano 4 sincronismi alla sua cadenza di riga: serve per agganciare una trasmissione già cominciata (le righe prima sono perse). Un VIS ricevuto vale comunque" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <TextBlock Classes="label" Text="Filtro" VerticalAlignment="Center" />
+                  <ComboBox x:Name="SstvFilterBox" Width="104" Height="26" MinHeight="26" FontSize="12" Padding="8,0"
+                          VerticalAlignment="Center" SelectionChanged="OnSstvParam"
+                          ToolTip.Tip="Da quale filtro si leggono i pixel. Largo (±1500 Hz): tutto il dettaglio, per segnali forti. Stretto (±1000 Hz): 3,5 dB di rumore in meno, un po' meno nitido. Auto: stretto se l'SNR video misurato all'inizio dell'immagine è sotto 28 dB. Vale anche a immagine in corso">
+                  <ComboBoxItem Content="Auto" Tag="Auto" />
+                  <ComboBoxItem Content="Largo" Tag="Wide" />
+                  <ComboBoxItem Content="Stretto" Tag="Narrow" />
+                </ComboBox>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                  <ToggleButton x:Name="SstvSlantToggle" Classes="pill small" Content="ANTI-SLANT" MinWidth="96"
+                              HorizontalContentAlignment="Center" IsCheckedChanged="OnSstvParam"
+                              ToolTip.Tip="Correzione automatica dell'inclinazione: il periodo di riga si misura sui sincronismi, così un clock del trasmettitore fuori di qualche centinaio di ppm non storce l'immagine. Spento: periodo nominale del modo" />
+                <Button x:Name="SstvFinishButton" Classes="pill small" Content="SALVA ORA" MinWidth="96"
+                        HorizontalContentAlignment="Center" Click="OnSstvFinish"
+                        ToolTip.Tip="Chiude subito l'immagine in ricezione e la salva con le righe arrivate (almeno 16)" />
+                </StackPanel>
+              </WrapPanel>
+              <Grid Grid.Row="1" ColumnDefinitions="Auto,*">
               <!-- SSTV: l'immagine che arriva, alta quanto il registro (larghezza dal formato del modo) -->
               <Border x:Name="SstvBox" IsVisible="False" Margin="4,2,10,2" Background="#05070A" CornerRadius="4" ClipToBounds="True"
                       Cursor="Hand" ToolTip.Tip="Immagine SSTV: si disegna riga per riga mentre arriva. Clic: apri l'ultima immagine salvata">
                 <Image x:Name="SstvView" Stretch="Uniform" RenderOptions.BitmapInterpolationMode="HighQuality" />
               </Border>
-              <Panel Grid.Column="1">
+              <Panel x:Name="LogPanel" Grid.Column="1">
+                <!-- SSTV: le ultime 9 immagini salvate, 3 × 3, la più recente in alto a sinistra -->
+                <UniformGrid x:Name="SstvGallery" Rows="3" Columns="3" IsVisible="False" HorizontalAlignment="Left" VerticalAlignment="Top" />
                 <ListBox x:Name="DecoderLog" Classes="log">
                   <ListBox.ItemTemplate>
                     <DataTemplate x:DataType="app:PacketRow">
@@ -296,6 +334,7 @@
                            HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" Margin="24,0" />
               </Panel>
               </Grid>
+              </Grid>
             </Border>
             <Border Grid.Column="2" Classes="well" Padding="10,8">
               <Grid RowDefinitions="Auto,6,92,10,1,8,Auto,6,*">
@@ -312,13 +351,13 @@
                 <Border Grid.Row="4" Background="{StaticResource GsLine}" />
                 <TextBlock x:Name="PkTitle" Grid.Row="6" Classes="title" Text="ULTIMO PACCHETTO" />
                 <Grid Grid.Row="8" ColumnDefinitions="64,*,12,52,Auto" RowDefinitions="20,20,Auto">
-                  <TextBlock Classes="label" Text="Da" />
+                  <TextBlock x:Name="PkFromLabel" Classes="label" Text="Da" />
                   <TextBlock x:Name="PkFrom" Grid.Column="1" Classes="pk" />
                   <TextBlock Grid.Column="3" Classes="label" Text="Ora" />
                   <TextBlock x:Name="PkTime" Grid.Column="4" Classes="pk" />
-                  <TextBlock Grid.Row="1" Classes="label" Text="A · via" />
+                  <TextBlock x:Name="PkToLabel" Grid.Row="1" Classes="label" Text="A · via" />
                   <TextBlock x:Name="PkTo" Grid.Row="1" Grid.Column="1" Classes="pk" />
-                  <TextBlock Grid.Row="1" Grid.Column="3" Classes="label" Text="Byte" />
+                  <TextBlock x:Name="PkLenLabel" Grid.Row="1" Grid.Column="3" Classes="label" Text="Byte" />
                   <TextBlock x:Name="PkLen" Grid.Row="1" Grid.Column="4" Classes="pk" />
                   <TextBlock x:Name="PkInfo" Grid.Row="2" Grid.ColumnSpan="5" Margin="0,4,0,0" FontFamily="{StaticResource GsMono}"
                              FontSize="12" Foreground="{StaticResource GsText}" TextWrapping="Wrap" MaxLines="3"

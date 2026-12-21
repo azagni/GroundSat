@@ -337,6 +337,12 @@
             <TextBlock Classes="title" Text="DECODER" Margin="0,0,0,6" />
             <CheckBox x:Name="DecoderAutoTabBox" Content="All'AOS passa alla scheda Decoder, dopo il LOS torna ai Passaggi"
                       ToolTip.Tip="Solo con il decoder acceso (ATTIVO) e un decoder interno scelto per il trasmettitore" />
+            <Grid ColumnDefinitions="136,8,*,8,Auto" Margin="0,8,0,0">
+              <TextBlock Classes="label" Text="Immagini SSTV" VerticalAlignment="Center" />
+              <TextBox Grid.Column="2" x:Name="SstvFolderBox" VerticalAlignment="Center"
+                       ToolTip.Tip="Cartella dei PNG ricevuti in SSTV. Vuota: Immagini\GroundSat SSTV" />
+              <Button Grid.Column="4" Classes="pill small" Content="Sfoglia" Click="OnSstvFolderBrowse" VerticalAlignment="Center" />
+            </Grid>
           </StackPanel>
         </Border>
         <Border Classes="panel">

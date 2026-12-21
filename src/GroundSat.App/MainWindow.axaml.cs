@@ -995,6 +995,7 @@ public partial class MainWindow : Window
             _radarPass = null;
             _radarKey = (-1, DateTime.MinValue);
             SyncDecoderChoices(force: true);
+            RefreshGallery(force: true);
             Tick();
         }
     }

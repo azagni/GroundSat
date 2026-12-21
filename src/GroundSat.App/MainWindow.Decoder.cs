@@ -7,7 +7,10 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using Avalonia.Controls;
+using Avalonia;
+using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using Avalonia.Threading;
 using GroundSat.Core.Decoders;
 using GroundSat.Core.Tracking;
@@ -49,7 +52,10 @@ public partial class MainWindow
     private readonly Dictionary<DecodedFrame, string> _sstvFiles = [];
     private (int Id, bool InView)? _decView;
     private float[]? _simAfsk, _simG3ruh, _simBpsk, _simCw, _simSstv;
-    private readonly ObservableCollection<PacketRow> _packets = [];
+    private readonly ObservableCollection<PacketRow> _packets = [];         // il registro a video: solo il decoder in uso
+    private readonly List<PacketRow> _allPackets = [];                     // tutti, di tutti i decoder di questa sessione
+    private string _logDecoder = "";
+    private List<string> _galleryFiles = [];
 
     private static string PacketFolder => Path.Combine(AppSettings.Folder, "pacchetti");
 
@@ -67,11 +73,19 @@ public partial class MainWindow
         };
         live.Start();
         SstvBox.Tapped += (_, _) => OpenSstv(_lastSstvFile);
+        LogPanel.SizeChanged += (_, _) => SizeGallery();
         DecoderLog.DoubleTapped += (_, _) =>
         {
             if (DecoderLog.SelectedItem is PacketRow { Frame: var f } && _sstvFiles.TryGetValue(f, out var path)) OpenSstv(path);
         };
         _decUpdating = true;
+        SstvModeBox.Items.Add(new ComboBoxItem { Content = "Auto (VIS)", Tag = "" });
+        foreach (var m in SstvModes.All) SstvModeBox.Items.Add(new ComboBoxItem { Content = m.Name, Tag = m.Name });
+        SstvModeBox.SelectedItem = SstvModeBox.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag! == _set.SstvMode)
+                                   ?? SstvModeBox.Items[0];
+        SstvFilterBox.SelectedItem = SstvFilterBox.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag! == _set.SstvFilter)
+                                     ?? SstvFilterBox.Items[0];
+        SstvSlantToggle.IsChecked = _set.SstvSlant;
         DecoderToggle.IsChecked = _set.DecoderActive;
         FillDecoderInputs();
         _decUpdating = false;
@@ -214,6 +228,7 @@ public partial class MainWindow
         string key = name.Length == 0 ? ""
             : sdr ? $"{name}|SDR|{(_sdr is { } r ? RuntimeHelpers.GetHashCode(r) : 0)}"
             : $"{name}|{_set.DecoderInput}";
+        if (name.Length > 0) ShowLogOf(name);
         if (key == _decKey) return;
         StopDecoder();
         _decKey = key;
@@ -226,6 +241,7 @@ public partial class MainWindow
                     if (_sdr is { } rx)
                     {
                         var dec = DecoderCatalog.Create(name, rx.ZoomRate) ?? throw new InvalidOperationException($"decoder «{name}» non disponibile");
+                        ApplySstvParams(dec);
                         dec.Frame += OnDecodedFrame;
                         _dec = dec;
                         if (dec is IIqDecoder iqd)
@@ -241,6 +257,7 @@ public partial class MainWindow
                 {
                     if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("ingresso audio solo su Windows");
                     var dec = DecoderCatalog.Create(name, 48000) ?? throw new InvalidOperationException($"decoder «{name}» non disponibile");
+                    ApplySstvParams(dec);
                     dec.Frame += OnDecodedFrame;
                     _dec = dec;
                     _decAudio = new AudioIn(_set.DecoderInput, b => dec.Process(b));
@@ -278,9 +295,14 @@ public partial class MainWindow
     private void AddPacket(DecodedFrame f)
     {
         var row = new PacketRow(f, _set.UseLocalTime);
-        _packets.Add(row);
-        while (_packets.Count > 1000) _packets.RemoveAt(0);
-        DecoderLog.ScrollIntoView(row);
+        _allPackets.Add(row);
+        if (_allPackets.Count > 5000) _allPackets.RemoveAt(0);
+        if (f.Decoder == _logDecoder)
+        {
+            _packets.Add(row);
+            while (_packets.Count > 1000) _packets.RemoveAt(0);
+            DecoderLog.ScrollIntoView(row);
+        }
         _decGood++;
         _decLastSnr = f.SnrDb;
         _decLastFrame = f;
@@ -322,6 +344,7 @@ public partial class MainWindow
     private void ShowSstv(SstvDecoder? sd)
     {
         SstvBox.IsVisible = sd is not null;
+        SstvFinishButton.IsEnabled = sd?.Image is { Done: false };
         if (sd?.Image is not { } img) return;
         if (!ReferenceEquals(img, _sstvShown) || _sstvBmp is null)
         {
@@ -357,19 +380,146 @@ public partial class MainWindow
         {
             _pkLive = true;
             PkTitle.Text = $"IN RICEZIONE · {img.Mode.Name.ToUpperInvariant()}";
-            PkFrom.Text = PkTo.Text = "—";
+            PkLabels(sstv: true);
+            PkFrom.Text = img.Mode.Name;
+            PkTo.Text = $"{img.Rows} su {img.Height}";
             PkTime.Text = (_set.UseLocalTime ? img.StartUtc.ToLocalTime() : img.StartUtc).ToString("HH:mm:ss");
-            PkLen.Text = "";
-            PkInfo.Text = $"{img.Width}×{img.Height}, riga {img.Rows} su {img.Height}"
-                          + (double.IsFinite(sd.VisSnrDb) ? $" · SNR video {sd.VisSnrDb:0} dB" : "");
+            PkLen.Text = double.IsFinite(sd.VisSnrDb) ? $"{sd.VisSnrDb:0} dB" : "—";
+            PkInfo.Text = $"{img.Width}×{img.Height} · {(DateTime.UtcNow - img.StartUtc).TotalSeconds:0} s di {img.Mode.Seconds:0}";
             ToolTip.SetTip(PkInfo, null);
         }
         else if (_pkLive)
         {
             _pkLive = false;
-            PkTitle.Text = "ULTIMO PACCHETTO";
+            PkTitle.Text = "ULTIMA IMMAGINE";
             if (_decLastFrame is { } f) ShowLastPacket(f);
+            else PkFrom.Text = PkTo.Text = PkTime.Text = PkLen.Text = PkInfo.Text = "";   // troppo corta per salvarla
         }
+    }
+
+    /// <summary>
+    /// Il registro a video mostra solo i pacchetti del decoder in uso: passando, per esempio, da AX.25 a SSTV le
+    /// righe APRS spariscono (restano nel registro su disco) e tornano ripassando ad AX.25.
+    /// </summary>
+    private void ShowLogOf(string decoder)
+    {
+        if (decoder == _logDecoder) return;
+        _logDecoder = decoder;
+        _packets.Clear();
+        foreach (var r in _allPackets.Where(r => r.Frame.Decoder == decoder).TakeLast(1000)) _packets.Add(r);
+        if (_packets.Count > 0) DecoderLog.ScrollIntoView(_packets[^1]);
+        _decLastFrame = _packets.Count > 0 ? _packets[^1].Frame : null;
+        _decLastSnr = _decLastFrame?.SnrDb ?? double.NaN;
+        _pkLive = false;
+        if (_decLastFrame is { } f) ShowLastPacket(f);
+        else
+        {
+            PkTitle.Text = decoder == DecoderCatalog.Sstv ? "ULTIMA IMMAGINE" : "ULTIMO PACCHETTO";
+            PkLabels(decoder == DecoderCatalog.Sstv);
+            PkFrom.Text = PkTo.Text = PkTime.Text = PkLen.Text = PkInfo.Text = "";
+            ToolTip.SetTip(PkInfo, null);
+        }
+        bool sstv = decoder == DecoderCatalog.Sstv;
+        SstvBar.IsVisible = sstv;
+        RefreshGallery(force: true);
+        if (!sstv) { _sstvShown = null; _sstvBmp = null; SstvView.Source = null; }
+    }
+
+    // ---- galleria SSTV
+
+    /// <summary>
+    /// Le ultime 9 immagini della cartella SSTV (anche di sessioni precedenti), in miniatura 3 × 3 accanto
+    /// all'immagine in arrivo; clic su una miniatura: apre il PNG.
+    /// </summary>
+    private void RefreshGallery(bool force = false)
+    {
+        bool sstv = _logDecoder == DecoderCatalog.Sstv;
+        List<string> files = [];
+        if (sstv)
+        {
+            try
+            {
+                var dir = new DirectoryInfo(_set.SstvFolderPath);
+                if (dir.Exists)
+                    files = dir.GetFiles("*.png").OrderByDescending(f => f.LastWriteTimeUtc).Take(9).Select(f => f.FullName).ToList();
+            }
+            catch (Exception ex) { StatusText.Text = "Immagini SSTV: " + ex.Message; }
+        }
+        if (!force && files.SequenceEqual(_galleryFiles)) return;
+        _galleryFiles = files;
+        foreach (var c in SstvGallery.Children.OfType<Border>())
+            if (c.Child is Image { Source: Avalonia.Media.Imaging.Bitmap b }) b.Dispose();
+        SstvGallery.Children.Clear();
+        _lastSstvFile ??= files.FirstOrDefault();
+        foreach (var path in files)
+        {
+            Avalonia.Media.Imaging.Bitmap? bmp = null;
+            try
+            {
+                using var s = File.OpenRead(path);
+                bmp = Avalonia.Media.Imaging.Bitmap.DecodeToWidth(s, 240, Avalonia.Media.Imaging.BitmapInterpolationMode.HighQuality);
+            }
+            catch { }
+            var cell = new Border
+            {
+                Background = new SolidColorBrush(Color.Parse("#05070A")),
+                BorderBrush = new SolidColorBrush(Color.Parse("#2A3340")),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(3),
+                Margin = new Thickness(0, 0, 6, 6),
+                ClipToBounds = true,
+                Cursor = new Cursor(StandardCursorType.Hand),
+                Child = new Image { Source = bmp, Stretch = Stretch.Uniform },
+            };
+            var when = File.GetLastWriteTime(path);
+            ToolTip.SetTip(cell, $"{Path.GetFileName(path)}\nsalvata {when:dd/MM/yyyy HH:mm:ss}\nclic: apri l'immagine");
+            string p = path;
+            cell.Tapped += (_, _) => OpenSstv(p);
+            SstvGallery.Children.Add(cell);
+        }
+        SizeGallery();
+        ShowDecoderState();
+    }
+
+    /// <summary>Celle 4:3 alte un terzo del riquadro (o larghe un terzo, se il riquadro è stretto).</summary>
+    private void SizeGallery()
+    {
+        double h = LogPanel.Bounds.Height, w = LogPanel.Bounds.Width;
+        if (h <= 0 || w <= 0) return;
+        double ch = h / 3, cw = ch * 4 / 3;
+        if (3 * cw > w) { cw = w / 3; ch = cw * 3 / 4; }
+        SstvGallery.Width = 3 * cw;
+        SstvGallery.Height = 3 * ch;
+    }
+
+    // ---- parametri SSTV
+
+    private void ApplySstvParams(IAudioDecoder dec)
+    {
+        if (dec is not SstvDecoder s) return;
+        s.ForcedMode = SstvModes.ByName(_set.SstvMode);
+        s.Filter = Enum.TryParse<SstvFilter>(_set.SstvFilter, out var f) ? f : SstvFilter.Auto;
+        s.AutoSlant = _set.SstvSlant;
+    }
+
+    private void OnSstvParam(object? sender, RoutedEventArgs e)
+    {
+        if (_decUpdating || SstvModeBox is null) return;
+        _set.SstvMode = (SstvModeBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "";
+        _set.SstvFilter = (SstvFilterBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "Auto";
+        _set.SstvSlant = SstvSlantToggle.IsChecked == true;
+        if (_dec is { } d) ApplySstvParams(d);
+    }
+
+    private void OnSstvFinish(object? sender, RoutedEventArgs e) => (_dec as SstvDecoder)?.RequestFinish();
+
+    /// <summary>Etichette del riquadro: AX.25 (Da, A · via, Byte) o SSTV (Modo, Righe, SNR video).</summary>
+    private void PkLabels(bool sstv)
+    {
+        PkFromLabel.Text = sstv ? "Modo" : "Da";
+        PkToLabel.Text = sstv ? "Righe" : "A · via";
+        PkLenLabel.Text = sstv ? "SNR" : "Byte";
+        ToolTip.SetTip(PkLenLabel, sstv ? "SNR video: escursione nero-bianco (800 Hz) sul rumore di frequenza nei sincronismi" : null);
     }
 
     private void OpenSstv(string? path)
@@ -381,11 +531,25 @@ public partial class MainWindow
 
     private void ShowLastPacket(DecodedFrame f)
     {
-        PkTitle.Text = "ULTIMO PACCHETTO";
+        bool sstv = f.Decoder == DecoderCatalog.Sstv;
+        PkTitle.Text = sstv ? "ULTIMA IMMAGINE" : "ULTIMO PACCHETTO";
+        PkLabels(sstv);
         var body = f.Bytes.AsSpan(0, Math.Max(0, f.Bytes.Length - 2));
         PkTime.Text = (_set.UseLocalTime ? f.Utc.ToLocalTime() : f.Utc).ToString("HH:mm:ss");
         PkLen.Text = f.Bytes.Length.ToString(It);
-        if (Ax25.TryParse(body, out var src, out var dst, out var path, out _, out _, out _))
+        if (sstv)
+        {
+            // testo: "[Modo] L×A[ · R righe su A] · N s"
+            int e = f.Text.IndexOf(']');
+            PkFrom.Text = f.Text.StartsWith('[') && e > 1 ? f.Text[1..e] : "SSTV";
+            var rows = System.Text.RegularExpressions.Regex.Match(f.Text, @"(\d+) righe su (\d+)");
+            var size = System.Text.RegularExpressions.Regex.Match(f.Text, @"\d+×(\d+)");
+            PkTo.Text = rows.Success ? $"{rows.Groups[1].Value} su {rows.Groups[2].Value}"
+                      : size.Success ? $"{size.Groups[1].Value} su {size.Groups[1].Value}" : "—";
+            PkLen.Text = double.IsFinite(f.SnrDb) ? $"{f.SnrDb:0} dB" : "—";
+            PkInfo.Text = e > 0 ? f.Text[(e + 1)..].Trim() : f.Text;
+        }
+        else if (Ax25.TryParse(body, out var src, out var dst, out var path, out _, out _, out _))
         {
             PkFrom.Text = src;
             PkTo.Text = dst + (path.Count > 0 ? " · " + string.Join(",", path) : "");
@@ -412,7 +576,7 @@ public partial class MainWindow
             if (f.Decoder == DecoderCatalog.Sstv)
             {
                 // l'immagine in un file PNG (cartella sstv); nel registro di testo il nome del file
-                string dir = Path.Combine(PacketFolder, "sstv");
+                string dir = _set.SstvFolderPath;
                 Directory.CreateDirectory(dir);
                 string safe = System.Text.RegularExpressions.Regex.Replace(sat.Length > 0 ? sat : "sstv", @"[^\p{L}\p{N}-]+", "_").Trim('_');
                 string mode = f.Text.StartsWith('[') && f.Text.IndexOf(']') is > 1 and var e ? f.Text[1..e].Replace(' ', '_') : "SSTV";
@@ -420,8 +584,9 @@ public partial class MainWindow
                 File.WriteAllBytes(path, f.Bytes);
                 _sstvFiles[f] = path;
                 _lastSstvFile = path;
-                data = Path.GetFileName(path);
+                data = path;
                 ShowLastPacket(f);
+                RefreshGallery();
             }
             string line = string.Join('\t', f.Utc.ToString("yyyy-MM-dd HH:mm:ss'Z'", CultureInfo.InvariantCulture), sat, f.Decoder,
                                       double.IsFinite(f.SnrDb) ? f.SnrDb.ToString("0.0", CultureInfo.InvariantCulture) : "",
@@ -473,11 +638,17 @@ public partial class MainWindow
             msg = $"{name}: in attesa dell'SDR (tasto SDR in alto, poi START).";
         else
             msg = $"In ascolto: {name} su {(_set.DecoderInput == "SDR" ? "SDR" : _set.DecoderInput)}.\nI pacchetti compaiono qui e si registrano in {PacketFolder}.";
+        bool gallery = _logDecoder == DecoderCatalog.Sstv && name == DecoderCatalog.Sstv && ext < 0;
+        if (gallery && _set.DecoderActive && _decError.Length == 0 && !(_set.DecoderInput == "SDR" && _sdr is null))
+            msg = $"In ascolto: SSTV su {(_set.DecoderInput == "SDR" ? "SDR" : _set.DecoderInput)}.\nLe immagini ricevute compaiono qui in miniatura e si salvano in {_set.SstvFolderPath}.";
         DecoderEmpty.Text = msg;
-        DecoderEmpty.IsVisible = _packets.Count == 0 || ext >= 0;
-        DecoderLog.IsVisible = !(ext >= 0);
+        DecoderEmpty.IsVisible = gallery ? _galleryFiles.Count == 0 : _packets.Count == 0 || ext >= 0;
+        DecoderLog.IsVisible = !(ext >= 0) && !gallery;
+        SstvGallery.IsVisible = gallery;
         int bad = _decBadBase + (_dec?.Stats.BadFrames ?? 0);
-        DecoderCount.Text = $"{_decGood} {(_decGood == 1 ? "pacchetto" : "pacchetti")} · {bad} {(bad == 1 ? "scartato" : "scartati")}";
+        int good = _logDecoder.Length > 0 ? _allPackets.Count(r => r.Frame.Decoder == _logDecoder) : _decGood;
+        bool img = _logDecoder == DecoderCatalog.Sstv;
+        DecoderCount.Text = $"{good} {(img ? good == 1 ? "immagine" : "immagini" : good == 1 ? "pacchetto" : "pacchetti")} · {bad} {(bad == 1 ? "scartato" : "scartati")}";
         ToolTip.SetTip(DecoderToggle, $"Acceso: il decoder ascolta e registra i pacchetti (anche con la scheda chiusa)\n{DecoderCount.Text}");
     }
 
@@ -500,7 +671,9 @@ public partial class MainWindow
             DecSync.Foreground = locked ? Palette.Green : Palette.Dim;
             float lv = _dec.Stats.Level;
             DecLevel.Text = lv > 0 ? $"livello {20 * Math.Log10(lv):0} dB" : "nessun segnale";
-            DecSnr.Text = double.IsFinite(_decLastSnr) ? $"SNR ultimo pacchetto {_decLastSnr:0} dB" : "nessun pacchetto";
+            bool img = _dec is SstvDecoder;
+            DecSnr.Text = double.IsFinite(_decLastSnr) ? $"SNR {(img ? "ultima immagine" : "ultimo pacchetto")} {_decLastSnr:0} dB"
+                        : img ? "nessuna immagine" : "nessun pacchetto";
             if (_dec is IEyeSource a)
             {
                 var (v, p) = a.Eye();

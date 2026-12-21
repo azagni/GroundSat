@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.6.8 — 21/12/2026
+
+- SSTV, parametri di ricezione sopra l'immagine (come in MMSSTV): **Modo** (Auto dal VIS, oppure un modo
+  scelto a mano: l'immagine parte anche senza VIS, su 4 sincronismi alla cadenza di riga del modo, per
+  agganciare una trasmissione già cominciata), **Filtro** (Auto, Largo ±1500 Hz, Stretto ±1000 Hz, anche a
+  immagine in corso), **ANTI-SLANT** (correzione automatica dell'inclinazione, spegnibile) e **SALVA ORA**
+  (chiude e salva subito l'immagine in ricezione). Si ricordano fra una sessione e l'altra.
+- SSTV: un sincronismo vale solo se la frequenza al suo interno è ferma a 1200 Hz; nel rumore senza
+  segnale l'immagine non si allunga più con righe spurie dopo la fine della trasmissione.
+- Il registro a video mostra solo i pacchetti del decoder in uso (passando ad SSTV spariscono le righe
+  APRS, che tornano ripassando ad AX.25; il registro su disco resta completo); il contatore conta quelli
+  del decoder in uso, per l'SSTV «immagini».
+- SSTV: il riquadro dell'ultimo pacchetto diventa «Ultima immagine» con Modo, Righe e SNR al posto dei campi
+  AX.25 (Da, A · via, Byte); in ricezione anche i secondi trascorsi sulla durata del modo.
+- SSTV: le immagini si salvano in Immagini\GroundSat SSTV (prima nella cartella nascosta
+  AppData\Roaming\GroundSat\pacchetti\sstv), cartella modificabile in Impostazioni › App › Decoder.
+- SSTV: accanto all'immagine in arrivo, al posto del registro, le miniature delle ultime 9 immagini della
+  cartella (3 × 3, la più recente in alto a sinistra); clic su una miniatura per aprirla.
+- Riga dei comandi dell'SDR: al posto della didascalia solo la frequenza del cursore (in verde con il
+  satellite in vista; Doppler e dettagli nel suggerimento); selettore del modo più stretto; «Ampiezza»
+  diventa **Span**, «Fondo» diventa **Floor**; accanto ad AF, Contrasto e Floor il valore (0…100, dB di
+  gamma, dB sul rumore). Con la finestra stretta la riga si riduce a gradi misurando lo spazio (prima le
+  etichette, poi i cursori, infine i valori), senza soglie fisse.
+
 ## 0.6.7 — 21/12/2026
 
 - Decoder SSTV integrato, scritto da zero: PD50, PD90, PD120, PD160, PD180, PD240, PD290, Martin M1 e M2,

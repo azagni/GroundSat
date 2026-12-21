@@ -120,6 +120,7 @@ public partial class SettingsWindow : Window
             AppCmds[i].Text = settings.Apps[i].Command;
         }
         DecoderAutoTabBox.IsChecked = settings.DecoderAutoTab;
+        SstvFolderBox.Text = settings.SstvFolderPath;
         ShowCatHint();
         _syncing = false;
         _ready = true;
@@ -276,6 +277,16 @@ public partial class SettingsWindow : Window
         HamlibRigBox.SelectedItem = rigs.FirstOrDefault(r => r.Id == id) ?? rigs.FirstOrDefault(r => r.Id == 1);
     }
 
+    private async void OnSstvFolderBrowse(object? sender, RoutedEventArgs e)
+    {
+        var dirs = await StorageProvider.OpenFolderPickerAsync(new Avalonia.Platform.Storage.FolderPickerOpenOptions
+        {
+            Title = "Cartella delle immagini SSTV",
+            AllowMultiple = false,
+        });
+        if (dirs.Count > 0 && dirs[0].TryGetLocalPath() is string path) SstvFolderBox.Text = path;
+    }
+
     private void OnHamlibExeChanged(object? sender, RoutedEventArgs e) => LoadHamlibRigs();
 
     private async void OnHamlibBrowse(object? sender, RoutedEventArgs e)
@@ -410,6 +421,8 @@ public partial class SettingsWindow : Window
                                   .Select(i => new AppButton { Name = (AppNames[i].Text ?? "").Trim(), Command = (AppCmds[i].Text ?? "").Trim() })
                                   .ToList();
             _set.DecoderAutoTab = DecoderAutoTabBox.IsChecked == true;
+            string sf = (SstvFolderBox.Text ?? "").Trim();
+            _set.SstvFolder = string.Equals(sf, AppSettings.DefaultSstvFolder, StringComparison.OrdinalIgnoreCase) ? "" : sf;
             Close(true);
             return;
         }

@@ -2,7 +2,7 @@
 # Uso:  python tools/manuale_pdf.py
 # Serve: pip install markdown pymupdf; Microsoft Edge (stampa headless).
 # La copertina si stampa a parte (pagina senza margini) e si unisce davanti al testo.
-import os, re, subprocess, sys, tempfile, markdown, pymupdf
+import os, re, shutil, subprocess, sys, tempfile, time, markdown, pymupdf
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DOC = os.path.join(ROOT, "docs", "manuale")
@@ -50,6 +50,20 @@ h2#indice { break-before: avoid; }
 """
 
 
+def wait_pdf(path, seconds=60):
+    """Il processo lanciato può finire prima della stampa: aspetta che il PDF ci sia e si apra."""
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        try:
+            with pymupdf.open(path) as d:
+                if d.page_count > 0:
+                    return
+        except Exception:
+            pass
+        time.sleep(0.3)
+    sys.exit(f"Edge non ha scritto {path} in {seconds} s")
+
+
 def main():
     md = open(SRC, encoding="utf-8").read()
     body = markdown.markdown(md, extensions=["tables", "toc", "sane_lists", "attr_list"])
@@ -63,14 +77,21 @@ def main():
     head = f'<!DOCTYPE html><html lang="it"><head><meta charset="utf-8"><base href="{base}"><title>GroundSat — Manuale utente</title><style>{CSS}'
     parts = [(cover, "@page { margin: 0; @bottom-center { content: none; } }"), (text, "")]
     pdfs = []
+    # profilo a parte: con Edge già aperto sul profilo normale la stampa headless può uscire senza scrivere il PDF
+    profile = tempfile.mkdtemp(prefix="groundsat_edge_")
     for i, (content, extra) in enumerate(parts):
         html = f"{head}{extra}</style></head><body>{content}</body></html>"
         open(HTML, "w", encoding="utf-8").write(html)
         out = os.path.join(TMP, f"groundsat_manuale_{i}.pdf")
+        if os.path.exists(out):
+            os.remove(out)
         subprocess.run([edge, "--headless=new", "--disable-gpu", "--no-pdf-header-footer",
+                        f"--user-data-dir={profile}",
                         f"--print-to-pdf={out}", "file:///" + HTML.replace("\\", "/")],
                        check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        wait_pdf(out)
         pdfs.append(out)
+    shutil.rmtree(profile, ignore_errors=True)
     os.remove(HTML)
     doc = pymupdf.open(pdfs[0])
     if doc.page_count > 1:

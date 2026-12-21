@@ -8,7 +8,7 @@
 
 <p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e decodifica dei pacchetti in un'unica finestra</p>
 
-<p class="cop-ver">Versione 0.6.7 · dicembre 2026</p>
+<p class="cop-ver">Versione 0.6.8 · dicembre 2026</p>
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
@@ -406,13 +406,13 @@ hardware).
 
 | N. | Comando | Funzione |
 |---|---|---|
-| 1 | Didascalia | satellite, trasmettitore e modo; passandoci sopra i dettagli della sorgente |
+| 1 | Frequenza | frequenza del cursore in kHz (verde con il satellite in vista); passandoci sopra Doppler, trasmettitore, modo e dettagli della sorgente |
 | 2 | **Modo** | *Auto* usa il modo del trasmettitore SatNOGS; una scelta a mano (USB, LSB, CW, FM) vale per quel trasmettitore e si ricorda |
 | 3 | **DOPPLER** | acceso: il cursore segue il Doppler e il segnale resta sotto il cursore; spento: il cursore resta sulla nominale e la traccia scorre. Si ricorda per trasmettitore |
-| 4 | **Ampiezza** | 3, 6, 12, 24, 40, 100, 250, 500 kHz, 1 MHz o tutta la banda |
+| 4 | **Span** | larghezza della cascata: 3, 6, 12, 24, 40, 100, 250, 500 kHz, 1 MHz o tutta la banda; il valore a destra |
 | 5 | **RF** | guadagno della sorgente, passi 0–21 del preset scelto |
-| 6 | **AF** | volume dell'audio demodulato (a zero: muto) |
-| 7 | **Contrasto**, **Fondo** | *Contrasto*: gamma dei colori sopra il rumore, da 60 a 12 dB: a destra i segnali deboli spiccano. *Fondo* (subito a destra): livello del nero rispetto al rumore, da −10 a +20 dB; a destra il fondo si scurisce, utile quando con molto contrasto il rumore diventa un tappeto chiaro. Doppio clic: zero |
+| 6 | **AF** | volume dell'audio demodulato, 0…100 a destra del cursore (a zero: muto) |
+| 7 | **Contrasto**, **Floor** | *Contrasto*: gamma dei colori sopra il rumore, da 60 a 12 dB (il valore a destra: meno dB, più contrasto); a destra i segnali deboli spiccano. *Floor*: livello del nero rispetto al rumore, da −10 a +20 dB (il valore a destra); a destra il fondo si scurisce, utile quando con molto contrasto il rumore diventa un tappeto chiaro. Doppio clic: zero |
 | 8 | **Clock** | correzione dell'errore dell'oscillatore dell'SDR in ppm (vedi sotto) |
 | 9 | **START / STOP** | avvia e ferma la ricezione |
 | 10 | Scala | frequenze assolute in MHz |
@@ -428,11 +428,13 @@ radio).
 solo quando il cursore si avvicina al bordo; così la cascata non si sfasa.
 
 **Livello automatico.** Il colore del rumore si regola da solo (20° percentile della riga, media
-lenta): con *Contrasto* si sceglie quanto spazio dare ai segnali sopra il rumore, con *Fondo* quanto
+lenta): con *Contrasto* si sceglie quanto spazio dare ai segnali sopra il rumore, con *Floor* quanto
 scuro resta il rumore. Il fondo cambia sulle righe nuove: quelle già disegnate restano come sono.
 
-**Etichette compatte.** Se la finestra è stretta, le scritte Modo, Ampiezza, RF, AF, Contrasto, Fondo e
-Clock spariscono e restano come suggerimenti al passaggio del mouse; i comandi restano tutti.
+**Etichette compatte.** Se la finestra è stretta la riga si riduce a gradi, misurando lo spazio: prima
+spariscono le scritte Modo, Span, RF, AF, Contrasto, Floor e Clock (restano come suggerimenti al
+passaggio del mouse), poi si accorciano i cursori, infine spariscono i valori di AF, Contrasto e Floor
+(restano nei suggerimenti); i comandi restano tutti.
 
 ### Correzione del clock (ppm)
 
@@ -598,16 +600,33 @@ dal discriminatore stretto (3,5 dB di rumore in meno, a scapito di un po' di det
 cerca il fronte del sincronismo a 1200 Hz; una retta ai minimi quadrati sui fronti trovati dà fase e
 periodo reali delle righe: corregge l'inclinazione dovuta al clock del trasmettitore (provato con
 ±500 ppm) e copre i sincronismi persi nel rumore. Ogni pixel è la media della frequenza nel suo
-intervallo. L'immagine si disegna riga per riga **a sinistra del registro**, mentre il riquadro
-dell'ultimo pacchetto diventa **IN RICEZIONE · PD120** con le righe ricevute e l'SNR video; il riquadro
+intervallo. L'immagine si disegna riga per riga **a sinistra**, mentre il riquadro
+dell'ultimo pacchetto diventa **IN RICEZIONE · PD120**, con **Modo**, **Righe** ricevute, **SNR** video e secondi
+trascorsi (a immagine finita **ULTIMA IMMAGINE**, con gli stessi campi al posto di Da, A · via e Byte dell'AX.25); il riquadro
 SEGNALE mostra la frequenza istantanea (1100…2300 Hz dal basso in alto). Finita l'immagine la si
-ridisegna con la retta finale e la si salva in PNG nella cartella `pacchetti\sstv` (nome con data e ora
-UTC, satellite e modo); nel registro compare una riga come `[PD120] 640×496 · 126 s`, con l'SNR video
-(escursione nero-bianco di 800 Hz sul rumore di frequenza nei sincronismi; 40 dB con un segnale
-pulito). Un clic sull'immagine, o un doppio clic sulla riga, apre il PNG. Se il segnale si perde per 20
-righe l'immagine si chiude con le righe ricevute (almeno 16). Serve il VIS: un'immagine presa a metà non
-si decodifica. Misure in PD120 con rumore bianco: PSNR 19 dB con 15 dB di SNR in 3 kHz, 14,5 dB con
+ridisegna con la retta finale e la si salva in PNG nella cartella **Immagini\GroundSat SSTV**
+(modificabile in Impostazioni › App › Decoder › Immagini SSTV), con nome `AAAA-MM-GG_hhmmss_satellite_modo.png`
+(data e ora UTC della fine ricezione); il registro di testo dei pacchetti ne annota il percorso. Al posto
+del registro, accanto all'immagine in arrivo, ci sono le **miniature delle ultime 9 immagini** della
+cartella (3 × 3, la più recente in alto a sinistra, anche di sessioni precedenti). SNR video: escursione
+nero-bianco di 800 Hz sul rumore di frequenza nei sincronismi (40 dB con un segnale pulito). Un clic su
+una miniatura apre quel PNG, un clic sull'immagine grande l'ultimo salvato. Se il segnale si perde per 20
+righe l'immagine si chiude con le righe ricevute (almeno 16). Misure in PD120 con rumore bianco: PSNR 19 dB con 15 dB di SNR in 3 kHz, 14,5 dB con
 10 dB (immagine ancora leggibile).
+
+**Parametri SSTV.** Con il decoder SSTV, sopra l'immagine c'è una barra di parametri, sul modello di
+MMSSTV; le scelte si ricordano.
+
+| Parametro | Effetto |
+|---|---|
+| **Modo** | **Auto (VIS)**: il modo si legge dal VIS all'inizio della trasmissione, e senza VIS non parte nulla. Con un **modo scelto a mano** l'immagine parte anche senza VIS, appena arrivano 4 sincronismi consecutivi alla cadenza di riga di quel modo: serve per agganciare una trasmissione già cominciata (le righe prima sono perse; l'immagine salvata ha solo quelle ricevute). Un VIS ricevuto vale comunque. Per la ISS conviene **PD120** (o PD180 quando l'evento lo annuncia) |
+| **Filtro** | Da quale discriminatore si leggono i pixel. **Largo** (±1500 Hz): tutto il dettaglio, per segnali forti. **Stretto** (±1000 Hz): 3,5 dB di rumore in meno, un po' meno nitido. **Auto**: stretto se l'SNR video misurato all'inizio dell'immagine è sotto 28 dB. Si può cambiare a immagine in corso: le righe successive usano il nuovo filtro |
+| **ANTI-SLANT** | Acceso (verde): il periodo di riga si misura sui sincronismi e l'immagine resta dritta anche con il clock del trasmettitore fuori di qualche centinaio di ppm. Spento: periodo nominale del modo (a 500 ppm un'immagine PD120 esce storta e illeggibile) |
+| **SALVA ORA** | Chiude subito l'immagine in ricezione e la salva con le righe arrivate (almeno 16), per esempio quando il satellite sta per tramontare |
+
+Il registro a video mostra solo le righe del decoder in uso: passando ad SSTV il registro lascia il
+posto alle miniature, e le righe APRS tornano ripassando ad AX.25 (il registro su disco le ha tutte); il
+contatore in alto a destra conta le immagini.
 
 **Satellite di prova APRS 144.800.** Nell'elenco dei satelliti c'è **APRS 144.800 (prova)**, NORAD
 330144: un satellite geostazionario fittizio, rifatto a ogni avvio sopra la longitudine del QTH (circa
@@ -787,7 +806,7 @@ Al primo avvio senza copia propria dei trasmettitori, GroundSat usa quella di Sk
 | TLE vecchi | *Impostazioni › Satelliti › Aggiorna TLE*; senza rete si usa la copia locale |
 | Decoder: «Auto · nessuno» | per il modo del trasmettitore non c'è ancora un decoder integrato: sceglierne uno a mano o usare un programma esterno |
 | G3RUH 9600 dalla scheda audio: nessun pacchetto | serve l'uscita dati 9600 della radio (discriminatore senza deenfasi), non quella dell'altoparlante; la radio in FM larga |
-| SSTV: nessuna immagine | serve il VIS all'inizio: un'immagine presa a metà non si decodifica; dalla scheda audio la radio in FM con l'audio non filtrato (niente filtri stretti o deenfasi esagerata) |
+| SSTV: nessuna immagine | in Auto serve il VIS all'inizio: per un'immagine presa a metà scegliere il modo a mano (Modo › PD120 per la ISS); dalla scheda audio la radio in FM con l'audio non filtrato (niente filtri stretti o deenfasi esagerata) |
 | CW dalla scheda audio: niente testo | la nota deve stare fra 400 e 1400 Hz (pitch della radio); il riquadro SEGNALE dice se la nota è agganciata |
 | BPSK 1200 dalla scheda audio: nessun pacchetto | la radio in USB, il segnale fra circa 700 e 2300 Hz d'audio; per la FUNcube serve il segnale continuo per almeno 5 s (una trama intera) |
 | Decoder acceso ma nessun pacchetto | controllare che la cascata SDR sia aperta (ingresso SDR) e che DOPPLER sia acceso; con la scheda audio, il livello d'ingresso (accanto al diagramma a occhio) |

@@ -23,6 +23,17 @@ public sealed class SstvImage(SstvMode mode, DateTime startUtc)
     public bool Done { get; internal set; }
 }
 
+/// <summary>Da quale discriminatore si leggono i pixel.</summary>
+public enum SstvFilter
+{
+    /// <summary>Dall'SNR video misurato all'inizio dell'immagine (sotto 28 dB lo stretto).</summary>
+    Auto,
+    /// <summary>±1500 Hz: tutto il dettaglio, per segnali forti.</summary>
+    Wide,
+    /// <summary>±1000 Hz: 3,5 dB di rumore in meno, un po' meno dettaglio.</summary>
+    Narrow,
+}
+
 /// <summary>Decoder che produce un'immagine (l'interfaccia la mostra mentre arriva).</summary>
 public interface IImageSource
 {
@@ -45,6 +56,9 @@ public interface IImageSource
 /// <item>finita l'immagine, la si ridisegna tutta con la retta finale e la si pubblica in PNG.</item>
 /// </list>
 /// Senza sincronismi per 20 righe (segnale perso) l'immagine si chiude con le righe ricevute.
+/// Con un modo scelto a mano (<see cref="ForcedMode"/>) l'immagine parte anche senza VIS: bastano 4
+/// sincronismi consecutivi alla cadenza di riga di quel modo, come quando si aggancia una trasmissione già
+/// cominciata.
 /// </summary>
 public sealed class SstvDecoder : IAudioDecoder, IImageSource, IScopeSource
 {
@@ -63,7 +77,11 @@ public sealed class SstvDecoder : IAudioDecoder, IImageSource, IScopeSource
     // frequenza istantanea: somme cumulative (indice assoluto del campione − _base) di f, f² e di f < 1350 Hz
     // dal discriminatore largo, e di f da quello stretto
     private readonly List<double> _cf = [0], _cf2 = [0], _cs = [0], _cfn = [0];
-    private List<double> _pix;                                     // la traccia da cui si leggono i pixel
+    private bool _autoNarrow;                                      // Auto: segnale debole, pixel dallo stretto
+    private List<double> Pix => Filter == SstvFilter.Narrow || (Filter == SstvFilter.Auto && _autoNarrow) ? _cfn : _cf;
+    private int _syncTick;
+    private long _syncStartAfter;                                  // la partenza sui sincronismi guarda solo dopo
+    private volatile bool _finishReq;
     private long _base;
     private long N => _base + _cf.Count - 1;                     // campioni elaborati
     private readonly float[] _scope = new float[1024];
@@ -93,6 +111,18 @@ public sealed class SstvDecoder : IAudioDecoder, IImageSource, IScopeSource
     /// <summary>SNR video stimato sul leader dell'ultimo VIS (dB): escursione nero-bianco sul rumore di frequenza.</summary>
     public double VisSnrDb { get; private set; } = double.NaN;
 
+    /// <summary>
+    /// Modo scelto a mano (null: solo dal VIS). Con un modo scelto l'immagine parte anche senza VIS, su 4
+    /// sincronismi consecutivi alla cadenza di riga del modo; un VIS ricevuto vale comunque.
+    /// </summary>
+    public SstvMode? ForcedMode { get; set; }
+    /// <summary>Da quale discriminatore si leggono i pixel; si può cambiare anche a immagine in corso.</summary>
+    public SstvFilter Filter { get; set; }
+    /// <summary>Correzione automatica dell'inclinazione (periodo di riga dai sincronismi); spenta, periodo nominale.</summary>
+    public bool AutoSlant { get; set; } = true;
+    /// <summary>Chiude subito l'immagine in corso e la pubblica (se ha almeno 16 righe).</summary>
+    public void RequestFinish() => _finishReq = true;
+
     public SstvDecoder(double sampleRate, string name = DecoderCatalog.Sstv)
     {
         _fs = sampleRate;
@@ -105,7 +135,6 @@ public sealed class SstvDecoder : IAudioDecoder, IImageSource, IScopeSource
         int n = ((int)(_fs2 / NarrowHz * 3)) | 1;
         _wide = new Discriminator(Decimator.LowPass(n, WideHz / _fs2), _fs2);
         _narrow = new Discriminator(Decimator.LowPass(n, NarrowHz / _fs2), _fs2);
-        _pix = _cf;
     }
 
     /// <summary>Passa-basso complesso e discriminatore a quadratura (arg z[n]·z*[n−1]), in Hz.</summary>
@@ -167,9 +196,27 @@ public sealed class SstvDecoder : IAudioDecoder, IImageSource, IScopeSource
             _scope[_spos] = (float)((f - Center) / 1200);
             _spos = (_spos + 1) & (_scope.Length - 1);
         }
+        if (_finishReq)
+        {
+            _finishReq = false;
+            if (_img is not null)
+            {
+                // il resto della stessa trasmissione non deve riaprire un'immagine sui sincronismi (modo scelto a
+                // mano): la partenza sui sincronismi riprende dopo la sua fine prevista (un VIS vale subito)
+                var m = _mode!;
+                double rest = Ms((m.Lines - _next + 2) * m.LineMs);
+                Finish();
+                _syncStartAfter = N + (long)rest;
+            }
+        }
         if (++_visTick >= (int)Ms(1)) { _visTick = 0; CheckVis(); }
         if (_img is not null) Lines();
-        else if (_cf.Count > Ms(20000)) Trim((long)Ms(3000));
+        else
+        {
+            var fm = ForcedMode;
+            if (fm is not null && ++_syncTick >= (int)Ms(50)) { _syncTick = 0; CheckSyncStart(fm); }
+            if (_cf.Count > Ms(20000)) Trim((long)Ms(3000 + (fm is null ? 0 : 5 * fm.LineMs)));
+        }
     }
 
     /// <summary>Tiene solo gli ultimi <paramref name="keep"/> campioni (fra un'immagine e l'altra).</summary>
@@ -258,16 +305,70 @@ public sealed class SstvDecoder : IAudioDecoder, IImageSource, IScopeSource
 
     private void Begin(SstvMode mode, double visEnd)
     {
-        if (_img is not null) Finish();                            // un nuovo VIS chiude l'immagine in corso
-        _mode = mode;
-        _img = new SstvImage(mode, DateTime.UtcNow);
-        _imgStart = visEnd;
         // rumore di frequenza sul secondo leader (1900 Hz): con un segnale debole i pixel dal discriminatore stretto
         var lead = Stat(visEnd - Ms(300 + 280), visEnd - Ms(300 + 20));
-        VisSnrDb = 20 * Math.Log10(800 / Math.Max(lead.Std, 1e-3));
-        _pix = VisSnrDb < NarrowBelowDb ? _cfn : _cf;
+        Start(mode, visEnd, visEnd + Ms(mode.FirstSyncMs), 20 * Math.Log10(800 / Math.Max(lead.Std, 1e-3)));
+    }
+
+    /// <summary>
+    /// Modo scelto a mano, nessuna immagine in corso: 4 sincronismi consecutivi alla cadenza di riga del modo,
+    /// l'ultimo appena finito? Se sì l'immagine parte dal primo dei quattro (le righe prima sono perse).
+    /// </summary>
+    private void CheckSyncStart(SstvMode m)
+    {
+        const int K = 4;
+        double line = Ms(m.LineMs), len = Ms(m.SyncMs), pre = Math.Min(len, Ms(5));
+        double end = N - len - 2;                                   // ultimo fronte con il sincronismo tutto arrivato
+        if (end - line - (K - 1) * line - pre < Math.Max(_base, _syncStartAfter)) return;
+        double best = double.NegativeInfinity, bp = 0;
+        for (double p = end - line; p <= end; p += 2)
+        {
+            double tot = 0;
+            int k = 0;
+            for (; k < K; k++)
+            {
+                double t = p - k * line, inside = Mean(_cs, t, t + len), sc = inside - Mean(_cs, t - pre, t);
+                if (inside < 0.6 || sc < 0.35 || !Steady(t, len)) break;
+                tot += sc;
+            }
+            if (k == K && tot > best) { best = tot; bp = p; }
+        }
+        if (double.IsNegativeInfinity(best)) return;
+        // ogni fronte affinato da solo (±2 ms): il clock del trasmettitore li sposta un poco
+        var pos = new List<double>();
+        double noise = 0;
+        for (int k = K - 1; k >= 0; k--)
+        {
+            double c = bp - k * line, sb = double.NegativeInfinity, sp = c;
+            for (double p = c - Ms(2); p <= c + Ms(2); p += 1)
+            {
+                double sc = Mean(_cs, p, p + len) - Mean(_cs, p - pre, p);
+                if (sc > sb) { sb = sc; sp = p; }
+            }
+            pos.Add(sp);
+            var st = Stat(sp + len * 0.2, sp + len * 0.8);
+            noise += st.Std * st.Std;
+        }
+        double sigma = Math.Sqrt(noise / K);
+        Start(m, pos[0] - Ms(m.FirstSyncMs), pos[0], 20 * Math.Log10(800 / Math.Max(sigma, 1e-3)));
+        for (int k = 0; k < K; k++) _syncs.Add((k, pos[k]));
+        _lastFound = K - 1;
+        _noiseAcc = noise;
+        _noiseN = K;
+        Fit();
+    }
+
+    /// <summary>Apre un'immagine: <paramref name="firstSync"/> è il fronte del sincronismo della riga 0.</summary>
+    private void Start(SstvMode mode, double imgStart, double firstSync, double snrDb)
+    {
+        if (_img is not null) Finish();                            // un nuovo VIS chiude l'immagine in corso
+        _mode = mode;
+        _img = new SstvImage(mode, DateTime.UtcNow.AddSeconds(-(N - imgStart) / _fs2));
+        _imgStart = imgStart;
+        VisSnrDb = snrDb;
+        _autoNarrow = VisSnrDb < NarrowBelowDb;
         Image = _img;
-        _a = visEnd + Ms(mode.FirstSyncMs);
+        _a = firstSync;
         _b = Ms(mode.LineMs);
         _syncs.Clear();
         _next = 0;
@@ -310,7 +411,7 @@ public sealed class SstvDecoder : IAudioDecoder, IImageSource, IScopeSource
             if (score > best) { best = score; bp = p; }
         }
         double inS = Mean(_cs, bp, bp + len);
-        if (inS < 0.6 || best < 0.35) return;
+        if (inS < 0.6 || best < 0.35 || !Steady(bp, len)) return;
         // con la retta già agganciata, un fronte lontano più di 2 ms dal previsto è rumore
         if (_syncs.Count >= 6 && Math.Abs(bp - exp) > Ms(2)) return;
         // affinamento al campione frazionario: centro del tratto in cui il punteggio resta entro il 5 % del massimo
@@ -325,6 +426,18 @@ public sealed class SstvDecoder : IAudioDecoder, IImageSource, IScopeSource
         _noiseN++;
         Fit();
     }
+
+    /// <summary>
+    /// Dentro il sincronismo la frequenza è ferma a 1200 Hz (scarto sotto 300 Hz): il rumore senza segnale,
+    /// che il discriminatore sparge su tutta la banda, scende sotto 1350 Hz quasi metà del tempo ma non è fermo.
+    /// </summary>
+    private bool Steady(double p, double len)
+    {
+        var s = Stat(p + len * 0.15, p + len * 0.85);
+        return s.Std < SyncMaxStdHz && Math.Abs(s.Mean - 1200) < 200;
+    }
+
+    internal const double SyncMaxStdHz = 300;
 
     /// <summary>Retta ai minimi quadrati sui fronti trovati; due passate, la seconda senza gli scarti oltre 3 ms.</summary>
     private void Fit()
@@ -341,7 +454,7 @@ public sealed class SstvDecoder : IAudioDecoder, IImageSource, IScopeSource
             double sxx = p.Sum(x => (x.K - mk) * (x.K - mk));
             if (sxx < 1e-9) return;
             double b = p.Sum(x => (x.K - mk) * (x.Pos - mp)) / sxx;
-            if (Math.Abs(b / nominal - 1) > 0.01) b = nominal;      // più dell'1 %: non è un clock, sono errori
+            if (Math.Abs(b / nominal - 1) > 0.01 || !AutoSlant) b = nominal;   // più dell'1 %: non è un clock, sono errori
             double a = mp - b * mk;
             if (pass == 0)
             {
@@ -358,7 +471,7 @@ public sealed class SstvDecoder : IAudioDecoder, IImageSource, IScopeSource
     private float Px(double t0, double t1)
     {
         if (t1 - t0 < 1) { double c = (t0 + t1) / 2; t0 = c - 0.5; t1 = c + 0.5; }
-        return (float)SstvModes.Level(Mean(_pix, t0, t1));
+        return (float)SstvModes.Level(Mean(Pix, t0, t1));
     }
 
     /// <summary>Legge i canali della riga trasmessa <paramref name="k"/> e disegna le sue righe d'immagine.</summary>
@@ -459,6 +572,7 @@ public sealed class SstvDecoder : IAudioDecoder, IImageSource, IScopeSource
         img.Touch();
         _img = null;
         _lumas.Clear();
+        _syncStartAfter = N;
         Stats.Locked = false;
         if (rows < 16) return;
         // SNR video: escursione nero-bianco (800 Hz) sulla deviazione standard della frequenza nei sincronismi

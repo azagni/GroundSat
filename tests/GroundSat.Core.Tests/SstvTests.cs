@@ -23,12 +23,18 @@ public class SstvTests(ITestOutputHelper log)
         return r;
     }
 
-    private static (List<DecodedFrame> Frames, SstvDecoder Dec) Decode(float[] y, double fs = 48000)
+    private static (List<DecodedFrame> Frames, SstvDecoder Dec) Decode(float[] y, double fs = 48000,
+                                                                      Action<SstvDecoder>? setup = null, Action<SstvDecoder, int>? step = null)
     {
         var dec = new SstvDecoder(fs);
+        setup?.Invoke(dec);
         var got = new List<DecodedFrame>();
         dec.Frame += got.Add;
-        for (int i = 0; i < y.Length; i += 960) dec.Process(y.AsSpan(i, Math.Min(960, y.Length - i)));
+        for (int i = 0; i < y.Length; i += 960)
+        {
+            step?.Invoke(dec, i);
+            dec.Process(y.AsSpan(i, Math.Min(960, y.Length - i)));
+        }
         return (got, dec);
     }
 
@@ -193,6 +199,114 @@ public class SstvTests(ITestOutputHelper log)
         log.WriteLine(got[0].Text);
         Assert.InRange(dec.Image!.Rows, m.Height / 2 - 6, m.Height / 2 + 2);
         Assert.InRange(Psnr(refImg, dec.Image.Rgb, m.Width, m.Height, dec.Image.Rows - 2), 25, 99);   // l'ultima riga è tagliata a metà
+    }
+
+    /// <summary>
+    /// Modo scelto a mano, ricezione presa a metà (niente VIS, primo 30 % dell'immagine perso): l'immagine
+    /// parte dai sincronismi e le righe ricevute sono quelle giuste.
+    /// </summary>
+    [Theory]
+    [InlineData("PD120", 27)]
+    [InlineData("Martin M1", 28)]
+    [InlineData("Scottie S1", 28)]
+    [InlineData("Robot 36", 21)]
+    public void Forced_NoVis_Midway(string name, double minPsnr)
+    {
+        var m = SstvModes.ByName(name)!;
+        var card = SstvEncoder.TestCard(m.Width, m.Height);
+        var refImg = Reference(m, card);
+        var y = SstvEncoder.Audio(m, card, 48000, tailSec: 0);
+        int from = (int)(48000 * (0.5 + 0.91 + 0.3 * m.Seconds));
+        var z = new float[y.Length - from + (int)(48000 * (40 * m.LineMs / 1000 + 2))];
+        Array.Copy(y, from, z, 0, y.Length - from);
+        var (got, dec) = Decode(Noisy(z, 30, 48000, 7), setup: d => d.ForcedMode = m);
+        log.WriteLine($"immagine: {(dec.Image is { } im ? $"{im.Rows} righe, finita {im.Done}" : "nessuna")}");
+        Assert.Single(got);
+        log.WriteLine(got[0].Text);
+        var img = dec.Image!;
+        int per = m.Color == SstvColor.Pd ? 2 : 1;
+        Assert.InRange(img.Rows, (int)(0.7 * m.Height) - 6 * per, (int)(0.7 * m.Height) + 2 * per);
+        // le righe ricevute sono le ultime dell'immagine: confronto con la parte bassa del riferimento
+        int skip = 2 * per, off = m.Height - img.Rows, w = m.Width;
+        int n = img.Rows - skip;
+        var a = new byte[3 * w * n];
+        var b = new byte[3 * w * n];
+        Array.Copy(refImg, 3 * w * (off + skip), a, 0, a.Length);
+        Array.Copy(img.Rgb, 3 * w * skip, b, 0, b.Length);
+        double psnr = Psnr(a, b, w, n);
+        log.WriteLine($"{name}: {img.Rows} righe, PSNR {psnr:0.0} dB");
+        Assert.InRange(psnr, minPsnr, 99);
+    }
+
+    /// <summary>Senza modo scelto, la stessa ricezione presa a metà non dà nulla (serve il VIS).</summary>
+    [Fact]
+    public void NotForced_NoVis_Nothing()
+    {
+        var m = SstvModes.ByName("PD120")!;
+        var y = SstvEncoder.Audio(m, SstvEncoder.TestCard(m.Width, m.Height), 48000);
+        int from = (int)(48000 * (0.5 + 0.91 + 0.3 * m.Seconds));
+        var (got, dec) = Decode(y[from..]);
+        Assert.Empty(got);
+        Assert.Null(dec.Image);
+    }
+
+    /// <summary>Modo scelto a mano e solo rumore: nessuna falsa partenza sui sincronismi.</summary>
+    [Theory]
+    [InlineData("Robot 36")]
+    [InlineData("Martin M1")]
+    [InlineData("PD120")]
+    public void Forced_NoiseOnly_Nothing(string name)
+    {
+        var rnd = new Random(8);
+        var y = new float[48000 * 60];
+        for (int i = 0; i < y.Length; i++) y[i] = (float)(0.1 * Gauss(rnd));
+        var (got, dec) = Decode(y, setup: d => d.ForcedMode = SstvModes.ByName(name));
+        Assert.Empty(got);
+        Assert.Null(dec.Image);
+    }
+
+    /// <summary>Correzione dell'inclinazione spenta: a +500 ppm l'immagine peggiora molto (la correzione serve).</summary>
+    [Fact]
+    public void Slant_Off_Worse()
+    {
+        var m = SstvModes.ByName("PD120")!;
+        var card = SstvEncoder.TestCard(m.Width, m.Height);
+        var refImg = Reference(m, card);
+        var y = SstvEncoder.Audio(m, card, 48000, clockPpm: 500);
+        double on = Psnr(refImg, Decode(y).Dec.Image!.Rgb, m.Width, m.Height);
+        double off = Psnr(refImg, Decode(y, setup: d => d.AutoSlant = false).Dec.Image!.Rgb, m.Width, m.Height);
+        log.WriteLine($"+500 ppm: correzione {on:0.0} dB, senza {off:0.0} dB");
+        Assert.InRange(on, 28, 99);
+        Assert.True(off < on - 5);
+    }
+
+    /// <summary>FINE a metà immagine: l'immagine si chiude subito e si pubblica con le righe arrivate.</summary>
+    [Fact]
+    public void RequestFinish_Midway()
+    {
+        var m = SstvModes.ByName("PD120")!;
+        var y = SstvEncoder.Audio(m, SstvEncoder.TestCard(m.Width, m.Height), 48000);
+        int at = (int)(48000 * (0.5 + 0.91 + m.Seconds / 2));
+        bool asked = false;
+        var (got, dec) = Decode(y, step: (d, i) => { if (!asked && i >= at) { asked = true; d.RequestFinish(); } });
+        Assert.Single(got);
+        log.WriteLine(got[0].Text);
+        Assert.InRange(dec.Image!.Rows, m.Height / 2 - 12, m.Height / 2 + 2);
+    }
+
+    /// <summary>SALVA ORA con un modo scelto a mano: il resto della stessa trasmissione non riapre un'immagine.</summary>
+    [Fact]
+    public void RequestFinish_Forced_NoRestart()
+    {
+        var m = SstvModes.ByName("Robot 36")!;
+        var y = SstvEncoder.Audio(m, SstvEncoder.TestCard(m.Width, m.Height), 48000);
+        int at = (int)(48000 * (0.5 + 0.91 + m.Seconds / 2));
+        bool asked = false;
+        var (got, dec) = Decode(y, setup: d => d.ForcedMode = m,
+                                step: (d, i) => { if (!asked && i >= at) { asked = true; d.RequestFinish(); } });
+        foreach (var f in got) log.WriteLine(f.Text);
+        Assert.Single(got);
+        Assert.True(dec.Image!.Done);
     }
 
     [Fact]
