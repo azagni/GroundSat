@@ -56,6 +56,11 @@ public sealed class WaterfallView : Control
     public double SpanHz { get; set; } = 48000;
     /// <summary>Gamma dinamica dei colori sopra il rumore (dB).</summary>
     public double RangeDb { get; set; } = 50;
+    /// <summary>
+    /// Spostamento del livello del nero (dB) rispetto a quello automatico: positivo, il rumore di fondo si
+    /// scurisce; negativo, si schiarisce. Vale per le righe nuove e per lo spettro.
+    /// </summary>
+    public double FloorOffsetDb { get; set; }
     /// <summary>Scala in kHz relativi al centro (zoom) invece che in MHz assoluti.</summary>
     public bool RelativeScale { get; set; }
     /// <summary>Spettro dell'ultima riga sopra la cascata (spento: solo cascata e scala).</summary>
@@ -123,7 +128,7 @@ public sealed class WaterfallView : Control
         double p20 = tmp[n / 5];
         _floor = double.IsNaN(_floor) ? p20 : 0.97 * _floor + 0.03 * p20;
         // il rumore sta sempre al 12% della scala, così con poco contrasto non diventa un tappeto chiaro
-        double lo = _floor - 0.12 * RangeDb, k = (Palette.Length - 1) / RangeDb;
+        double lo = _floor - 0.12 * RangeDb + FloorOffsetDb, k = (Palette.Length - 1) / RangeDb;
         for (int c = 0; c < Cols; c++)
         {
             // più righe FFT per colonna: si tiene il massimo, così le portanti strette non spariscono
@@ -173,7 +178,7 @@ public sealed class WaterfallView : Control
         // ---- spettro: livelli a 10 dB, stessa scala della cascata
         if (ShowSpectrum && !double.IsNaN(_floor))
         {
-            double lo = _floor - 0.12 * RangeDb, hi = lo + RangeDb + 12;
+            double lo = _floor - 0.12 * RangeDb + FloorOffsetDb, hi = lo + RangeDb + 12;
             for (double d = Math.Ceiling(lo / 10) * 10; d < hi; d += 10)
             {
                 double y = Math.Round(wfY - (d - lo) / (hi - lo) * specH) + 0.5;

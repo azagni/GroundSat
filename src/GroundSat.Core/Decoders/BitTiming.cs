@@ -22,6 +22,8 @@ internal sealed class ClockSlicer(double step, float threshold = 0, double locke
     public bool Locked { get; private set; }
     /// <summary>Livello deciso (0/1) a ogni istante di lettura.</summary>
     public event Action<int>? Bit;
+    /// <summary>Valore all'istante di lettura (per le decisioni soffici), insieme a <see cref="Bit"/>.</summary>
+    public event Action<float>? Soft;
 
     /// <summary>
     /// SNR dell'occhio (dB) negli ultimi ~50 bit: (semidistanza fra i livelli medi + e −)² sulla varianza
@@ -64,6 +66,7 @@ internal sealed class ClockSlicer(double step, float threshold = 0, double locke
             if (v > 0) { _mp += (v - _mp) * k; _mp2 += (v * v - _mp2) * k; }
             else { _mn += (v - _mn) * k; _mn2 += (v * v - _mn2) * k; }
             Bit?.Invoke(v > 0 ? 1 : 0);
+            Soft?.Invoke(v);
         }
         _prev = d;
     }
@@ -102,7 +105,7 @@ internal sealed class FramePublisher(string decoder, DecoderStats stats)
 
     public event Action<DecodedFrame>? Frame;
 
-    public void Publish(byte[] frame, bool ok, bool countBad, double snrDb)
+    public void Publish(byte[] frame, bool ok, bool countBad, double snrDb, string? text = null)
     {
         var now = DateTime.UtcNow;
         if (!ok)
@@ -116,6 +119,6 @@ internal sealed class FramePublisher(string decoder, DecoderStats stats)
         if (_recent.ContainsKey(key)) return;
         _recent[key] = now;
         stats.Good(now);
-        Frame?.Invoke(new DecodedFrame(now, true, decoder, frame, Ax25.ToText(frame), snrDb));
+        Frame?.Invoke(new DecodedFrame(now, true, decoder, frame, text ?? Ax25.ToText(frame), snrDb));
     }
 }

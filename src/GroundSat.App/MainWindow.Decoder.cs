@@ -90,7 +90,7 @@ public partial class MainWindow
 
     /// <summary>Scelta per il trasmettitore: "" automatico, il nome di un decoder, "ext:N" un programma esterno.</summary>
     private string DecoderTag(Transmitter? tx) =>
-        tx is not null && _set.DecoderByTx.TryGetValue(tx.Uuid, out var t) ? t : "";
+        tx is not null && _set.DecoderByTx.TryGetValue(tx.Uuid, out var t) ? DecoderCatalog.Normalize(t) : "";
 
     private string EffectiveDecoder(Transmitter? tx)
     {
@@ -403,16 +403,32 @@ public partial class MainWindow
         return (null, false);
     }
 
-    /// <summary>Per la sorgente simulata: sei trame AX.25 BPSK 1200 ogni 5 s, portante soppressa fra l'una e l'altra.</summary>
+    /// <summary>
+    /// Per la sorgente simulata, 30 s ripetuti: prima la telemetria FUNcube, tre trame AO-40 FEC di seguito in
+    /// DBPSK continua (13 s), poi tre trame AX.25 BPSK 1200 ogni 5 s con la portante spenta fra l'una e l'altra.
+    /// </summary>
     private static float[] SimBpskBaseband()
     {
         var mod = new BpskModulator(48000);
         var env = new List<float>();
-        for (int i = 0; i < 6; i++)
+        var rnd = new Random(26);
+        var bits = new List<byte>();
+        for (int i = 0; i < 600; i++) bits.Add((byte)rnd.Next(2));
+        for (int f = 0; f < 3; f++)
+        {
+            var d = new byte[Ao40Fec.DataBytes];
+            rnd.NextBytes(d);
+            d[0] = (byte)(0x80 | f);
+            System.Text.Encoding.ASCII.GetBytes($"GROUNDSAT FUNCUBE SIM {f + 1}/3").CopyTo(d, 1);
+            bits.AddRange(Ao40Fec.Encode(d));
+        }
+        env.AddRange(mod.Baseband(BpskModulator.Differential(bits)));
+        env.AddRange(new float[48000 * 15 - env.Count]);
+        for (int i = 3; i < 6; i++)
         {
             var f = i % 2 == 0
-                ? Ax25.BuildUi("GSSIM-12", "TLM", [], $"T#{i + 1:000},7.94V,210mA,9.0C,modo BPSK 1200, trama simulata {i + 1} di 6")
-                : Ax25.BuildUi("GSSIM-12", "CQ", [], $">Prova BPSK 1200 bit/s, decoder interno di GroundSat ({i + 1})");
+                ? Ax25.BuildUi("GSSIM-12", "TLM", [], $"T#{i - 2:000},7.94V,210mA,9.0C,modo BPSK 1200, trama AX.25 simulata {i - 2} di 3")
+                : Ax25.BuildUi("GSSIM-12", "CQ", [], $">Prova BPSK 1200 bit/s, decoder interno di GroundSat ({i - 2} di 3)");
             var a = mod.Baseband(HdlcEncoder.Tones(f, 48, 4));
             env.AddRange(a);
             env.AddRange(new float[48000 * 5 - a.Length]);

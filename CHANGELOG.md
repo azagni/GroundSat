@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.6.4 — 21/12/2026
+
+- Telemetria FUNcube: il decoder BPSK 1200 (ora chiamato solo «BPSK 1200») decodifica, in parallelo
+  all'AX.25, le trame AO-40 FEC di AO-73, UKube-1, JY1SAT e simili, scritte da zero dalla specifica di
+  Karn: DBPSK con decisioni soffici, sincronismo distribuito di 65 bit, interleaver 80 × 65, Viterbi
+  soffice K = 7, scrambler CCSDS, due Reed-Solomon (160,128). Metà delle trame a circa 2 dB di Es/N0 per
+  simbolo; riga del registro con i byte corretti dal RS e la trama in esadecimale (lettura dei campi più avanti).
+- Clock del BPSK con guadagni più bassi (0,05/0,15): sotto i 6 dB di Es/N0 il jitter faceva perdere le
+  trame FUNcube; l'AX.25 BPSK resta uguale. I falsi flag HDLC dentro la telemetria FUNcube non contano
+  più fra le trame scartate.
+- Cascata: nuovo cursore **Fondo** accanto al Contrasto, sposta il livello del nero rispetto al rumore
+  da −10 a +20 dB (doppio clic: zero): con molto contrasto il rumore non diventa più un tappeto chiaro.
+- Sorgente simulata: tre trame FUNcube di seguito più tre trame AX.25 BPSK ogni 30 s.
+
 ## 0.6.3 — 21/12/2026
 
 - Registro del decoder: le trame AX.25 non APRS (connessioni, nodi FlexNet, NET/ROM, IP) mostrano il

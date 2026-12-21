@@ -58,6 +58,9 @@ public sealed class Bpsk1200Decoder : IAudioDecoder, IIqDecoder, IEyeSource
     private int _acqPos, _acqFill, _sinceSearch;
 
     private readonly ClockSlicer _slicer;
+    // simboli decisi, e quando è arrivata l'ultima trama FUNcube
+    private long _symbols, _ao40At = long.MinValue / 2;
+    private readonly Queue<long> _axBad = new();
     private readonly FramePublisher _pub;
     private readonly float[] _eyeV = new float[4096];
     private readonly float[] _eyeP = new float[4096];
@@ -111,15 +114,47 @@ public sealed class Bpsk1200Decoder : IAudioDecoder, IIqDecoder, IEyeSource
         _lockA = 1 - Math.Exp(-1 / (_fs2 * 0.05));
         _agcA = (float)(1 - Math.Exp(-1 / (_fs2 * 0.1)));
         for (int i = 0; i < _win.Length; i++) _win[i] = 0.5 - 0.5 * Math.Cos(2 * Math.PI * i / (_win.Length - 1));
-        _slicer = new ClockSlicer(baud / _fs2);
+        // clock con guadagni bassi (0,05 agganciato, 0,15 in acquisizione): con quelli del G3RUH (0,1/0,5) sotto
+        // i 6 dB di Es/N0 il decisore non si dichiara agganciato e il jitter rovina le trame FUNcube
+        _slicer = new ClockSlicer(baud / _fs2, 0, 0.05, 0.15);
+        _slicer.Soft += _ =>
+        {
+            _symbols++;
+            // scarti AX.25 rimasti 5 s senza telemetria FUNcube attorno: sono veri
+            while (_axBad.Count > 0 && _symbols - _axBad.Peek() > 6000)
+            {
+                _axBad.Dequeue();
+                _pub.Publish([], false, true, 0);
+            }
+        };
         foreach (bool g3ruh in new[] { false, true })
         {
             var chain = new Ax25BitChain(g3ruh);
             _slicer.Bit += chain.Level;
             bool reference = !g3ruh;
-            chain.Frame += (f, ok) => _pub.Publish(f, ok, reference && _slicer.Locked && _carrier, _slicer.SnrDb());
+            // durante la telemetria FUNcube i dati casuali formano ogni tanto dei flag HDLC: quelle non sono
+            // trame AX.25 sbagliate. Uno scarto si conta solo se per 5 s prima e dopo non arriva una trama FUNcube
+            chain.Frame += (f, ok) =>
+            {
+                if (ok) _pub.Publish(f, true, false, _slicer.SnrDb());
+                else if (reference && _slicer.Locked && _carrier && _symbols - _ao40At > 6000) _axBad.Enqueue(_symbols);
+            };
         }
+        // in parallelo la telemetria FUNcube (AO-40 FEC, DBPSK): stessi simboli, altra trama
+        var ao40 = new Ao40Framer();
+        _slicer.Soft += ao40.Decision;
+        ao40.Frame += (d, corr) =>
+        {
+            _ao40At = _symbols;
+            _axBad.Clear();
+            _pub.Publish(d, true, false, _slicer.SnrDb(), FuncubeText(d, corr));
+        };
+        ao40.Bad += () => _pub.Publish([], false, _carrier, 0);
     }
+
+    /// <summary>Riga del registro per una trama AO-40 FEC: correzioni del Reed-Solomon e i 256 byte in esadecimale.</summary>
+    public static string FuncubeText(byte[] data, int corrected) =>
+        $"[FUNcube AO-40 FEC · {data.Length} byte · RS {corrected} corr.] " + Ax25.Hex(data);
 
     /// <summary>Audio reale (USB): la portante è attesa attorno a 1500 Hz.</summary>
     public void Process(ReadOnlySpan<float> audio)
@@ -188,9 +223,10 @@ public sealed class Bpsk1200Decoder : IAudioDecoder, IIqDecoder, IEyeSource
             _lock += ((i * i - q * q) / p - _lock) * _lockA;
             _agc += (MathF.Sqrt(p) - _agc) * _agcA;
 
-            if (_lock > 0.5) { _carrier = true; _unlocked = 0; }
-            else if (++_unlocked > _fs2 * 0.3) _carrier = false;
-            if (!_carrier && _lock < 0.3 && ++_sinceSearch >= 512 && _acqFill == _acq.Length)
+            // agganciato sopra 0,35; perso dopo 0,3 s sotto 0,15 (a 5 dB di Es/N0 l'indicatore sta attorno a 0,5)
+            if (_lock > 0.35) { _carrier = true; _unlocked = 0; }
+            else if (_lock < 0.15 && ++_unlocked > _fs2 * 0.3) _carrier = false;
+            if (!_carrier && _lock < 0.2 && ++_sinceSearch >= 512 && _acqFill == _acq.Length)
             {
                 _sinceSearch = 0;
                 Search();
@@ -231,7 +267,8 @@ public sealed class Bpsk1200Decoder : IAudioDecoder, IIqDecoder, IEyeSource
         double den = a - 2 * b + cc;
         double frac = Math.Abs(den) > 1e-20 ? 0.5 * (a - cc) / den : 0;
         double df = (bi + frac) * _fs2 / n / 2;           // la riga è a 2·Δf
-        _freq = 2 * Math.PI * df / _fs2;
+        // se l'anello è già lì vicino non lo si disturba: sta solo agganciando
+        if (Math.Abs(df - _freq * _fs2 / (2 * Math.PI)) > 8) _freq = 2 * Math.PI * df / _fs2;
     }
 
     public (float[] Value, float[] Phase) Eye() => EyeRing.Copy(_eyeV, _eyeP, _eyePos);
@@ -244,6 +281,22 @@ public sealed class Bpsk1200Decoder : IAudioDecoder, IIqDecoder, IEyeSource
 public sealed class BpskModulator(double sampleRate, double baud = 1200, bool g3ruh = false)
 {
     private readonly G3ruhScrambler _scr = new();
+
+    /// <summary>
+    /// Codifica differenziale per la DBPSK della telemetria FUNcube: bit 1 = fase uguale, bit 0 = fase invertita.
+    /// I livelli si passano a <see cref="Baseband"/> (con lo scrambler G3RUH spento).
+    /// </summary>
+    public static List<bool> Differential(IEnumerable<byte> bits, bool start = true)
+    {
+        var lev = new List<bool>();
+        bool l = start;
+        foreach (byte b in bits)
+        {
+            if (b == 0) l = !l;
+            lev.Add(l);
+        }
+        return lev;
+    }
 
     /// <summary>Inviluppo (±1 circa) per una sequenza di livelli NRZI (da <see cref="HdlcEncoder.Tones"/>).</summary>
     public float[] Baseband(IReadOnlyList<bool> nrzi)

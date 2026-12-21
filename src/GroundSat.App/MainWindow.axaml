@@ -83,7 +83,7 @@
       <!-- cascata SDR: una sola, ampiezza regolabile, segnale del satellite fermo al centro -->
       <Border x:Name="SdrPanel" Grid.Row="2" Classes="panel" Padding="12,8,12,10" IsVisible="False">
         <Grid RowDefinitions="24,6,*">
-          <Grid x:Name="SdrHeader" ColumnDefinitions="Auto,12,*,12,Auto,6,112,6,Auto,12,Auto,6,72,6,52,12,Auto,6,56,6,24,12,Auto,6,56,12,Auto,6,56,12,Auto,6,104,12,Auto">
+          <Grid x:Name="SdrHeader" ColumnDefinitions="Auto,12,*,12,Auto,6,112,6,Auto,12,Auto,6,72,6,52,12,Auto,6,56,6,24,12,Auto,6,56,12,Auto,6,56,12,Auto,6,56,12,Auto,6,104,12,Auto">
             <TextBlock Classes="title" Text="SDR" VerticalAlignment="Center" />
             <TextBlock x:Name="SdrCaption" Grid.Column="2" FontSize="12" Foreground="{StaticResource GsDim}"
                        VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
@@ -118,9 +118,14 @@
                        ToolTip.Tip="Gamma dei colori della cascata sopra il rumore: a destra più contrasto, i segnali deboli spiccano" />
             <Slider x:Name="SdrContrastSlider" Grid.Column="28" Minimum="0" Maximum="7" TickFrequency="1"
                     IsSnapToTickEnabled="True" Theme="{StaticResource GsSlider}" ValueChanged="OnSdrContrast" />
-            <TextBlock Grid.Column="30" Classes="label sdrlbl" Text="Clock"
+            <TextBlock Grid.Column="30" Classes="label sdrlbl" Text="Fondo"
+                       ToolTip.Tip="Livello del nero della cascata rispetto al rumore: a destra il fondo si scurisce, a sinistra si schiarisce. Doppio clic: zero" />
+            <Slider x:Name="SdrFloorSlider" Grid.Column="32" Minimum="-10" Maximum="20" TickFrequency="1"
+                    IsSnapToTickEnabled="True" Theme="{StaticResource GsSlider}" ValueChanged="OnSdrFloor"
+                    DoubleTapped="OnSdrFloorReset" />
+            <TextBlock Grid.Column="34" Classes="label sdrlbl" Text="Clock"
                        ToolTip.Tip="Correzione dell'errore del clock dell'SDR in ppm (positivo = oscillatore veloce). Rotella: ±0,1 (con Maiusc ±1); doppio clic: zero" />
-            <Border Grid.Column="32" Height="22" CornerRadius="11" Background="{StaticResource GsPanel2}"
+            <Border Grid.Column="36" Height="22" CornerRadius="11" Background="{StaticResource GsPanel2}"
                     BorderBrush="{StaticResource GsLine}" BorderThickness="1.5" VerticalAlignment="Center"
                     PointerWheelChanged="OnSdrPpmWheel" DoubleTapped="OnSdrPpmReset">
               <Grid ColumnDefinitions="22,*,22">
@@ -130,7 +135,7 @@
                 <Button Grid.Column="2" Classes="step" Content="+" Tag="1" Click="OnSdrPpmStep" />
               </Grid>
             </Border>
-            <Button x:Name="SdrStartButton" Grid.Column="34" Classes="pill small" Content="START" MinWidth="64"
+            <Button x:Name="SdrStartButton" Grid.Column="38" Classes="pill small" Content="START" MinWidth="64"
                     Click="OnSdrStartStop" />
           </Grid>
           <c:WaterfallView x:Name="Waterfall" Grid.Row="2" RangeDb="45" ShowSpectrum="False" />

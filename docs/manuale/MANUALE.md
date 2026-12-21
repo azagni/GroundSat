@@ -8,7 +8,7 @@
 
 <p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e decodifica dei pacchetti in un'unica finestra</p>
 
-<p class="cop-ver">Versione 0.6.3 · dicembre 2026</p>
+<p class="cop-ver">Versione 0.6.4 · dicembre 2026</p>
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
@@ -412,7 +412,7 @@ hardware).
 | 4 | **Ampiezza** | 3, 6, 12, 24, 40, 100, 250, 500 kHz, 1 MHz o tutta la banda |
 | 5 | **RF** | guadagno della sorgente, passi 0–21 del preset scelto |
 | 6 | **AF** | volume dell'audio demodulato (a zero: muto) |
-| 7 | **Contrasto** | gamma dei colori sopra il rumore, da 60 a 12 dB: a destra i segnali deboli spiccano |
+| 7 | **Contrasto**, **Fondo** | *Contrasto*: gamma dei colori sopra il rumore, da 60 a 12 dB: a destra i segnali deboli spiccano. *Fondo* (subito a destra): livello del nero rispetto al rumore, da −10 a +20 dB; a destra il fondo si scurisce, utile quando con molto contrasto il rumore diventa un tappeto chiaro. Doppio clic: zero |
 | 8 | **Clock** | correzione dell'errore dell'oscillatore dell'SDR in ppm (vedi sotto) |
 | 9 | **START / STOP** | avvia e ferma la ricezione |
 | 10 | Scala | frequenze assolute in MHz |
@@ -428,9 +428,10 @@ radio).
 solo quando il cursore si avvicina al bordo; così la cascata non si sfasa.
 
 **Livello automatico.** Il colore del rumore si regola da solo (20° percentile della riga, media
-lenta): con *Contrasto* si sceglie solo quanto spazio dare ai segnali sopra il rumore.
+lenta): con *Contrasto* si sceglie quanto spazio dare ai segnali sopra il rumore, con *Fondo* quanto
+scuro resta il rumore. Il fondo cambia sulle righe nuove: quelle già disegnate restano come sono.
 
-**Etichette compatte.** Se la finestra è stretta, le scritte Modo, Ampiezza, RF, AF, Contrasto e
+**Etichette compatte.** Se la finestra è stretta, le scritte Modo, Ampiezza, RF, AF, Contrasto, Fondo e
 Clock spariscono e restano come suggerimenti al passaggio del mouse; i comandi restano tutti.
 
 ### Correzione del clock (ppm)
@@ -473,8 +474,9 @@ satellite già in vista, nei passaggi radenti che oscillano attorno alla soglia,
 
 La scheda **Decoder** ricava i pacchetti dal segnale del satellite selezionato, senza programmi
 esterni. I decoder integrati sono **AX.25 AFSK 1200** (APRS, packet 1200 bit/s), **AX.25 G3RUH 9600**
-(packet 9600 bit/s in FSK/GMSK, il più usato dai CubeSat) e **AX.25 BPSK 1200** (packet in BPSK
-coerente); gli altri modi (telemetria FUNcube, CW, SSTV, FT4) arriveranno nelle prossime versioni.
+(packet 9600 bit/s in FSK/GMSK, il più usato dai CubeSat) e **BPSK 1200**, che riconosce insieme il
+packet AX.25 in BPSK e la telemetria FUNcube (AO-40 FEC); gli altri modi (CW, SSTV, FT4) arriveranno
+nelle prossime versioni.
 
 **Intestazione della scheda.**
 
@@ -531,7 +533,7 @@ Eb/N0, 47 su 50 a 11 dB; nessuna trama falsa sul solo rumore.
 Molti CubeSat in GMSK 9600 non usano AX.25 ma un formato proprio (per esempio CSP): con quelli la
 scelta automatica propone comunque il G3RUH, che però non trova trame.
 
-**Come funziona il decoder AX.25 BPSK 1200.** La BPSK ha la portante soppressa e i dati nella fase, quindi
+**Come funziona il decoder BPSK 1200.** La BPSK ha la portante soppressa e i dati nella fase, quindi
 serve un demodulatore coerente: dall'SDR arriva il canale complesso, già corretto per il Doppler,
 senza discriminatore; dalla scheda audio arriva l'uscita USB della radio, con la portante attorno a
 1500 Hz (un filtro complesso tiene solo le frequenze positive, poi si scende in banda base). Il
@@ -541,9 +543,24 @@ un anello di Costas del secondo ordine (banda circa 30 Hz) insegue la fase, anch
 Dopo un passa-basso a 0,8 × baud il ramo in fase va a un decisore con il clock interpolato e a due
 catene in parallelo: NRZI + HDLC (l'AX.25 BPSK classico) e descrambler G3RUH + NRZI + HDLC (le
 varianti «BPSK G3RUH»); l'ambiguità di 180° del Costas non conta, perché NRZI e scrambler la
-assorbono. Sensibilità misurata: metà delle trame a 8,1 dB di Eb/N0, 48 su 50 a 10 dB, tutte a 11 dB.
-La telemetria FUNcube (AO-73, JY1SAT e altri), pure in BPSK 1200, ha un'altra trama con codice
-correttore AO-40: con quei trasmettitori il decoder non trova trame, e arriverà un decoder apposito.
+assorbono. Sensibilità misurata in AX.25: metà delle trame a 8 dB di Eb/N0, 48 su 50 a 10 dB, tutte a 11 dB.
+
+**Telemetria FUNcube (AO-40 FEC).** Sugli stessi simboli, in parallelo alle catene AX.25, lavora il
+decodificatore della telemetria FUNcube (AO-73, UKube-1/FUNcube-2, JY1SAT e gli altri con lo stesso
+formato), scritto da zero dalla specifica di Phil Karn KA9Q. La modulazione è DBPSK a 1200 bit/s,
+continua: ogni simbolo è il prodotto di due decisioni successive del ramo in fase (stessa fase = 1),
+con il suo valore soffice. Una trama è di 5200 simboli (4,3 s): 256 byte di dati in due parole
+Reed-Solomon (160,128) intercalate, uno scrambler CCSDS, un codice convoluzionale r = 1/2, K = 7
+(171/133 ottale) e un interleaver 80 × 65 la cui prima riga è il sincronismo di 65 bit, sparso un
+bit ogni 80 simboli. A ogni simbolo il decoder controlla il sincronismo sugli ultimi 5200: con almeno
+57 bit su 65 giusti (in una delle due polarità) toglie l'interleaver, decodifica con un Viterbi a
+decisioni soffici, toglie lo scrambler e corregge con il Reed-Solomon fino a 16 byte errati per
+parola. Nel registro la riga comincia con `[FUNcube AO-40 FEC · 256 byte · RS n corr.]` (n: byte
+corretti dal Reed-Solomon) e segue la trama in esadecimale; la lettura dei campi della telemetria
+arriverà più avanti. Sensibilità misurata: metà delle trame a circa 2 dB di Es/N0 per simbolo di
+canale (circa 6 dB di Eb/N0 per bit d'informazione), 19 su 20 a 4 dB: il codice correttore guadagna
+circa 2 dB sull'AX.25. Durante la telemetria FUNcube i dati casuali formano ogni tanto dei falsi flag
+HDLC: quelle non sono contate fra le trame AX.25 scartate.
 
 **Satellite di prova APRS 144.800.** Nell'elenco dei satelliti c'è **APRS 144.800 (prova)**, NORAD
 330144: un satellite geostazionario fittizio, rifatto a ogni avvio sopra la longitudine del QTH (circa
@@ -723,7 +740,7 @@ Al primo avvio senza copia propria dei trasmettitori, GroundSat usa quella di Sk
 | TLE vecchi | *Impostazioni › Satelliti › Aggiorna TLE*; senza rete si usa la copia locale |
 | Decoder: «Auto · nessuno» | per il modo del trasmettitore non c'è ancora un decoder integrato: sceglierne uno a mano o usare un programma esterno |
 | G3RUH 9600 dalla scheda audio: nessun pacchetto | serve l'uscita dati 9600 della radio (discriminatore senza deenfasi), non quella dell'altoparlante; la radio in FM larga |
-| BPSK 1200 dalla scheda audio: nessun pacchetto | la radio in USB, il segnale fra circa 700 e 2300 Hz d'audio; con un trasmettitore FUNcube la trama non è AX.25 (vedi §14) |
+| BPSK 1200 dalla scheda audio: nessun pacchetto | la radio in USB, il segnale fra circa 700 e 2300 Hz d'audio; per la FUNcube serve il segnale continuo per almeno 5 s (una trama intera) |
 | Decoder acceso ma nessun pacchetto | controllare che la cascata SDR sia aperta (ingresso SDR) e che DOPPLER sia acceso; con la scheda audio, il livello d'ingresso (accanto al diagramma a occhio) |
 | Le etichette dei comandi SDR non si vedono | la finestra è stretta: allargarla, oppure leggere i suggerimenti passando sopra i comandi |
 

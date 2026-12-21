@@ -59,12 +59,13 @@ public partial class MainWindow
 
     /// <summary>
     /// Larghezza sotto la quale la riga dei comandi dell'SDR non ci sta con le etichette scritte
-    /// (misurata: tutti i comandi con le etichette ≈ 1065 px). Sotto, le etichette diventano suggerimenti.
+    /// (misurata: tutti i comandi con le etichette ≈ 1065 px, più ≈ 112 del cursore Fondo). Sotto, le etichette
+    /// diventano suggerimenti.
     /// </summary>
-    private const double SdrHeaderFullWidth = 1080;
+    private const double SdrHeaderFullWidth = 1190;
 
     /// <summary>Sotto questa larghezza (finestra vicina al minimo di 1180) anche slider e casella ppm si accorciano.</summary>
-    private const double SdrHeaderNarrowWidth = 860;
+    private const double SdrHeaderNarrowWidth = 915;
 
     private void CompactSdrHeader(double width)
     {
@@ -73,12 +74,13 @@ public partial class MainWindow
             if (c is TextBlock { Classes: var cl } tb && cl.Contains("sdrlbl")) tb.IsVisible = !compact;
         var cols = SdrHeader.ColumnDefinitions;
         // spazi fra etichetta e comando: inutili con le etichette nascoste
-        foreach (int i in new[] { 5, 11, 17, 23, 27, 31 }) cols[i].Width = new GridLength(compact ? 0 : 6);
+        foreach (int i in new[] { 5, 11, 17, 23, 27, 31, 35 }) cols[i].Width = new GridLength(compact ? 0 : 6);
         cols[12].Width = new GridLength(narrow ? 52 : 72);      // ampiezza
         cols[18].Width = new GridLength(narrow ? 40 : 56);      // RF
         cols[24].Width = new GridLength(narrow ? 40 : 56);      // AF
         cols[28].Width = new GridLength(narrow ? 40 : 56);      // contrasto
-        cols[32].Width = new GridLength(narrow ? 88 : 104);     // clock (ppm)
+        cols[32].Width = new GridLength(narrow ? 40 : 56);      // fondo
+        cols[36].Width = new GridLength(narrow ? 88 : 104);     // clock (ppm)
     }
 
     private void InitSdr()
@@ -88,6 +90,7 @@ public partial class MainWindow
                  {
                      (SdrModeBox, "Modo"), (SdrSpanSlider, "Ampiezza della cascata"), (SdrGainSlider, "RF: guadagno della sorgente"),
                      (SdrVolumeSlider, "AF: volume dell'audio demodulato"), (SdrContrastSlider, "Contrasto della cascata"),
+                     (SdrFloorSlider, "Fondo della cascata"),
                  })
             if (ToolTip.GetTip(ctl) is null) ToolTip.SetTip(ctl, tip);
         _sdrUpdating = true;
@@ -99,6 +102,9 @@ public partial class MainWindow
         SdrContrastSlider.Maximum = SdrContrasts.Length - 1;
         SdrContrastSlider.Value = Math.Clamp(_set.SdrContrastIndex, 0, SdrContrasts.Length - 1);
         Waterfall.RangeDb = SdrContrasts[(int)SdrContrastSlider.Value];
+        SdrFloorSlider.Value = Math.Clamp(_set.SdrFloorDb, -10, 20);
+        Waterfall.FloorOffsetDb = SdrFloorSlider.Value;
+        ToolTip.SetTip(SdrFloorSlider, FloorTip());
         SdrSpanText.Text = SpanLabel(SdrSpans[(int)SdrSpanSlider.Value], _set.SdrSampleRate);
         ShowPpm();
         _sdrUpdating = false;
@@ -178,6 +184,19 @@ public partial class MainWindow
         Waterfall.RangeDb = SdrContrasts[_set.SdrContrastIndex];
         ToolTip.SetTip(SdrContrastSlider, $"{Waterfall.RangeDb:0} dB dal rumore al colore pieno");
     }
+
+    private void OnSdrFloor(object? sender, Avalonia.Controls.Primitives.RangeBaseValueChangedEventArgs e)
+    {
+        if (_sdrUpdating) return;
+        _set.SdrFloorDb = (int)SdrFloorSlider.Value;
+        Waterfall.FloorOffsetDb = _set.SdrFloorDb;
+        ToolTip.SetTip(SdrFloorSlider, FloorTip());
+    }
+
+    private void OnSdrFloorReset(object? sender, Avalonia.Input.TappedEventArgs e) => SdrFloorSlider.Value = 0;
+
+    private string FloorTip() =>
+        $"Fondo della cascata: nero {Signed(Waterfall.FloorOffsetDb, 0)} dB rispetto al rumore (a destra più scuro; doppio clic: zero)";
 
     // ---- correzione del clock dell'SDR (ppm)
 

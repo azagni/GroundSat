@@ -113,6 +113,8 @@ public sealed class AppSettings
     public int SdrSpanIndex { get; set; } = 3;
     /// <summary>Contrasto della cascata: indice in MainWindow.SdrContrasts.</summary>
     public int SdrContrastIndex { get; set; } = 3;
+    /// <summary>Livello del nero della cascata rispetto al rumore (dB): positivo = fondo più scuro.</summary>
+    public int SdrFloorDb { get; set; }
     /// <summary>Errore del clock dell'SDR in ppm (positivo = oscillatore veloce), corretto in sintonia.</summary>
     public double SdrPpm { get; set; }
     /// <summary>Cascata aperta sotto la mappa.</summary>

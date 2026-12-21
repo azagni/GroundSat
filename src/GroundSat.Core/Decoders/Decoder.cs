@@ -79,13 +79,19 @@ public static class DecoderCatalog
 {
     public const string Ax25Afsk1200 = "AX.25 AFSK 1200";
     public const string Ax25G3ruh9600 = "AX.25 G3RUH 9600";
-    public const string Bpsk1200 = "AX.25 BPSK 1200";
+    /// <summary>BPSK 1200: AX.25 (anche con scrambler G3RUH) e telemetria FUNcube (AO-40 FEC) insieme.</summary>
+    public const string Bpsk1200 = "BPSK 1200";
+    /// <summary>Nome usato nella 0.6.2 e 0.6.3, ancora valido nelle scelte salvate.</summary>
+    private const string Bpsk1200Old = "AX.25 BPSK 1200";
+
+    /// <summary>Nome attuale di un decoder salvato con un nome precedente.</summary>
+    public static string Normalize(string name) => name == Bpsk1200Old ? Bpsk1200 : name;
 
     /// <summary>Decoder realizzati (in ordine di menu).</summary>
     public static readonly string[] Available = [Ax25Afsk1200, Ax25G3ruh9600, Bpsk1200];
 
     /// <summary>Crea il decoder per il nome (null se non esiste).</summary>
-    public static IAudioDecoder? Create(string name, double sampleRate) => name switch
+    public static IAudioDecoder? Create(string name, double sampleRate) => Normalize(name) switch
     {
         Ax25Afsk1200 => new Afsk1200Decoder(sampleRate),
         Ax25G3ruh9600 => new G3ruh9600Decoder(sampleRate),
