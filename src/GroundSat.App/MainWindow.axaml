@@ -271,7 +271,13 @@
           <!-- Decoder: registro dei pacchetti a sinistra, segnale e ultimo pacchetto a destra -->
           <Grid x:Name="DecoderBody" Grid.Row="2" ColumnDefinitions="*,12,372" IsVisible="False">
             <Border Classes="well" Padding="2,4">
-              <Panel>
+              <Grid ColumnDefinitions="Auto,*">
+              <!-- SSTV: l'immagine che arriva, alta quanto il registro (larghezza dal formato del modo) -->
+              <Border x:Name="SstvBox" IsVisible="False" Margin="4,2,10,2" Background="#05070A" CornerRadius="4" ClipToBounds="True"
+                      Cursor="Hand" ToolTip.Tip="Immagine SSTV: si disegna riga per riga mentre arriva. Clic: apri l'ultima immagine salvata">
+                <Image x:Name="SstvView" Stretch="Uniform" RenderOptions.BitmapInterpolationMode="HighQuality" />
+              </Border>
+              <Panel Grid.Column="1">
                 <ListBox x:Name="DecoderLog" Classes="log">
                   <ListBox.ItemTemplate>
                     <DataTemplate x:DataType="app:PacketRow">
@@ -289,6 +295,7 @@
                 <TextBlock x:Name="DecoderEmpty" FontSize="12" Foreground="{StaticResource GsDim}" TextWrapping="Wrap"
                            HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" Margin="24,0" />
               </Panel>
+              </Grid>
             </Border>
             <Border Grid.Column="2" Classes="well" Padding="10,8">
               <Grid RowDefinitions="Auto,6,92,10,1,8,Auto,6,*">

@@ -82,6 +82,7 @@ public static class DecoderCatalog
     /// <summary>BPSK 1200: AX.25 (anche con scrambler G3RUH) e telemetria FUNcube (AO-40 FEC) insieme.</summary>
     public const string Bpsk1200 = "BPSK 1200";
     public const string Cw = "CW";
+    public const string Sstv = "SSTV";
     /// <summary>Nome usato nella 0.6.2 e 0.6.3, ancora valido nelle scelte salvate.</summary>
     private const string Bpsk1200Old = "AX.25 BPSK 1200";
 
@@ -89,7 +90,7 @@ public static class DecoderCatalog
     public static string Normalize(string name) => name == Bpsk1200Old ? Bpsk1200 : name;
 
     /// <summary>Decoder realizzati (in ordine di menu).</summary>
-    public static readonly string[] Available = [Ax25Afsk1200, Ax25G3ruh9600, Bpsk1200, Cw];
+    public static readonly string[] Available = [Ax25Afsk1200, Ax25G3ruh9600, Bpsk1200, Cw, Sstv];
 
     /// <summary>Crea il decoder per il nome (null se non esiste).</summary>
     public static IAudioDecoder? Create(string name, double sampleRate) => Normalize(name) switch
@@ -98,6 +99,7 @@ public static class DecoderCatalog
         Ax25G3ruh9600 => new G3ruh9600Decoder(sampleRate),
         Bpsk1200 => new Bpsk1200Decoder(sampleRate),
         Cw => new CwDecoder(sampleRate),
+        Sstv => new SstvDecoder(sampleRate),
         _ => null,
     };
 
@@ -125,7 +127,7 @@ public static class DecoderCatalog
         if (m == "BPSK" && baud is 1200) return (Bpsk1200, "");
         if (m.Contains("BPSK")) return ("", $"{mode} {baud} bd: decoder in arrivo");
         if (m == "CW") return (Cw, "");
-        if (m == "SSTV") return ("", "SSTV: decoder in arrivo");
+        if (m == "SSTV") return (Sstv, "");
         if (m is "FM" or "FMN" or "USB" or "LSB" or "SSB") return ("", $"{mode}: fonia, nessun decoder");
         return ("", $"{mode}: nessun decoder");
     }

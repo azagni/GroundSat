@@ -41,8 +41,14 @@ public partial class MainWindow
     private double _decLastSnr = double.NaN;
     private DecodedFrame? _decLastFrame;
     private bool _pkLive;                                   // il riquadro mostra il testo CW in arrivo
+    // SSTV: immagine a video, versione già copiata, file salvati
+    private Avalonia.Media.Imaging.WriteableBitmap? _sstvBmp;
+    private SstvImage? _sstvShown;
+    private int _sstvVersion = -1;
+    private string? _lastSstvFile;
+    private readonly Dictionary<DecodedFrame, string> _sstvFiles = [];
     private (int Id, bool InView)? _decView;
-    private float[]? _simAfsk, _simG3ruh, _simBpsk, _simCw;
+    private float[]? _simAfsk, _simG3ruh, _simBpsk, _simCw, _simSstv;
     private readonly ObservableCollection<PacketRow> _packets = [];
 
     private static string PacketFolder => Path.Combine(AppSettings.Folder, "pacchetti");
@@ -52,8 +58,19 @@ public partial class MainWindow
         DecoderLog.ItemsSource = _packets;
         // il testo CW in arrivo si aggiorna ogni 100 ms: a 20 wpm una lettera dura circa mezzo secondo
         var live = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
-        live.Tick += (_, _) => { if (_dec is CwDecoder cw && DecoderBody.IsVisible) ShowLiveText(cw); };
+        // (e l'immagine SSTV riga per riga)
+        live.Tick += (_, _) =>
+        {
+            if (!DecoderBody.IsVisible) return;
+            if (_dec is CwDecoder cw) ShowLiveText(cw);
+            ShowSstv(_dec as SstvDecoder);
+        };
         live.Start();
+        SstvBox.Tapped += (_, _) => OpenSstv(_lastSstvFile);
+        DecoderLog.DoubleTapped += (_, _) =>
+        {
+            if (DecoderLog.SelectedItem is PacketRow { Frame: var f } && _sstvFiles.TryGetValue(f, out var path)) OpenSstv(path);
+        };
         _decUpdating = true;
         DecoderToggle.IsChecked = _set.DecoderActive;
         FillDecoderInputs();
@@ -298,6 +315,70 @@ public partial class MainWindow
         ToolTip.SetTip(PkInfo, null);
     }
 
+    /// <summary>
+    /// SSTV: copia l'immagine nel riquadro a sinistra del registro quando cambia; mentre arriva, il riquadro
+    /// dell'ultimo pacchetto diventa «IN RICEZIONE · modo» con le righe ricevute.
+    /// </summary>
+    private void ShowSstv(SstvDecoder? sd)
+    {
+        SstvBox.IsVisible = sd is not null;
+        if (sd?.Image is not { } img) return;
+        if (!ReferenceEquals(img, _sstvShown) || _sstvBmp is null)
+        {
+            _sstvBmp = new Avalonia.Media.Imaging.WriteableBitmap(new Avalonia.PixelSize(img.Width, img.Height), new Avalonia.Vector(96, 96),
+                                                                  Avalonia.Platform.PixelFormat.Rgba8888, Avalonia.Platform.AlphaFormat.Opaque);
+            _sstvShown = img;
+            _sstvVersion = -1;
+            SstvView.Source = _sstvBmp;
+        }
+        int v = img.Version;
+        if (v != _sstvVersion)
+        {
+            _sstvVersion = v;
+            using (var fb = _sstvBmp.Lock())
+            {
+                var row = new byte[4 * img.Width];
+                for (int y = 0; y < img.Height; y++)
+                {
+                    for (int x = 0; x < img.Width; x++)
+                    {
+                        int i = 3 * (y * img.Width + x);
+                        row[4 * x] = img.Rgb[i];
+                        row[4 * x + 1] = img.Rgb[i + 1];
+                        row[4 * x + 2] = img.Rgb[i + 2];
+                        row[4 * x + 3] = 255;
+                    }
+                    System.Runtime.InteropServices.Marshal.Copy(row, 0, fb.Address + y * fb.RowBytes, row.Length);
+                }
+            }
+            SstvView.InvalidateVisual();
+        }
+        if (!img.Done)
+        {
+            _pkLive = true;
+            PkTitle.Text = $"IN RICEZIONE · {img.Mode.Name.ToUpperInvariant()}";
+            PkFrom.Text = PkTo.Text = "—";
+            PkTime.Text = (_set.UseLocalTime ? img.StartUtc.ToLocalTime() : img.StartUtc).ToString("HH:mm:ss");
+            PkLen.Text = "";
+            PkInfo.Text = $"{img.Width}×{img.Height}, riga {img.Rows} su {img.Height}"
+                          + (double.IsFinite(sd.VisSnrDb) ? $" · SNR video {sd.VisSnrDb:0} dB" : "");
+            ToolTip.SetTip(PkInfo, null);
+        }
+        else if (_pkLive)
+        {
+            _pkLive = false;
+            PkTitle.Text = "ULTIMO PACCHETTO";
+            if (_decLastFrame is { } f) ShowLastPacket(f);
+        }
+    }
+
+    private void OpenSstv(string? path)
+    {
+        if (path is null || !File.Exists(path)) { StatusText.Text = "SSTV: nessuna immagine salvata"; return; }
+        try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); }
+        catch (Exception ex) { StatusText.Text = ex.Message; }
+    }
+
     private void ShowLastPacket(DecodedFrame f)
     {
         PkTitle.Text = "ULTIMO PACCHETTO";
@@ -316,7 +397,9 @@ public partial class MainWindow
             PkFrom.Text = PkTo.Text = "—";
             PkInfo.Text = f.Text;
         }
-        ToolTip.SetTip(PkInfo, f.Text + "\n" + Ax25.Hex(f.Bytes));
+        ToolTip.SetTip(PkInfo, f.Decoder == DecoderCatalog.Sstv
+            ? f.Text + (_sstvFiles.TryGetValue(f, out var file) ? "\n" + file : "")
+            : f.Text + "\n" + Ax25.Hex(f.Bytes));
     }
 
     private void SavePacket(DecodedFrame f)
@@ -325,9 +408,24 @@ public partial class MainWindow
         {
             Directory.CreateDirectory(PacketFolder);
             string sat = Selected?.Name ?? "";
+            string data = Convert.ToHexString(f.Bytes);
+            if (f.Decoder == DecoderCatalog.Sstv)
+            {
+                // l'immagine in un file PNG (cartella sstv); nel registro di testo il nome del file
+                string dir = Path.Combine(PacketFolder, "sstv");
+                Directory.CreateDirectory(dir);
+                string safe = System.Text.RegularExpressions.Regex.Replace(sat.Length > 0 ? sat : "sstv", @"[^\p{L}\p{N}-]+", "_").Trim('_');
+                string mode = f.Text.StartsWith('[') && f.Text.IndexOf(']') is > 1 and var e ? f.Text[1..e].Replace(' ', '_') : "SSTV";
+                string path = Path.Combine(dir, $"{f.Utc:yyyy-MM-dd_HHmmss}_{safe}_{mode}.png");
+                File.WriteAllBytes(path, f.Bytes);
+                _sstvFiles[f] = path;
+                _lastSstvFile = path;
+                data = Path.GetFileName(path);
+                ShowLastPacket(f);
+            }
             string line = string.Join('\t', f.Utc.ToString("yyyy-MM-dd HH:mm:ss'Z'", CultureInfo.InvariantCulture), sat, f.Decoder,
                                       double.IsFinite(f.SnrDb) ? f.SnrDb.ToString("0.0", CultureInfo.InvariantCulture) : "",
-                                      f.Text, Convert.ToHexString(f.Bytes));
+                                      f.Text, data);
             File.AppendAllText(Path.Combine(PacketFolder, f.Utc.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + ".txt"), line + "\n");
         }
         catch (Exception ex)
@@ -440,6 +538,7 @@ public partial class MainWindow
         if (_decKey.StartsWith(DecoderCatalog.Ax25G3ruh9600 + "|SDR", StringComparison.Ordinal)) return (_simG3ruh ??= SimG3ruhAudio(), false);
         if (_decKey.StartsWith(DecoderCatalog.Bpsk1200 + "|SDR", StringComparison.Ordinal)) return (_simBpsk ??= SimBpskBaseband(), true);
         if (_decKey.StartsWith(DecoderCatalog.Cw + "|SDR", StringComparison.Ordinal)) return (_simCw ??= SimCwKeying(), true);
+        if (_decKey.StartsWith(DecoderCatalog.Sstv + "|SDR", StringComparison.Ordinal)) return (_simSstv ??= SimSstvAudio(), false);
         return (null, false);
     }
 
@@ -474,6 +573,16 @@ public partial class MainWindow
             env.AddRange(new float[48000 * 5 - a.Length]);
         }
         return env.ToArray();
+    }
+
+    /// <summary>Per la sorgente simulata: l'immagine di prova in Robot 36 (37 s), poi silenzio, in 45 s ripetuti.</summary>
+    private static float[] SimSstvAudio()
+    {
+        var m = SstvModes.ByName("Robot 36")!;
+        var y = SstvEncoder.Audio(m, SstvEncoder.TestCard(m.Width, m.Height), 48000, 1, 0, amplitude: 0.6);
+        var all = new float[48000 * 45];
+        Array.Copy(y, all, Math.Min(y.Length, all.Length));
+        return all;
     }
 
     /// <summary>Per la sorgente simulata: un beacon CW a 20 wpm, poi silenzio, in 30 s ripetuti (inviluppo 0…1).</summary>

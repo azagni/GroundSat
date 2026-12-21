@@ -66,8 +66,11 @@ public sealed class PacketRow(GroundSat.Core.Decoders.DecodedFrame f, bool local
     public IBrush CheckBrush { get; } = f.Ok ? Palette.Green : Palette.Red;
     public string Snr { get; } = double.IsFinite(f.SnrDb) ? $"{Math.Round(f.SnrDb):0} dB" : "";
     public string Text { get; } = f.Text;
-    public string Tip { get; } = f.Text + "\n" + GroundSat.Core.Decoders.Ax25.Hex(f.Bytes) + $"\n{f.Bytes.Length} byte{(f.Text.StartsWith('[') ? " di dati" : " con la FCS")} · {f.Decoder}"
-                                + "\ndB: SNR all'occhio del decisore (con segnale pulito: circa 20 dB in AFSK 1200 e BPSK 1200, 13–15 dB in G3RUH 9600)";
+    public string Tip { get; } = f.Decoder == GroundSat.Core.Decoders.DecoderCatalog.Sstv
+        ? f.Text + $"\nimmagine PNG, {f.Bytes.Length / 1024} kB · clic: apri l'immagine"
+          + "\ndB: SNR video, escursione nero-bianco (800 Hz) sul rumore di frequenza nei sincronismi"
+        : f.Text + "\n" + GroundSat.Core.Decoders.Ax25.Hex(f.Bytes) + $"\n{f.Bytes.Length} byte{(f.Text.StartsWith('[') ? " di dati" : " con la FCS")} · {f.Decoder}"
+          + "\ndB: SNR all'occhio del decisore (con segnale pulito: circa 20 dB in AFSK 1200 e BPSK 1200, 13–15 dB in G3RUH 9600)";
     public GroundSat.Core.Decoders.DecodedFrame Frame { get; } = f;
 }
 

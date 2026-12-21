@@ -8,7 +8,7 @@
 
 <p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e decodifica dei pacchetti in un'unica finestra</p>
 
-<p class="cop-ver">Versione 0.6.6 · dicembre 2026</p>
+<p class="cop-ver">Versione 0.6.7 · dicembre 2026</p>
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
@@ -475,14 +475,14 @@ satellite già in vista, nei passaggi radenti che oscillano attorno alla soglia,
 La scheda **Decoder** ricava i pacchetti dal segnale del satellite selezionato, senza programmi
 esterni. I decoder integrati sono **AX.25 AFSK 1200** (APRS, packet 1200 bit/s), **AX.25 G3RUH 9600**
 (packet 9600 bit/s in FSK/GMSK, il più usato dai CubeSat) e **BPSK 1200**, che riconosce insieme il
-packet AX.25 in BPSK e la telemetria FUNcube (AO-40 FEC), e **CW** per i beacon in telegrafia; gli
-altri modi (SSTV, FT4) arriveranno nelle prossime versioni.
+packet AX.25 in BPSK e la telemetria FUNcube (AO-40 FEC), **CW** per i beacon in telegrafia e
+**SSTV** per le immagini (la ISS, i CubeSat con fotocamera); l'FT4 arriverà in una prossima versione.
 
 **Intestazione della scheda.**
 
 | Comando | Funzione |
 |---|---|
-| **Decoder** | *Auto* sceglie il decoder dal modo SatNOGS del trasmettitore selezionato (AFSK, oppure FM a 1200 baud → AFSK 1200; FSK o GMSK a 9600 baud → G3RUH 9600; BPSK a 1200 baud → BPSK 1200; CW → CW; APRS → AFSK 1200, o G3RUH 9600 se il trasmettitore è a 9600 baud); *Auto · nessuno* se per quel modo non c'è ancora un decoder. Si può scegliere a mano un decoder: la scelta si ricorda per ogni trasmettitore. In fondo all'elenco i programmi esterni, come «Esterno · nome» |
+| **Decoder** | *Auto* sceglie il decoder dal modo SatNOGS del trasmettitore selezionato (AFSK, oppure FM a 1200 baud → AFSK 1200; FSK o GMSK a 9600 baud → G3RUH 9600; BPSK a 1200 baud → BPSK 1200; CW → CW; SSTV → SSTV; APRS → AFSK 1200, o G3RUH 9600 se il trasmettitore è a 9600 baud); *Auto · nessuno* se per quel modo non c'è ancora un decoder. Si può scegliere a mano un decoder: la scelta si ricorda per ogni trasmettitore. In fondo all'elenco i programmi esterni, come «Esterno · nome» |
 | **Ingresso** | **SDR**: il canale del ricevitore SDR, già centrato sul downlink corretto per il Doppler e demodulato in FM (per BPSK e CW il canale complesso, senza demodulazione), indipendente dal modo e dal volume dell'audio; oppure una **scheda audio** (48 kHz), per esempio l'uscita dati della radio, l'audio USB per il BPSK o l'audio CW della radio |
 | **ATTIVO** | accende e spegne il decoder; con un programma esterno diventa **APRI** |
 | contatore | pacchetti ricevuti e scartati; doppio clic apre la cartella dei pacchetti salvati |
@@ -587,6 +587,27 @@ sbagliati con 4 dB di SNR in 500 Hz (circa −3 dB in 2,5 kHz), sotto l'1 % da 6
 se i tempi sono troppo irregolari per essere CW (una portante che sfarfalla per QSB rapido o disturbi
 dà segni e pause sparsi, non raggruppati attorno a 1 e 3 punti) o se più di metà dei caratteri non è
 riconosciuta: sul solo rumore non esce testo, e le righe scartate non contano fra gli «scartati».
+
+**Come funziona il decoder SSTV.** Modi riconosciuti dal codice VIS: **PD50, PD90, PD120, PD160,
+PD180, PD240, PD290** (la ISS trasmette in PD120 e PD180), **Martin M1, M2**, **Scottie S1, S2, DX**,
+**Robot 36, 72**. L'audio (dall'SDR il discriminatore FM, dalla scheda audio la radio in FM) scende in
+banda base attorno a 1700 Hz a 12 kHz di campionamento; due discriminatori a quadratura, con filtro di
+±1500 e ±1000 Hz, ne danno la frequenza istantanea. Il VIS (leader a 1900 Hz, bit a 1100/1300 Hz con
+parità) dice il modo, l'istante d'inizio e il rumore: con meno di 28 dB di SNR video i pixel si leggono
+dal discriminatore stretto (3,5 dB di rumore in meno, a scapito di un po' di dettaglio). Per ogni riga si
+cerca il fronte del sincronismo a 1200 Hz; una retta ai minimi quadrati sui fronti trovati dà fase e
+periodo reali delle righe: corregge l'inclinazione dovuta al clock del trasmettitore (provato con
+±500 ppm) e copre i sincronismi persi nel rumore. Ogni pixel è la media della frequenza nel suo
+intervallo. L'immagine si disegna riga per riga **a sinistra del registro**, mentre il riquadro
+dell'ultimo pacchetto diventa **IN RICEZIONE · PD120** con le righe ricevute e l'SNR video; il riquadro
+SEGNALE mostra la frequenza istantanea (1100…2300 Hz dal basso in alto). Finita l'immagine la si
+ridisegna con la retta finale e la si salva in PNG nella cartella `pacchetti\sstv` (nome con data e ora
+UTC, satellite e modo); nel registro compare una riga come `[PD120] 640×496 · 126 s`, con l'SNR video
+(escursione nero-bianco di 800 Hz sul rumore di frequenza nei sincronismi; 40 dB con un segnale
+pulito). Un clic sull'immagine, o un doppio clic sulla riga, apre il PNG. Se il segnale si perde per 20
+righe l'immagine si chiude con le righe ricevute (almeno 16). Serve il VIS: un'immagine presa a metà non
+si decodifica. Misure in PD120 con rumore bianco: PSNR 19 dB con 15 dB di SNR in 3 kHz, 14,5 dB con
+10 dB (immagine ancora leggibile).
 
 **Satellite di prova APRS 144.800.** Nell'elenco dei satelliti c'è **APRS 144.800 (prova)**, NORAD
 330144: un satellite geostazionario fittizio, rifatto a ogni avvio sopra la longitudine del QTH (circa
@@ -766,6 +787,7 @@ Al primo avvio senza copia propria dei trasmettitori, GroundSat usa quella di Sk
 | TLE vecchi | *Impostazioni › Satelliti › Aggiorna TLE*; senza rete si usa la copia locale |
 | Decoder: «Auto · nessuno» | per il modo del trasmettitore non c'è ancora un decoder integrato: sceglierne uno a mano o usare un programma esterno |
 | G3RUH 9600 dalla scheda audio: nessun pacchetto | serve l'uscita dati 9600 della radio (discriminatore senza deenfasi), non quella dell'altoparlante; la radio in FM larga |
+| SSTV: nessuna immagine | serve il VIS all'inizio: un'immagine presa a metà non si decodifica; dalla scheda audio la radio in FM con l'audio non filtrato (niente filtri stretti o deenfasi esagerata) |
 | CW dalla scheda audio: niente testo | la nota deve stare fra 400 e 1400 Hz (pitch della radio); il riquadro SEGNALE dice se la nota è agganciata |
 | BPSK 1200 dalla scheda audio: nessun pacchetto | la radio in USB, il segnale fra circa 700 e 2300 Hz d'audio; per la FUNcube serve il segnale continuo per almeno 5 s (una trama intera) |
 | Decoder acceso ma nessun pacchetto | controllare che la cascata SDR sia aperta (ingresso SDR) e che DOPPLER sia acceso; con la scheda audio, il livello d'ingresso (accanto al diagramma a occhio) |

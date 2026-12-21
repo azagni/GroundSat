@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.6.7 — 21/12/2026
+
+- Decoder SSTV integrato, scritto da zero: PD50, PD90, PD120, PD160, PD180, PD240, PD290, Martin M1 e M2,
+  Scottie S1, S2 e DX, Robot 36 e 72, riconosciuti dal VIS. Frequenza istantanea da due discriminatori a
+  quadratura (±1500 Hz e, con segnale debole, ±1000 Hz); sincronismi di riga con retta ai minimi quadrati
+  (correzione dell'inclinazione per il clock del trasmettitore, sincronismi persi coperti); immagine
+  ridisegnata alla fine con la retta finale. Scelta automatica per i trasmettitori SSTV.
+- L'immagine si disegna riga per riga a sinistra del registro; «In ricezione · modo» con righe e SNR video.
+- Immagini salvate in PNG (encoder scritto da zero) nella cartella pacchetti\sstv; clic sull'immagine o
+  doppio clic sulla riga del registro per aprirle.
+- Sorgente simulata: immagine di prova in Robot 36.
+
 ## 0.6.6 — 21/12/2026
 
 - Corretto: con l'RX portato sotto il centro dell'SDR (per esempio con un clic sulla cascata lontano dal
