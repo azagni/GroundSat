@@ -65,20 +65,31 @@ public interface IAudioDecoder
     void Process(ReadOnlySpan<float> audio);
 }
 
+/// <summary>
+/// Decoder che preferisce il canale complesso dell'SDR (modulazioni di fase: serve la portante, non l'uscita di
+/// un discriminatore). Con l'ingresso SDR riceve I,Q interlacciati centrati sul downlink corretto per il Doppler.
+/// </summary>
+public interface IIqDecoder
+{
+    void ProcessIq(ReadOnlySpan<float> iq);
+}
+
 /// <summary>Decoder disponibili e scelta automatica dal modo del trasmettitore SatNOGS.</summary>
 public static class DecoderCatalog
 {
     public const string Ax25Afsk1200 = "AX.25 AFSK 1200";
     public const string Ax25G3ruh9600 = "AX.25 G3RUH 9600";
+    public const string Bpsk1200 = "AX.25 BPSK 1200";
 
     /// <summary>Decoder realizzati (in ordine di menu).</summary>
-    public static readonly string[] Available = [Ax25Afsk1200, Ax25G3ruh9600];
+    public static readonly string[] Available = [Ax25Afsk1200, Ax25G3ruh9600, Bpsk1200];
 
     /// <summary>Crea il decoder per il nome (null se non esiste).</summary>
     public static IAudioDecoder? Create(string name, double sampleRate) => name switch
     {
         Ax25Afsk1200 => new Afsk1200Decoder(sampleRate),
         Ax25G3ruh9600 => new G3ruh9600Decoder(sampleRate),
+        Bpsk1200 => new Bpsk1200Decoder(sampleRate),
         _ => null,
     };
 
@@ -97,11 +108,14 @@ public static class DecoderCatalog
     {
         string m = (mode ?? "").Trim().ToUpperInvariant();
         if (m.Length == 0) return ("", "modo del trasmettitore non noto");
+        // APRS è sempre AX.25: a 9600 bit/s in G3RUH, altrimenti AFSK 1200 (la frequenza terrestre, la ISS)
+        if (m.StartsWith("APRS")) return (baud is 9600 ? Ax25G3ruh9600 : Ax25Afsk1200, "");
         if (m.StartsWith("AFSK") && (baud is null or 1200)) return (Ax25Afsk1200, "");
         if (m == "FM" && baud is 1200) return (Ax25Afsk1200, "");
         if ((m.Contains("GMSK") || m.Contains("FSK")) && baud is null or 9600) return (Ax25G3ruh9600, "");
         if (m.Contains("GMSK") || m.Contains("FSK")) return ("", $"{mode} {baud} bd: decoder in arrivo");
-        if (m.Contains("BPSK")) return ("", "BPSK: decoder in arrivo");
+        if (m == "BPSK" && baud is 1200) return (Bpsk1200, "");
+        if (m.Contains("BPSK")) return ("", $"{mode} {baud} bd: decoder in arrivo");
         if (m == "CW") return ("", "CW: decoder in arrivo");
         if (m == "SSTV") return ("", "SSTV: decoder in arrivo");
         if (m is "FM" or "FMN" or "USB" or "LSB" or "SSB") return ("", $"{mode}: fonia, nessun decoder");

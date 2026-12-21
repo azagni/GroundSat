@@ -90,6 +90,8 @@ public sealed class TransmitterDb
     public DateTime? LastUpdateUtc { get; private set; }
     public int Count { get; private set; }
     public int UserCount { get; private set; }
+    /// <summary>Trasmettitori interni del programma (il satellite di prova): sempre presenti, l'utente può sostituirli.</summary>
+    public List<Transmitter> Builtin { get; } = [];
 
     public TransmitterDb(string cacheFile, string userFile)
     {
@@ -107,6 +109,7 @@ public sealed class TransmitterDb
         var byUuid = new Dictionary<string, Transmitter>();
         int anon = 0;
         foreach (var t in downloaded) byUuid[t.Uuid.Length > 0 ? t.Uuid : $"_{anon++}"] = t;
+        foreach (var t in Builtin) byUuid[t.Uuid] = t;
         int nUser = 0;
         foreach (var t in user) { byUuid[t.Uuid.Length > 0 ? t.Uuid : $"_u{anon++}"] = t; nUser++; }
         _bySat = byUuid.Values.GroupBy(t => t.NoradId!.Value).ToDictionary(g => g.Key, g => Sort(g).ToList());

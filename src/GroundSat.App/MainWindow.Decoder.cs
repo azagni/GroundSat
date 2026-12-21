@@ -40,7 +40,7 @@ public partial class MainWindow
     private int _decGood, _decBadBase;
     private double _decLastSnr = double.NaN;
     private (int Id, bool InView)? _decView;
-    private float[]? _simAfsk, _simG3ruh;
+    private float[]? _simAfsk, _simG3ruh, _simBpsk;
     private readonly ObservableCollection<PacketRow> _packets = [];
 
     private static string PacketFolder => Path.Combine(AppSettings.Folder, "pacchetti");
@@ -203,10 +203,15 @@ public partial class MainWindow
                     if (_sdr is { } rx)
                     {
                         var dec = DecoderCatalog.Create(name, rx.ZoomRate) ?? throw new InvalidOperationException($"decoder «{name}» non disponibile");
-                        var disc = new FmDiscriminator(rx.ZoomRate, DecoderCatalog.ChannelHalfBandHz(name));
                         dec.Frame += OnDecodedFrame;
                         _dec = dec;
-                        rx.ChannelTap = iq => dec.Process(disc.Process(iq));
+                        if (dec is IIqDecoder iqd)
+                            rx.ChannelTap = iq => iqd.ProcessIq(iq);                // modulazioni di fase: il canale complesso
+                        else
+                        {
+                            var disc = new FmDiscriminator(rx.ZoomRate, DecoderCatalog.ChannelHalfBandHz(name));
+                            rx.ChannelTap = iq => dec.Process(disc.Process(iq));
+                        }
                     }
                 }
                 else
@@ -386,12 +391,33 @@ public partial class MainWindow
         _decView = (noradId, inView);
     }
 
-    /// <summary>Audio di prova per la sorgente simulata, secondo il decoder acceso sull'SDR (null: nessuno).</summary>
-    private float[]? SimDecoderAudio()
+    /// <summary>
+    /// Segnale di prova per la sorgente simulata, secondo il decoder acceso sull'SDR (null: nessuno): audio da
+    /// modulare in FM, oppure (Bpsk vero) inviluppo in banda base che moltiplica la portante.
+    /// </summary>
+    private (float[]? Audio, bool Bpsk) SimDecoderAudio()
     {
-        if (_decKey.StartsWith(DecoderCatalog.Ax25Afsk1200 + "|SDR", StringComparison.Ordinal)) return _simAfsk ??= SimAfskAudio();
-        if (_decKey.StartsWith(DecoderCatalog.Ax25G3ruh9600 + "|SDR", StringComparison.Ordinal)) return _simG3ruh ??= SimG3ruhAudio();
-        return null;
+        if (_decKey.StartsWith(DecoderCatalog.Ax25Afsk1200 + "|SDR", StringComparison.Ordinal)) return (_simAfsk ??= SimAfskAudio(), false);
+        if (_decKey.StartsWith(DecoderCatalog.Ax25G3ruh9600 + "|SDR", StringComparison.Ordinal)) return (_simG3ruh ??= SimG3ruhAudio(), false);
+        if (_decKey.StartsWith(DecoderCatalog.Bpsk1200 + "|SDR", StringComparison.Ordinal)) return (_simBpsk ??= SimBpskBaseband(), true);
+        return (null, false);
+    }
+
+    /// <summary>Per la sorgente simulata: sei trame AX.25 BPSK 1200 ogni 5 s, portante soppressa fra l'una e l'altra.</summary>
+    private static float[] SimBpskBaseband()
+    {
+        var mod = new BpskModulator(48000);
+        var env = new List<float>();
+        for (int i = 0; i < 6; i++)
+        {
+            var f = i % 2 == 0
+                ? Ax25.BuildUi("GSSIM-12", "TLM", [], $"T#{i + 1:000},7.94V,210mA,9.0C,modo BPSK 1200, trama simulata {i + 1} di 6")
+                : Ax25.BuildUi("GSSIM-12", "CQ", [], $">Prova BPSK 1200 bit/s, decoder interno di GroundSat ({i + 1})");
+            var a = mod.Baseband(HdlcEncoder.Tones(f, 48, 4));
+            env.AddRange(a);
+            env.AddRange(new float[48000 * 5 - a.Length]);
+        }
+        return env.ToArray();
     }
 
     /// <summary>Per la sorgente simulata: sei trame G3RUH 9600 (telemetria e APRS) ogni 5 s, in 30 s ripetuti.</summary>

@@ -170,14 +170,22 @@ public sealed class SimSource(double sampleRate = 2_500_000) : ISdrSource
     }
 
     /// <summary>
+    /// Moltiplica la portante <paramref name="name"/> per un inviluppo reale ripetuto ciclicamente (null lo
+    /// toglie): con un inviluppo ±1 è una BPSK a portante soppressa. Sostituisce l'eventuale audio FM.
+    /// </summary>
+    public void SetBaseband(string name, float[]? envelope, double rate = 48000) =>
+        SetFmAudio(name, envelope, rate, double.NaN);
+
+    /// <summary>
     /// Modula in FM la portante <paramref name="name"/> con un audio ripetuto ciclicamente (null lo toglie).
+    /// Deviazione NaN: l'audio diventa un inviluppo d'ampiezza (vedi <see cref="SetBaseband"/>).
     /// </summary>
     public void SetFmAudio(string name, float[]? audio, double audioRate = 48000, double deviationHz = 3000)
     {
         lock (_lock)
         {
             if (audio is null || audio.Length == 0) { _fm.Remove(name); _fmPos.Remove(name); }
-            else if (!_fm.TryGetValue(name, out var old) || old.Audio != audio)
+            else if (!_fm.TryGetValue(name, out var old) || old.Audio != audio || double.IsNaN(old.DevHz) != double.IsNaN(deviationHz))
             {
                 _fm[name] = (audio, audioRate, deviationHz);
                 _fmPos[name] = 0;
@@ -219,12 +227,14 @@ public sealed class SimSource(double sampleRate = 2_500_000) : ISdrSource
                 {
                     // FM: la fase avanza anche della deviazione istantanea (audio ±1 = ±DevHz)
                     double pos = _fmPos.GetValueOrDefault(name), adv = m.Rate / SampleRate;
-                    double kdev = 2 * Math.PI * m.DevHz / SampleRate;
+                    bool env = double.IsNaN(m.DevHz);
+                    double kdev = env ? 0 : 2 * Math.PI * m.DevHz / SampleRate;
                     int len = m.Audio.Length;
                     for (int k = 0; k < block; k++)
                     {
-                        buf[2 * k] += (float)(amp * Math.Cos(ph));
-                        buf[2 * k + 1] += (float)(amp * Math.Sin(ph));
+                        double a = env ? amp * m.Audio[(int)pos] : amp;
+                        buf[2 * k] += (float)(a * Math.Cos(ph));
+                        buf[2 * k + 1] += (float)(a * Math.Sin(ph));
                         ph += step + kdev * m.Audio[(int)pos];
                         pos += adv;
                         if (pos >= len) pos -= len;

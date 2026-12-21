@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.6.2 — 21/12/2026
+
+- Terzo decoder integrato: AX.25 BPSK 1200, coerente, scritto da zero. Dall'SDR lavora sul canale
+  complesso (nuova interfaccia per i decoder di fase, senza discriminatore), dalla scheda audio
+  sull'audio USB con portante attorno a 1500 Hz. Aggancio con FFT del segnale al quadrato (±1500 Hz),
+  anello di Costas di secondo ordine a 30 Hz (segue 60 Hz/s di deriva), passa-basso 0,8 × baud,
+  clock interpolato, due catene in parallelo: NRZI + HDLC e G3RUH + NRZI + HDLC. Sensibilità misurata:
+  metà delle trame a 8,1 dB di Eb/N0, 48/50 a 10 dB; nessuna trama falsa sul solo rumore.
+- Scelta automatica: BPSK a 1200 baud → BPSK 1200; nuovo modo APRS, sempre AX.25 (AFSK 1200, o
+  G3RUH 9600 se il trasmettitore è a 9600 baud). La telemetria FUNcube (BPSK con FEC AO-40) resta da fare.
+- Satellite di prova «APRS 144.800 (prova)», NORAD 330144: geostazionario fittizio sopra la longitudine
+  del QTH, sempre in vista e senza Doppler, con il trasmettitore APRS 144,800 MHz FM, per provare
+  decoder e catena di ricezione sul traffico APRS terrestre. Al primo avvio entra fra i preferiti.
+- Sorgente simulata: BPSK a portante soppressa per il nuovo decoder.
+- Velocità radiale e Doppler non mostrano più «−+0,000» quando il valore arrotondato è zero.
+- Interno: decisore con clock interpolato e catena descrambler/NRZI/HDLC comuni al G3RUH e al BPSK.
+
 ## 0.6.1 — 21/12/2026
 
 - Secondo decoder integrato: AX.25 G3RUH 9600 (FSK/GMSK 9600 bit/s, scrambler 1 + x¹² + x¹⁷), scritto

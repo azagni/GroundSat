@@ -100,7 +100,9 @@ public partial class MainWindow : Window
         Map.UserPanned += (_, _) => { if (FollowToggle.IsChecked == true) { FollowToggle.IsChecked = false; _set.MapFollow = false; } };
 
         _catalog.LoadCache();
+        AddTestSatellite();
         // primo avvio senza copia propria: se c'è SkyRoof, la sua copia dello stesso database
+        _tx.Builtin.Add(TestSatellite.AprsTransmitter());
         _tx.Load(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
                               "Afreet", "Products", "SkyRoof", "Downloads", "transmitters.json"));
         RebuildSatRows();
@@ -125,6 +127,24 @@ public partial class MainWindow : Window
     }
 
     private DateTime Now => DateTime.UtcNow + _offset;
+
+    /// <summary>Numero con segno sempre esplicito (+/−) e <paramref name="dec"/> decimali; −0,000 diventa +0,000.</summary>
+    private static string Signed(double v, int dec) =>
+        (Math.Round(v, dec) + 0.0).ToString("+0." + new string('0', dec) + ";−0." + new string('0', dec), It);
+
+    /// <summary>
+    /// Il satellite di prova APRS 144.800 (geostazionario fittizio sopra il QTH, vedi <see cref="TestSatellite"/>):
+    /// si rifà all'avvio e quando cambia il QTH; la prima volta entra anche fra i preferiti.
+    /// </summary>
+    private void AddTestSatellite()
+    {
+        _catalog.Merge([TestSatellite.Geostationary(_set.QthLon, DateTime.UtcNow)]);
+        if (!_set.TestSatelliteOffered)
+        {
+            _set.TestSatelliteOffered = true;
+            if (!_set.Favorites.Contains(TestSatellite.NoradId)) _set.Favorites.Add(TestSatellite.NoradId);
+        }
+    }
 
     private string QthLabel() =>
         (_set.Callsign.Length > 0 ? _set.Callsign + " · " : "") + Maidenhead.FromPoint(_set.QthLat, _set.QthLon);
@@ -385,7 +405,7 @@ public partial class MainWindow : Window
         VAz.Text = la.AzDeg.ToString("0.0", It) + "°";
         VEl.Text = la.ElDeg.ToString("0.0", It) + "°";
         VRange.Text = la.RangeKm.ToString("#,0", It) + " km";
-        VRate.Text = la.RangeRateKmS.ToString("+0.000;−0.000", It) + " km/s";
+        VRate.Text = Signed(la.RangeRateKmS, 3) + " km/s";
         UpdateTransmitterFields(la.RangeRateKmS);
         var rp = _rot?.Position;
         Rotator.SetState(la.AzDeg, la.ElDeg, inView, rp?.AzDeg, rp?.ElDeg);
@@ -449,7 +469,7 @@ public partial class MainWindow : Window
         _lastRangeRate = rangeRateKmS;
         // kHz con separatore delle migliaia e passo di 10 Hz: 145.925,34
         static string K(double hz) => (hz / 1000).ToString("#,0.00", It);
-        static string Dk(double hz) => (hz / 1000).ToString("+0.000;−0.000", It) + " kHz";
+        static string Dk(double hz) => Signed(hz / 1000, 3) + " kHz";
         var tx = (TxCombo.SelectedItem as TxItem)?.Tx;
         ShowDopplerButtons(tx);
         if (tx?.DownlinkHz is not null)
@@ -474,9 +494,9 @@ public partial class MainWindow : Window
             UpdateCat(null, null);
             _netRig = null;
             LDopA.Text = "Doppler a 145,9 MHz";
-            VDop2.Text = (-145.9e6 * rangeRateKmS / Doppler.C / 1000).ToString("+0.000;−0.000", It);
+            VDop2.Text = Signed(-145.9e6 * rangeRateKmS / Doppler.C / 1000, 3);
             LDopB.Text = "Doppler a 435,0 MHz";
-            VDop70.Text = (-435.0e6 * rangeRateKmS / Doppler.C / 1000).ToString("+0.000;−0.000", It);
+            VDop70.Text = Signed(-435.0e6 * rangeRateKmS / Doppler.C / 1000, 3);
             VRxDop.Text = "nessun trasmettitore";
             VTxDop.Text = "";
         }
@@ -970,6 +990,7 @@ public partial class MainWindow : Window
             StartServers();
             if (_sdr is not null) { StopSdr(); StartSdr(); }   // sorgente, velocità e uscita audio subito
             Map.SetObserver(_set.Qth, QthLabel());
+            AddTestSatellite();                                   // il QTH può essere cambiato
             _passesDirty = true;
             _radarPass = null;
             _radarKey = (-1, DateTime.MinValue);

@@ -65,8 +65,8 @@ public sealed class G3ruh9600Decoder : IAudioDecoder, IEyeSource
     private int _hpos;
     private float _pk = 1e-6f, _nk = -1e-6f;
     private readonly float _att, _rel;
-    private readonly Slicer[] _slicers;
-    private readonly Dictionary<string, DateTime> _recent = new();
+    private readonly ClockSlicer[] _slicers;
+    private readonly FramePublisher _pub;
 
     private readonly float[] _eyeV = new float[4096];
     private readonly float[] _eyeP = new float[4096];
@@ -76,7 +76,11 @@ public sealed class G3ruh9600Decoder : IAudioDecoder, IEyeSource
     public double SampleRate => _fs;
     public double SamplesPerBit => _fs / _baud;
     public DecoderStats Stats { get; } = new();
-    public event Action<DecodedFrame>? Frame;
+    public event Action<DecodedFrame>? Frame
+    {
+        add => _pub.Frame += value;
+        remove => _pub.Frame -= value;
+    }
 
     public G3ruh9600Decoder(double sampleRate, double baud = 9600, string name = DecoderCatalog.Ax25G3ruh9600)
     {
@@ -84,12 +88,22 @@ public sealed class G3ruh9600Decoder : IAudioDecoder, IEyeSource
         _fs = sampleRate;
         _baud = baud;
         Name = name;
+        _pub = new FramePublisher(name, Stats);
         int n = ((int)(sampleRate / baud * 6)) | 1;                       // ~6 bit di risposta
         _lp = Decimator.LowPass(n, 0.75 * baud / sampleRate);
         _hist = new float[2 * n];
         _att = (float)(1 - Math.Exp(-1 / (sampleRate * 0.001)));
         _rel = (float)(1 - Math.Exp(-1 / (sampleRate * 0.2)));
-        _slicers = Offsets.Select(o => new Slicer(this, o, baud / sampleRate)).ToArray();
+        _slicers = new ClockSlicer[Offsets.Length];
+        for (int i = 0; i < Offsets.Length; i++)
+        {
+            var sl = new ClockSlicer(baud / sampleRate, Offsets[i]);
+            var chain = new Ax25BitChain(g3ruh: true);
+            bool center = i == Offsets.Length / 2;
+            sl.Bit += chain.Level;
+            chain.Frame += (f, ok) => _pub.Publish(f, ok, center && sl.Locked, sl.SnrDb());
+            _slicers[i] = sl;
+        }
     }
 
     public void Process(ReadOnlySpan<float> audio)
@@ -121,107 +135,23 @@ public sealed class G3ruh9600Decoder : IAudioDecoder, IEyeSource
         Stats.Locked = _slicers.Any(s => s.Locked);
     }
 
-    public (float[] Value, float[] Phase) Eye()
+    public (float[] Value, float[] Phase) Eye() => EyeRing.Copy(_eyeV, _eyeP, _eyePos);
+}
+
+/// <summary>Copia ordinata (dal più vecchio) dei buffer circolari dell'occhio.</summary>
+internal static class EyeRing
+{
+    public static (float[] Value, float[] Phase) Copy(float[] v, float[] p, int pos)
     {
-        int n = _eyeV.Length, p = _eyePos;
-        var v = new float[n];
-        var ph = new float[n];
+        int n = v.Length;
+        var vo = new float[n];
+        var po = new float[n];
         for (int i = 0; i < n; i++)
         {
-            v[i] = _eyeV[(p + i) & (n - 1)];
-            ph[i] = _eyeP[(p + i) & (n - 1)];
+            vo[i] = v[(pos + i) & (n - 1)];
+            po[i] = p[(pos + i) & (n - 1)];
         }
-        return (v, ph);
-    }
-
-    private void OnFrame(byte[] frame, bool ok, Slicer from)
-    {
-        var now = DateTime.UtcNow;
-        if (!ok)
-        {
-            if (from == _slicers[_slicers.Length / 2] && from.Locked) Stats.PendingBad(now);
-            return;
-        }
-        string key = Convert.ToHexString(frame);
-        foreach (var old in _recent.Where(kv => (now - kv.Value).TotalSeconds > 2).Select(kv => kv.Key).ToList())
-            _recent.Remove(old);
-        if (_recent.ContainsKey(key)) return;
-        _recent[key] = now;
-        Stats.Good(now);
-        Frame?.Invoke(new DecodedFrame(now, true, Name, frame, Ax25.ToText(frame), from.SnrDb));
-    }
-
-    /// <summary>Un decisore: soglia spostata, clock con interpolazione, descrambler, NRZI e HDLC.</summary>
-    private sealed class Slicer
-    {
-        private readonly G3ruh9600Decoder _owner;
-        private readonly float _thr;
-        private readonly double _step;
-        private readonly HdlcDeframer _hdlc = new();
-        private readonly G3ruhScrambler _scr = new();
-        private float _prev;
-        private int _lastLevel;
-        private int _transitions, _goodTransitions;
-        private double _mp = 1, _mp2 = 1, _mn = -1, _mn2 = 1;
-
-        public double Phase { get; private set; }
-        public bool Locked { get; private set; }
-        /// <summary>SNR dell'occhio all'ultima trama (dB), come nel decoder AFSK: livelli +/− separati.</summary>
-        public double SnrDb { get; private set; }
-
-        public Slicer(G3ruh9600Decoder owner, float thr, double step)
-        {
-            _owner = owner;
-            _thr = thr;
-            _step = step;
-            _hdlc.Frame += (f, ok) =>
-            {
-                double v = 0.5 * (Math.Max(0, _mp2 - _mp * _mp) + Math.Max(0, _mn2 - _mn * _mn));
-                double half = 0.5 * (_mp - _mn);
-                SnrDb = Math.Min(40, 10 * Math.Log10(half * half / Math.Max(v, 1e-12)));
-                _owner.OnFrame(f, ok, this);
-            };
-        }
-
-        public void Sample(float d)
-        {
-            float a = _prev - _thr, b = d - _thr;
-            double p0 = Phase;
-            if ((a > 0) != (b > 0))
-            {
-                // passaggio per la soglia fra i due campioni: dovrebbe cadere a metà fra due letture
-                double u = a / (a - b);
-                double pc = p0 + u * _step;
-                if (pc >= 1) pc -= 1;
-                double err = pc - 0.5;
-                _transitions++;
-                if (Math.Abs(err) < 0.2) _goodTransitions++;
-                Phase -= err * (Locked ? 0.1 : 0.5);
-                if (_transitions >= 32)
-                {
-                    Locked = _goodTransitions >= 24;
-                    _transitions = _goodTransitions = 0;
-                }
-                p0 = Phase;
-            }
-            Phase = p0 + _step;
-            if (Phase >= 1)
-            {
-                Phase -= 1;
-                // istante di lettura (fase 1) fra i due campioni
-                double t = Math.Clamp((1 - p0) / _step, 0, 1);
-                float v = (float)(_prev + t * (d - _prev)) - _thr;
-                const double k = 0.04;
-                if (v > 0) { _mp += (v - _mp) * k; _mp2 += (v * v - _mp2) * k; }
-                else { _mn += (v - _mn) * k; _mn2 += (v * v - _mn2) * k; }
-                int level = v > 0 ? 1 : 0;
-                int nrzi = _scr.Descramble(level);
-                int bit = nrzi == _lastLevel ? 1 : 0;           // NRZI: nessun cambio = 1
-                _lastLevel = nrzi;
-                _hdlc.Bit(bit);
-            }
-            _prev = d;
-        }
+        return (vo, po);
     }
 }
 

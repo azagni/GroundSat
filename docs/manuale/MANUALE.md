@@ -8,7 +8,7 @@
 
 <p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e decodifica dei pacchetti in un'unica finestra</p>
 
-<p class="cop-ver">Versione 0.6.1 · dicembre 2026</p>
+<p class="cop-ver">Versione 0.6.2 · dicembre 2026</p>
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
@@ -472,16 +472,16 @@ satellite già in vista, nei passaggi radenti che oscillano attorno alla soglia,
 ![Scheda Decoder](img/pannello-decoder.png)
 
 La scheda **Decoder** ricava i pacchetti dal segnale del satellite selezionato, senza programmi
-esterni. I decoder integrati sono **AX.25 AFSK 1200** (APRS, packet 1200 bit/s) e **AX.25 G3RUH 9600**
-(packet 9600 bit/s in FSK/GMSK, il più usato dai CubeSat); gli altri modi (BPSK, CW, SSTV, FT4)
-arriveranno nelle prossime versioni.
+esterni. I decoder integrati sono **AX.25 AFSK 1200** (APRS, packet 1200 bit/s), **AX.25 G3RUH 9600**
+(packet 9600 bit/s in FSK/GMSK, il più usato dai CubeSat) e **AX.25 BPSK 1200** (packet in BPSK
+coerente); gli altri modi (telemetria FUNcube, CW, SSTV, FT4) arriveranno nelle prossime versioni.
 
 **Intestazione della scheda.**
 
 | Comando | Funzione |
 |---|---|
-| **Decoder** | *Auto* sceglie il decoder dal modo SatNOGS del trasmettitore selezionato (AFSK, oppure FM a 1200 baud → AFSK 1200; FSK o GMSK a 9600 baud → G3RUH 9600); *Auto · nessuno* se per quel modo non c'è ancora un decoder. Si può scegliere a mano un decoder: la scelta si ricorda per ogni trasmettitore. In fondo all'elenco i programmi esterni, come «Esterno · nome» |
-| **Ingresso** | **SDR**: il canale del ricevitore SDR, già centrato sul downlink corretto per il Doppler e demodulato in FM, indipendente dal modo e dal volume dell'audio; oppure una **scheda audio** (48 kHz), per esempio l'uscita dati della radio |
+| **Decoder** | *Auto* sceglie il decoder dal modo SatNOGS del trasmettitore selezionato (AFSK, oppure FM a 1200 baud → AFSK 1200; FSK o GMSK a 9600 baud → G3RUH 9600; BPSK a 1200 baud → BPSK 1200; APRS → AFSK 1200, o G3RUH 9600 se il trasmettitore è a 9600 baud); *Auto · nessuno* se per quel modo non c'è ancora un decoder. Si può scegliere a mano un decoder: la scelta si ricorda per ogni trasmettitore. In fondo all'elenco i programmi esterni, come «Esterno · nome» |
+| **Ingresso** | **SDR**: il canale del ricevitore SDR, già centrato sul downlink corretto per il Doppler e demodulato in FM (per il BPSK il canale complesso, senza demodulazione), indipendente dal modo e dal volume dell'audio; oppure una **scheda audio** (48 kHz), per esempio l'uscita dati della radio, o l'audio USB per il BPSK |
 | **ATTIVO** | accende e spegne il decoder; con un programma esterno diventa **APRI** |
 | contatore | pacchetti ricevuti e scartati; doppio clic apre la cartella dei pacchetti salvati |
 
@@ -493,7 +493,7 @@ in esadecimale.
 **Segnale.** Il diagramma a occhio mostra due periodi di bit con l'istante di decisione al centro:
 verde con il clock agganciato, grigio mentre cerca il sincronismo. Sotto: stato del sincronismo,
 livello d'ingresso e SNR dell'ultimo pacchetto, misurato all'occhio del decisore. Con un segnale
-pulito l'SNR arriva a circa 20 dB in AFSK 1200 e a 13–15 dB in G3RUH 9600: è il limite del
+pulito l'SNR arriva a circa 20 dB in AFSK 1200 e in BPSK 1200, e a 13–15 dB in G3RUH 9600: è il limite del
 demodulatore, non del segnale. Sotto ancora è scomposto
 l'**ultimo pacchetto**: sorgente, destinazione e percorso, ora, lunghezza e testo.
 
@@ -526,6 +526,27 @@ Eb/N0, 47 su 50 a 11 dB; nessuna trama falsa sul solo rumore.
 
 Molti CubeSat in GMSK 9600 non usano AX.25 ma un formato proprio (per esempio CSP): con quelli la
 scelta automatica propone comunque il G3RUH, che però non trova trame.
+
+**Come funziona il decoder AX.25 BPSK 1200.** La BPSK ha la portante soppressa e i dati nella fase, quindi
+serve un demodulatore coerente: dall'SDR arriva il canale complesso, già corretto per il Doppler,
+senza discriminatore; dalla scheda audio arriva l'uscita USB della radio, con la portante attorno a
+1500 Hz (un filtro complesso tiene solo le frequenze positive, poi si scende in banda base). Il
+segnale si decima a circa 8 campioni per bit. Per agganciarsi, finché non c'è portante, una FFT del
+segnale al quadrato cerca la riga a 2·Δf entro ±1500 Hz dal valore atteso: l'oscillatore parte da lì e
+un anello di Costas del secondo ordine (banda circa 30 Hz) insegue la fase, anche con una deriva di 60 Hz/s.
+Dopo un passa-basso a 0,8 × baud il ramo in fase va a un decisore con il clock interpolato e a due
+catene in parallelo: NRZI + HDLC (l'AX.25 BPSK classico) e descrambler G3RUH + NRZI + HDLC (le
+varianti «BPSK G3RUH»); l'ambiguità di 180° del Costas non conta, perché NRZI e scrambler la
+assorbono. Sensibilità misurata: metà delle trame a 8,1 dB di Eb/N0, 48 su 50 a 10 dB, tutte a 11 dB.
+La telemetria FUNcube (AO-73, JY1SAT e altri), pure in BPSK 1200, ha un'altra trama con codice
+correttore AO-40: con quei trasmettitori il decoder non trova trame, e arriverà un decoder apposito.
+
+**Satellite di prova APRS 144.800.** Nell'elenco dei satelliti c'è **APRS 144.800 (prova)**, NORAD
+330144: un satellite geostazionario fittizio, rifatto a ogni avvio sopra la longitudine del QTH (circa
+38° di elevazione verso Sud dall'Italia, Doppler nullo, sempre in vista). Il suo trasmettitore è la
+frequenza APRS terrestre, 144,800 MHz in FM: serve a provare il decoder AFSK 1200 e tutta la catena
+(SDR o radio, Doppler, CAT, scheda Decoder) con il traffico APRS locale, quando non passa nessun
+satellite. Al primo avvio entra fra i preferiti; si può togliere come gli altri.
 
 ### Programmi esterni
 
@@ -698,6 +719,7 @@ Al primo avvio senza copia propria dei trasmettitori, GroundSat usa quella di Sk
 | TLE vecchi | *Impostazioni › Satelliti › Aggiorna TLE*; senza rete si usa la copia locale |
 | Decoder: «Auto · nessuno» | per il modo del trasmettitore non c'è ancora un decoder integrato: sceglierne uno a mano o usare un programma esterno |
 | G3RUH 9600 dalla scheda audio: nessun pacchetto | serve l'uscita dati 9600 della radio (discriminatore senza deenfasi), non quella dell'altoparlante; la radio in FM larga |
+| BPSK 1200 dalla scheda audio: nessun pacchetto | la radio in USB, il segnale fra circa 700 e 2300 Hz d'audio; con un trasmettitore FUNcube la trama non è AX.25 (vedi §14) |
 | Decoder acceso ma nessun pacchetto | controllare che la cascata SDR sia aperta (ingresso SDR) e che DOPPLER sia acceso; con la scheda audio, il livello d'ingresso (accanto al diagramma a occhio) |
 | Le etichette dei comandi SDR non si vedono | la finestra è stretta: allargarla, oppure leggere i suggerimenti passando sopra i comandi |
 
