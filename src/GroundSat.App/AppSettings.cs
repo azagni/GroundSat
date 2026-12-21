@@ -70,6 +70,17 @@ public sealed class AppSettings
     /// <summary>Imposta anche i modi (USB/LSB/FM/CW) al cambio di trasmettitore.</summary>
     public bool CatSetModes { get; set; } = true;
 
+    // trasmissione FT4
+    /// <summary>PTT: "Cat", "Rts", "Dtr" (porta <see cref="FtPttPort"/>) o "Vox".</summary>
+    public string FtPtt { get; set; } = "Cat";
+    public string FtPttPort { get; set; } = "COM1";
+    /// <summary>Uscita audio verso la radio (nome WinMM); vuota = non scelta: non si trasmette.</summary>
+    public string FtTxAudio { get; set; } = "";
+    public double FtTxLevelDb { get; set; } = -12;
+    public double FtTxHz { get; set; } = 1500;
+    /// <summary>Trasmette nei periodi pari (primo), altrimenti nei dispari.</summary>
+    public bool FtTxEven { get; set; } = true;
+
     // radio tramite Hamlib (CatRadio = "Hamlib"): rigctld avviato da GroundSat o già in funzione
     /// <summary>Percorso di rigctld; vuoto = cercato da solo (Hamlib installato, WSJT-X).</summary>
     public string HamlibExe { get; set; } = "";

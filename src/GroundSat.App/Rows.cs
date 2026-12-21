@@ -100,6 +100,7 @@ public sealed class FtRow
         Dt = f.Dt.ToString("+0.0;−0.0;0.0", it);
         Freq = f.FreqHz.ToString("0", it);
         Text = f.Text;
+        if (f.Decoder != GroundSat.Core.Decoders.DecoderCatalog.Ft4) { (Snr, Dt, Brush) = ("TX", "", Palette.Amber); return; }
         if (IsMine(f.Text, myCall)) Brush = Palette.Red;
         else if (IsCq(f.Text)) Brush = Palette.Green;
     }

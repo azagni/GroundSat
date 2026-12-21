@@ -225,6 +225,8 @@ public sealed class HamlibDriver(HamlibVfoMode mode) : IRadioDriver
                double.TryParse(f, NumberStyles.Float, CultureInfo.InvariantCulture, out double hz) ? (long)Math.Round(hz) : null;
     }
 
+    public void SetPtt(ICatPort p, bool on) => Must(p, on ? "T 1" : "T 0");
+
     public bool? Transmitting(ICatPort p)
     {
         var r = Ask(p, "t");

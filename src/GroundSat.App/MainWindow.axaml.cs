@@ -663,6 +663,7 @@ public partial class MainWindow : Window
         if (_set.CatEnabled && CatModel() == RadioModel.Hamlib)
             key += $"|{_set.HamlibExe}|{_set.HamlibRig}|{_set.HamlibVfo}|{_set.HamlibCiv}|{_set.HamlibExternal}|{_set.HamlibHost}|{_set.HamlibPort}";
         if (key == _catKey && (_cat is not null || key == "")) return;
+        FtClose();                                                // il PTT passa da questo collegamento
         _catKey = key;
         _cat?.Dispose();
         _cat = null;
@@ -1050,6 +1051,7 @@ public partial class MainWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        FtClose();
         StopDecoder();
         StopSdr();
         _timer.Stop();

@@ -46,13 +46,22 @@ public class CatTests
                 byte[] reply = body[0] switch
                 {
                     0x03 => [0x03, .. IcomCiv.Bcd(_txSide ? _tx : _rx)],
+                    0x1C when body.Length > 2 => Key(body[2] != 0),
                     0x1C => [0x1C, 0x00, (byte)(_transmitting ? 1 : 0)],
                     0x05 => Set(body),
                     _ => [IcomCiv.Ok],
                 };
+                if (reply.Length == 0) return;                      // conferma persa
                 byte[] frame = [0xFE, 0xFE, 0xE0, addr, .. reply, 0xFD];
                 foreach (var b in frame) _in.Enqueue(b);
             }
+        }
+
+        public int LoseAcks;
+        private byte[] Key(bool on)
+        {
+            _transmitting = on;
+            return LoseAcks-- > 0 ? [] : [IcomCiv.Ok];
         }
 
         private byte[] Set(byte[] body)
@@ -104,6 +113,50 @@ public class CatTests
     }
 
     // ---------------------------------------------------------------------------------------
+
+    private static void Until(Func<bool> ok, int ms = 5000)
+    {
+        for (var sw = System.Diagnostics.Stopwatch.StartNew(); !ok() && sw.ElapsedMilliseconds < ms;) Thread.Sleep(5);
+        Assert.True(ok());
+    }
+
+    /// <summary>PTT: acceso e spento a comando; se la conferma si perde si torna comunque in ricezione, anche chiudendo.</summary>
+    [Fact]
+    public void Ptt_keys_and_always_releases()
+    {
+        var p = new FakeIcom(0x70);
+        var s = new CatService(() => p, RadioDrivers.Create(RadioModel.Ic7000));
+        Until(() => s.Connected);
+        s.SetPtt(true);
+        Until(() => p.Tx && s.PttOn);
+        s.SetPtt(false);
+        Until(() => !p.Tx && !s.PttOn);
+
+        p.LoseAcks = 1;                       // la radio trasmette ma la conferma si perde
+        p.Clear();
+        s.SetPtt(true);
+        Until(() => p.Cmds.Contains("1C0001"));
+        Until(() => !p.Tx, 1500);
+        Assert.False(s.PttOn);
+
+        Until(() => s.Connected);
+        s.SetPtt(true);
+        Until(() => p.Tx && s.PttOn);
+        p.LoseAcks = 1;                       // si perde anche la conferma del rilascio, alla chiusura
+        s.Dispose();
+        Assert.False(p.Tx);
+        Assert.Equal("1C0000", p.Cmds[^1]);
+    }
+
+    [Fact]
+    public void Ptt_kenwood()
+    {
+        var p = new FakeKenwood();
+        var d = RadioDrivers.Create(RadioModel.Ts2000);
+        d.SetPtt(p, true);
+        d.SetPtt(p, false);
+        Assert.Equal(new[] { "TX;", "RX;" }, p.Cmds);
+    }
 
     [Fact]
     public void Bcd_is_little_endian_two_digits_per_byte()

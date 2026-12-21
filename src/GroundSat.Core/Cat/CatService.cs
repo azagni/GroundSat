@@ -59,6 +59,31 @@ public sealed class CatService : IDisposable
     public (long Hz, int Seq)? Dial { get; private set; }
     public DateTime LastWriteUtc { get; private set; }
 
+    /// <summary>Oltre questo tempo (s) il PTT acceso dal programma cade da solo.</summary>
+    public const double MaxPttS = 10;
+    private volatile bool _pttWant, _pttOn, _pttMaybe;   // _pttMaybe: comando di TX mandato, conferma o rilascio non ancora avuti
+    private long _pttSince;
+    /// <summary>Il PTT è stato comandato e la radio lo ha accettato.</summary>
+    public bool PttOn => _pttOn;
+
+    /// <summary>Trasmissione o ricezione: il comando parte subito, dal thread della radio.</summary>
+    public void SetPtt(bool on)
+    {
+        if (on) Interlocked.Exchange(ref _pttSince, Environment.TickCount64);
+        _pttWant = on;
+        _wake.Set();
+    }
+
+    private void Ptt(ICatPort port)
+    {
+        if (_pttWant && Environment.TickCount64 - Interlocked.Read(ref _pttSince) > MaxPttS * 1000) _pttWant = false;
+        bool want = _pttWant;
+        if (want == _pttOn && want == _pttMaybe) return;
+        _pttMaybe = true;
+        _drv.SetPtt(port, want);
+        _pttOn = _pttMaybe = want;
+    }
+
     public RadioModel Model => _drv.Model;
 
     public CatService(Func<ICatPort> open, IRadioDriver driver, CatOptions? options = null)
@@ -103,10 +128,13 @@ public sealed class CatService : IDisposable
                     port?.Dispose();
                     port = _open();
                     lock (_sync) { _rxWritten = null; _txWritten = null; _rxModeSet = null; _txModeSet = null; }
+                    // il collegamento è caduto con il PTT acceso: prima di tutto si torna in ricezione
+                    if (_pttMaybe) { _pttWant = false; _drv.SetPtt(port, false); _pttOn = _pttMaybe = false; }
                     _drv.Init(port);
                     Connected = true;
                     Status = "collegata";
                 }
+                Ptt(port);
                 Cycle(port);
             }
             catch (Exception ex) when (ex is IOException or TimeoutException or UnauthorizedAccessException or InvalidOperationException or ArgumentException)
@@ -122,13 +150,23 @@ public sealed class CatService : IDisposable
                 };
                 try { port?.Dispose(); } catch (IOException) { }
                 port = null;
-                _wake.Wait(3000);
+                _wake.Reset();
+                _wake.Wait(_pttMaybe ? 200 : 3000);   // forse in trasmissione: si riprova subito a tornare in ricezione
                 _wake.Reset();
                 continue;
             }
             _wake.Wait(_opt.IntervalMs);
             _wake.Reset();
         }
+        if (_pttMaybe)
+            for (int i = 0; i < 3 && _pttMaybe; i++)
+                try
+                {
+                    if (port is not { IsOpen: true }) port = _open();
+                    _drv.SetPtt(port, false);
+                    _pttOn = _pttMaybe = false;
+                }
+                catch (Exception) { }
         try { port?.Dispose(); } catch (IOException) { }
         Connected = false;
     }

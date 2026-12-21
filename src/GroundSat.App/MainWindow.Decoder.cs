@@ -68,6 +68,7 @@ public partial class MainWindow
         // (e l'immagine SSTV riga per riga)
         live.Tick += (_, _) =>
         {
+            FtTxTick();
             if (!DecoderBody.IsVisible) return;
             if (_dec is CwDecoder cw) ShowLiveText(cw);
             ShowCwText();
@@ -80,6 +81,8 @@ public partial class MainWindow
         CwText.Inlines = [_cwDone, _cwLive];
         FtLog.ItemsSource = _ftRows;
         FtWaterfall.MarkerHz = 1500;
+        FtWaterfall.TxTuned += FtSetTxHz;
+        InitFtTx();
         FtWaterfall.Tuned += hz => FtWaterfall.MarkerHz = Math.Clamp(Math.Round(hz), 100, 2900);
         DecoderLog.DoubleTapped += (_, _) =>
         {
@@ -285,6 +288,7 @@ public partial class MainWindow
 
     private void StopDecoder()
     {
+        FtHalt();
         if (_sdr is { } rx) rx.ChannelTap = null;
         _decAudio?.Dispose();
         _decAudio = null;
@@ -300,7 +304,11 @@ public partial class MainWindow
 
     // ---- pacchetti
 
-    private void OnDecodedFrame(DecodedFrame f) => Dispatcher.UIThread.Post(() => AddPacket(f));
+    private void OnDecodedFrame(DecodedFrame f)
+    {
+        FtHeard(f);
+        Dispatcher.UIThread.Post(() => AddPacket(f));
+    }
 
     private void AddPacket(DecodedFrame f)
     {
@@ -480,7 +488,11 @@ public partial class MainWindow
         _ftLastCount = -1;
     }
 
-    private void OnFtSlot(DateTime slot, int count) => Dispatcher.UIThread.Post(() => { _ftLastCount = count; ShowDecoderState(); });
+    private void OnFtSlot(DateTime slot, int count)
+    {
+        FtSlotHeard(slot);
+        Dispatcher.UIThread.Post(() => { _ftLastCount = count; ShowDecoderState(); });
+    }
 
     /// <summary>Ogni 100 ms: avanzamento del periodo, linea verde a ogni inizio, riga di stato.</summary>
     private void FtTick()
@@ -496,23 +508,31 @@ public partial class MainWindow
         FtProgress.Width = on ? Math.Round((t - slot) * w) : 0;
         float lv = _dec?.Stats.Level ?? 0;
         string level = !on ? "in attesa" : lv > 0 ? $"livello {20 * Math.Log10(lv):0} dB" : "nessun segnale";
-        FtState.Text = $"Rx {FtWaterfall.MarkerHz:0} Hz · {level}";
+        double left = (slot + 1 - t) * Ft4Codec.SlotS;
+        bool wait = _ftTx is { Enabled: true, Transmitting: false } tx && (slot + 1) % 2 == 0 == tx.Even;
+        FtState.Text = DateTime.UtcNow < _ftNoteUntil ? _ftNote
+                     : $"Rx {FtWaterfall.MarkerHz:0} · Tx {FtWaterfall.TxMarkerHz:0} Hz · " + (wait ? $"TX fra {left:0} s" : level);
+        ToolTip.SetTip(FtState, FtState.Text);
     }
 
     private void AddFtRow(DecodedFrame f)
     {
-        if (FtCqOnly.IsChecked == true && !FtRow.IsCq(f.Text) && !FtRow.IsMine(f.Text, _set.Callsign)) return;
-        if (_ftRows.Count > 0 && _ftRows[^1].Frame is { } last && last.Utc != f.Utc) _ftRows.Add(new FtRow());
+        if (f.Decoder == DecoderCatalog.Ft4 && FtCqOnly.IsChecked == true && !FtRow.IsCq(f.Text) && !FtRow.IsMine(f.Text, _set.Callsign)) return;
         var row = new FtRow(f, _set.UseLocalTime, _set.Callsign);
-        _ftRows.Add(row);
+        // in ordine di periodo: una decodifica può arrivare quando la nostra trasmissione seguente è già in lista
+        int at = _ftRows.Count;
+        while (at > 0 && !(_ftRows[at - 1].Frame is { } p && p.Utc <= f.Utc)) at--;
+        if (at > 0 && _ftRows[at - 1].Frame!.Utc != f.Utc) _ftRows.Insert(at++, new FtRow());
+        _ftRows.Insert(at, row);
+        if (at == 0 && _ftRows.Count > 1 && !_ftRows[1].IsSeparator) _ftRows.Insert(1, new FtRow());
         while (_ftRows.Count > 1500) _ftRows.RemoveAt(0);
-        FtLog.ScrollIntoView(row);
+        FtLog.ScrollIntoView(_ftRows[^1]);
     }
 
     private void FillFtRows()
     {
         _ftRows.Clear();
-        if (_logDecoder == DecoderCatalog.Ft4) foreach (var r in _packets) AddFtRow(r.Frame);
+        if (_logDecoder == DecoderCatalog.Ft4) foreach (var f in _packets.Select(r => r.Frame).Concat(_ftSent).OrderBy(f => f.Utc)) AddFtRow(f);
     }
 
     private void OnFtRow(object? sender, SelectionChangedEventArgs e)
@@ -530,6 +550,7 @@ public partial class MainWindow
     {
         _allPackets.RemoveAll(r => r.Frame.Decoder == DecoderCatalog.Ft4);
         if (_logDecoder == DecoderCatalog.Ft4) _packets.Clear();
+        _ftSent.Clear();
         _ftRows.Clear();
         (_dec as Ft4Decoder)?.Forget();
         ShowDecoderState();
@@ -546,7 +567,14 @@ public partial class MainWindow
     private float[]? SimFt4Iq()
     {
         if (!_decKey.StartsWith(DecoderCatalog.Ft4 + "|SDR", StringComparison.Ordinal)) return null;
-        if (_simFt4 is not null) return _simFt4;
+        return _simFt4 ??= BuildSimFt4(_ftTx?.Enabled != true, _ftTx?.Enabled == true ? FtSimPartner : "", null);
+    }
+
+    /// <param name="calls">Comprende le chiamate al proprio nominativo.</param>
+    /// <param name="mute">Nominativo che tace (il corrispondente simulato, mentre risponde).</param>
+    /// <param name="extra">Un messaggio in più.</param>
+    private float[] BuildSimFt4(bool calls, string mute, (int Slot, string Text, double Hz, double Amp)? extra)
+    {
         const int fs = 48000;
         string me = _set.Callsign.Trim().Length > 0 ? _set.Callsign.Trim().ToUpperInvariant() : "I2KBD";
         (int Slot, string Text, double Hz, double Amp)[] sig =
@@ -557,7 +585,10 @@ public partial class MainWindow
             (3, "K1ABC W9XYZ RR73", 700, 0.3), (3, $"{me} G0XYZ RR73", 1450, 0.12), (3, "CQ DX JA9XYZ PM86", 1900, 0.05),
         ];
         var y = new float[2 * 30 * fs];
-        foreach (var (slot, text, hz, amp) in sig)
+        var all = sig.Where(s => (calls || !s.Text.StartsWith(me + " ", StringComparison.Ordinal))
+                                 && (mute.Length == 0 || s.Text.Split(' ') is var w && !w.Skip(1).Contains(mute)));
+        if (extra is { } x) all = all.Append(x);
+        foreach (var (slot, text, hz, amp) in all)
         {
             if (FtxMessage.Encode(text) is not { } b) continue;
             var (ph, am) = Ft4Codec.Waveform(Ft4Codec.Tones(b), hz, fs);
@@ -568,7 +599,7 @@ public partial class MainWindow
                 y[2 * (o + i) + 1] += (float)(amp * am[i] * Math.Sin(ph[i]));
             }
         }
-        return _simFt4 = y;
+        return y;
     }
 
     // ---- galleria SSTV

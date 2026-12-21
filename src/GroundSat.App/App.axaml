@@ -171,6 +171,12 @@
       <Setter Property="FontSize" Value="11" />
       <Setter Property="CornerRadius" Value="11" />
     </Style>
+    <!-- in trasmissione: rosso pieno -->
+    <Style Selector="ToggleButton.pill.onair /template/ ContentPresenter, ToggleButton.pill.onair:checked /template/ ContentPresenter">
+      <Setter Property="Background" Value="#b00f30" />
+      <Setter Property="BorderBrush" Value="{StaticResource GsRed}" />
+      <Setter Property="Foreground" Value="#ffffff" />
+    </Style>
     <Style Selector="Button.pill.stop">
       <Setter Property="Foreground" Value="{StaticResource GsRed}" />
       <Setter Property="BorderBrush" Value="{StaticResource GsRed}" />

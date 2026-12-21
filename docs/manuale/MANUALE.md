@@ -8,7 +8,7 @@
 
 <p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e decodifica dei pacchetti in un'unica finestra</p>
 
-<p class="cop-ver">Versione 0.7.0 · dicembre 2026</p>
+<p class="cop-ver">Versione 0.8.0 · dicembre 2026</p>
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
@@ -479,7 +479,7 @@ esterni. I decoder integrati sono **AX.25 AFSK 1200** (APRS, packet 1200 bit/s),
 (packet 9600 bit/s in FSK/GMSK, il più usato dai CubeSat) e **BPSK 1200**, che riconosce insieme il
 packet AX.25 in BPSK e la telemetria FUNcube (AO-40 FEC), **CW** per i beacon in telegrafia e
 **SSTV** per le immagini (la ISS, i CubeSat con fotocamera),
-**FT4** per i QSO digitali sui transponder lineari (solo ricezione).
+**FT4** per i QSO digitali sui transponder lineari, in ricezione e in trasmissione.
 
 **Intestazione della scheda.**
 
@@ -567,6 +567,8 @@ canale (circa 6 dB di Eb/N0 per bit d'informazione), 19 su 20 a 4 dB: il codice 
 circa 2 dB sull'AX.25. Durante la telemetria FUNcube i dati casuali formano ogni tanto dei falsi flag
 HDLC: quelle non sono contate fra le trame AX.25 scartate.
 
+![Scheda Decoder con l'FT4, durante un QSO simulato](img/pannello-ft4.png)
+
 **FT4.** Con il decoder FT4 la scheda cambia aspetto. A sinistra i messaggi come in WSJT-X, con una linea fra un
 periodo e l'altro: ora d'inizio del periodo, SNR in 2500 Hz, **DT** (ritardo in secondi rispetto all'inizio nominale),
 frequenza audio, testo. I CQ sono in verde, i messaggi con il proprio nominativo in rosso. A destra la **cascata** audio
@@ -582,7 +584,39 @@ da 0 a 3000 Hz (le linee verdi segnano l'inizio dei periodi), l'avanzamento del 
 Un clic sulla cascata, o su un messaggio, sposta il segno **Rx** su quella frequenza (è solo un riferimento: si decodifica
 sempre tutta la banda). Dall'SDR mettere il modo **USB** e il cursore sulla frequenza di chiamata: l'audio è quello sopra
 il cursore; in **LSB** quello sotto. L'**orologio del PC** deve essere giusto entro mezzo secondo: se tutte le stazioni
-hanno lo stesso DT, è l'orologio a essere sbagliato. GroundSat non trasmette in FT4: per il QSO serve WSJT-X.
+hanno lo stesso DT, è l'orologio a essere sbagliato.
+
+**Trasmettere in FT4.** Prima, in *Impostazioni › Radio › Trasmissione FT4*, si scelgono il PTT e l'uscita audio verso la
+radio (di solito il suo codec USB); servono anche il nominativo e il QTH. I comandi stanno sotto la cascata:
+
+| Comando | Funzione |
+|---|---|
+| **messaggio** | il prossimo da trasmettere: avanza da solo, oppure si sceglie dall'elenco. L'ultimo, il CQ, chiude il QSO in corso |
+| **1° / 2°** | periodo di trasmissione: 1° dai secondi 0, 15, 30, 45; 2° dai secondi 7,5, 22,5, 37,5, 52,5 |
+| **cursore** | livello dell'audio verso la radio, da −40 a 0 dB; si regola anche mentre trasmette |
+| **ENABLE TX** | trasmette nel proprio periodo e porta avanti il QSO. Verde: pronto; rosso: in aria. Spegnendolo, il messaggio in corso arriva in fondo |
+| **HALT TX** | ferma subito la trasmissione |
+| **TUNE** | portante per regolare il livello, al massimo 8 s |
+| **LOG QSO** | mette a log il QSO, scambiati i rapporti; a QSO completato succede da solo |
+
+- **Rispondere**: doppio clic sul messaggio di una stazione. GroundSat sceglie il periodo opposto al suo e trasmette.
+- **Chiamare**: messaggio CQ e ENABLE TX. Al primo che risponde si continua da soli: rapporto, RR73.
+- **Frequenza di trasmissione**: la staffa rossa sulla cascata; si sposta con Maiusc+clic o con il tasto destro. Rispondendo
+  non cambia.
+- I propri messaggi compaiono in arancio fra quelli ricevuti.
+
+ENABLE TX si spegne da solo a QSO finito, dopo 5 minuti di CQ o 8 trasmissioni dello stesso messaggio senza risposta, e se
+la stazione chiamata risponde a un altro. Ogni trasmissione è limitata a 7 secondi. Con il PTT via CAT servono il tasto CAT
+acceso, un trasmettitore con uplink e il satellite sopra l'orizzonte; con RTS, DTR o VOX questi controlli non ci sono, e la
+frequenza è quella della radio. Se il PC si blocca con il PTT via CAT acceso la radio può restare in trasmissione: conviene
+attivare anche il suo limite di tempo (TOT). La trasmissione va sempre sorvegliata dall'operatore.
+
+La prima volta: carico fittizio, TUNE, e il cursore al livello massimo a cui l'ALC non interviene. Su un transponder
+lineare usare la potenza minima: il segnale FT4 è continuo. Con la sorgente **SIM** tutto è simulato, senza PTT né audio, e
+una stazione finta risponde: serve per imparare i comandi.
+
+Non si possono usare come proprio nominativo quelli con prefisso o suffisso aggiunto (PJ4/K1ABC).
+
 
 Il decoder cerca i segnali nello spettro medio del periodo e con i quattro sincronismi di Costas, somma in coerenza fino a
 4 simboli, corregge gli errori con il codice LDPC (174,91) e controlla il CRC a 14 bit; poi sottrae i segnali letti e
@@ -771,6 +805,8 @@ scarica TLE da CelesTrak (gruppi amateur, cubesat, weather, stations) e trasmett
 | Manopola | la manopola dell'RX sceglie il punto del transponder |
 | Modi | imposta USB/LSB/FM/CW al cambio di trasmettitore |
 | Passo TX IC-7000 | passo più largo per il VFO B dell'IC-7000 |
+| PTT (trasmissione FT4) | CAT, RTS o DTR di una porta seriale, oppure VOX (§14) |
+| Audio verso la radio | uscita audio per l'FT4; con «Nessuna» non si trasmette. Se la scheda scelta manca GroundSat non ne usa un'altra |
 
 La scheda scorre: le ultime righe e il testo d'aiuto si vedono con la rotella.
 
@@ -811,6 +847,7 @@ Versione, autore, licenza e crediti dei dati e delle librerie usate.
 | `%APPDATA%\GroundSat\transmitters-user.json` | trasmettitori dell'utente: aggiunte e correzioni al database SatNOGS, nello stesso formato; si apre con *Impostazioni › Satelliti › Trasmettitori* e si rilegge con *Aggiorna TLE* o al riavvio |
 | `%APPDATA%\GroundSat\tle.txt`, `transmitters.json` | copie locali di TLE e trasmettitori SatNOGS, usate anche senza rete |
 | `%APPDATA%\GroundSat\pacchetti\AAAA-MM-GG.txt` | pacchetti ricevuti dai decoder, un file al giorno (§14) |
+| `%APPDATA%\GroundSat\groundsat_ft4.adi` | log ADIF dei QSO in FT4, da importare nel proprio programma di log. Satellite e frequenze ci sono solo se il satellite scelto era in vista |
 | `%APPDATA%\GroundSat\save-error.txt` | compare solo se le impostazioni non si sono potute salvare |
 
 Al primo avvio senza copia propria dei trasmettitori, GroundSat usa quella di SkyRoof se presente.
@@ -836,6 +873,8 @@ Al primo avvio senza copia propria dei trasmettitori, GroundSat usa quella di Sk
 | SSTV: nessuna immagine | in Auto serve il VIS all'inizio: per un'immagine presa a metà scegliere il modo a mano (Modo › PD120 per la ISS); dalla scheda audio la radio in FM con l'audio non filtrato (niente filtri stretti o deenfasi esagerata) |
 | CW dall'SDR: niente testo | nella cascata il segnale deve cadere nella zona ascoltata: in USB da 300 Hz sotto a 2700 Hz sopra il cursore, in CW entro 800 Hz. Finché non c'è una nota il riquadro SEGNALE resta piatto e «in cerca» |
 | FT4: nessun messaggio | orologio del PC (entro mezzo secondo), modo USB con il cursore sotto i segnali, traccia visibile nella cascata a destra; dalla scheda audio la radio in USB con filtro largo |
+| FT4: ENABLE TX non resta acceso | sopra la cascata compare il motivo per 8 secondi (uscita audio non scelta, CAT spento, nessun uplink, satellite sotto l'orizzonte…) |
+| FT4: la porta del PTT è occupata | RTS e DTR vogliono una porta diversa da quella del CAT, non usata da altri programmi |
 | CW dalla scheda audio: niente testo | la nota deve stare fra 400 e 1400 Hz (pitch della radio); il riquadro SEGNALE dice se la nota è agganciata |
 | BPSK 1200 dalla scheda audio: nessun pacchetto | la radio in USB, il segnale fra circa 700 e 2300 Hz d'audio; per la FUNcube serve il segnale continuo per almeno 5 s (una trama intera) |
 | Decoder acceso ma nessun pacchetto | controllare che la cascata SDR sia aperta (ingresso SDR) e che DOPPLER sia acceso; con la scheda audio, il livello d'ingresso (accanto al diagramma a occhio) |

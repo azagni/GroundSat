@@ -89,6 +89,13 @@ public partial class SettingsWindow : Window
         if (settings.SdrAudioDevice.Length > 0 && !outs.Contains(settings.SdrAudioDevice)) outs.Add(settings.SdrAudioDevice);
         SdrAudioBox.ItemsSource = outs;
         SdrAudioBox.SelectedItem = settings.SdrAudioDevice.Length > 0 ? settings.SdrAudioDevice : outs[0];
+        var txOuts = new List<string> { "Nessuna (non si trasmette)" };
+        txOuts.AddRange(outs.Skip(1));
+        if (settings.FtTxAudio.Length > 0 && !txOuts.Contains(settings.FtTxAudio)) txOuts.Add(settings.FtTxAudio);
+        FtAudioBox.ItemsSource = txOuts;
+        FtAudioBox.SelectedItem = settings.FtTxAudio.Length > 0 ? settings.FtTxAudio : txOuts[0];
+        SelectTag(FtPttBox, settings.FtPtt);
+        FtPttPortBox.IsVisible = settings.FtPtt is "Rts" or "Dtr";
         RotMaxAzBox.Text = F(settings.RotatorMaxAz, "0");
         RotTolBox.Text = F(settings.RotatorToleranceDeg, "0.#");
         RotPreBox.Text = F(settings.RotatorPrepositionMin, "0.#");
@@ -100,6 +107,10 @@ public partial class SettingsWindow : Window
         if (!catPorts.Contains(settings.CatPort)) catPorts.Insert(0, settings.CatPort);
         CatPortBox.ItemsSource = catPorts;
         CatPortBox.SelectedItem = settings.CatPort;
+        var pttPorts = System.IO.Ports.SerialPort.GetPortNames().OrderBy(p => p.Length).ThenBy(p => p).ToList();
+        if (!pttPorts.Contains(settings.FtPttPort)) pttPorts.Insert(0, settings.FtPttPort);
+        FtPttPortBox.ItemsSource = pttPorts;
+        FtPttPortBox.SelectedItem = settings.FtPttPort;
         CatRadioBox.SelectedIndex = (int)(Enum.TryParse(settings.CatRadio, out RadioModel rm) ? rm : RadioModel.Ic7000);
         CatBaudBox.Text = settings.CatBaud.ToString(CultureInfo.InvariantCulture);
         CatCivBox.Text = settings.CatCivAddress;
@@ -412,6 +423,9 @@ public partial class SettingsWindow : Window
             _set.CatTxStepHz = catTxStep;
             _set.CatFollowDial = CatDialBox.IsChecked == true;
             _set.CatSetModes = CatModesBox.IsChecked == true;
+            _set.FtPtt = TagOf(FtPttBox) ?? _set.FtPtt;
+            _set.FtPttPort = FtPttPortBox.SelectedItem as string ?? _set.FtPttPort;
+            _set.FtTxAudio = FtAudioBox.SelectedIndex > 0 ? FtAudioBox.SelectedItem as string ?? "" : "";
             _set.SdrSource = TagOf(SdrSourceBox) ?? _set.SdrSource;
             if (int.TryParse(TagOf(SdrRateBox), out int rate)) _set.SdrSampleRate = rate;
             _set.SdrGainMode = TagOf(SdrGainModeBox) ?? _set.SdrGainMode;
@@ -429,6 +443,8 @@ public partial class SettingsWindow : Window
         ErrorText.Text = err;
         ErrorText.IsVisible = true;
     }
+
+    private void OnFtPtt(object? sender, SelectionChangedEventArgs e) => FtPttPortBox.IsVisible = TagOf(FtPttBox) is "Rts" or "Dtr";
 
     private readonly Action? _editTransmitters;
 

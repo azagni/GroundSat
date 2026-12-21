@@ -378,18 +378,43 @@
             <Border Grid.Column="2" Classes="well" Padding="10,8">
               <Panel>
               <!-- FT4: cascata audio 0–3000 Hz, avanzamento del periodo, tasti come WSJT-X -->
-              <Grid x:Name="FtPanel" IsVisible="False" RowDefinitions="Auto,6,*,6,3,8,Auto">
-                <Grid ColumnDefinitions="*,Auto">
-                  <TextBlock Classes="title" Text="CASCATA" />
-                  <TextBlock x:Name="FtState" Grid.Column="1" Classes="label small" FontFeatures="+tnum" VerticalAlignment="Center" />
+              <Grid x:Name="FtPanel" IsVisible="False" RowDefinitions="Auto,6,*,6,3,8,Auto,6,Auto,6,Auto">
+                <Grid ColumnDefinitions="Auto,12,*">
+                  <TextBlock x:Name="FtTitle" Classes="title" Text="CASCATA" />
+                  <TextBlock x:Name="FtState" Grid.Column="2" Classes="label small" FontFeatures="+tnum" VerticalAlignment="Center"
+                             HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" />
                 </Grid>
                 <c:WaterfallView x:Name="FtWaterfall" Grid.Row="2" AudioScale="True" ShowSpectrum="False" RangeDb="35"
                                  CenterHz="1500" SpanHz="3000" MarkerWidthHz="83" MarkerShiftHz="31"
-                                 ToolTip.Tip="Frequenze audio: dall'SDR sono Hz sopra il cursore (USB) o sotto (LSB). Le linee verdi separano i periodi di 7,5 s. Clic: sposta il segno Rx" />
+                                 ToolTip.Tip="Frequenze audio: dall'SDR sono Hz sopra il cursore (USB) o sotto (LSB). Le linee verdi separano i periodi di 7,5 s. Clic: sposta il segno Rx. Maiusc+clic o tasto destro: sposta la staffa rossa, la frequenza di trasmissione" />
                 <Border Grid.Row="4" Background="{StaticResource GsLine}" CornerRadius="1.5" ClipToBounds="True">
                   <Border x:Name="FtProgress" HorizontalAlignment="Left" Width="0" Background="{StaticResource GsGreen}" />
                 </Border>
-                <UniformGrid Grid.Row="6" Rows="1" ColumnSpacing="8">
+                <Grid Grid.Row="6" ColumnDefinitions="*,8,*">
+                  <ComboBox x:Name="FtMessages" Height="24" MinHeight="24" FontSize="12" Padding="8,0" HorizontalAlignment="Stretch"
+                            SelectionChanged="OnFtMessage"
+                            ToolTip.Tip="Prossimo messaggio da trasmettere: avanza da solo con le risposte, oppure si sceglie. L'ultimo della lista torna al CQ" />
+                  <Grid Grid.Column="2" ColumnDefinitions="*,8,*">
+                    <ToggleButton x:Name="FtEven" Classes="pill small" Content="1°" HorizontalAlignment="Stretch" VerticalAlignment="Center"
+                                  IsCheckedChanged="OnFtEven"
+                                  ToolTip.Tip="Periodo di trasmissione: 1° = inizia ai secondi 0, 15, 30, 45; 2° = ai secondi 7,5, 22,5, 37,5, 52,5. Rispondendo con il doppio clic si sceglie da solo" />
+                    <Slider x:Name="FtLevel" Grid.Column="2" Minimum="-40" Maximum="0" Height="16" VerticalAlignment="Center"
+                            Theme="{StaticResource GsSlider}" ValueChanged="OnFtLevel" />
+                  </Grid>
+                </Grid>
+                <UniformGrid Grid.Row="8" Rows="1" ColumnSpacing="8">
+                  <ToggleButton x:Name="FtEnable" Classes="pill small" Content="ENABLE TX" HorizontalAlignment="Stretch" Padding="4,0"
+                                IsCheckedChanged="OnFtEnable"
+                                ToolTip.Tip="Trasmette nel proprio periodo e porta avanti il QSO; si spegne da solo a QSO finito, dopo 5 minuti di CQ o 8 chiamate senza risposta. Spegnendolo, il messaggio in aria arriva in fondo" />
+                  <Button Classes="pill small stop" Content="HALT TX" HorizontalAlignment="Stretch" Padding="4,0" Click="OnFtHalt"
+                          ToolTip.Tip="Ferma subito la trasmissione" />
+                  <ToggleButton x:Name="FtTune" Classes="pill small" Content="TUNE" HorizontalAlignment="Stretch" Padding="4,0"
+                                IsCheckedChanged="OnFtTune"
+                                ToolTip.Tip="Portante alla frequenza Tx per regolare il livello: si spegne da sola dopo 8 secondi" />
+                  <Button x:Name="FtLogQso" Classes="pill small" Content="LOG QSO" HorizontalAlignment="Stretch" Padding="4,0" Click="OnFtLogQso"
+                          ToolTip.Tip="Scrive il QSO in corso nel file ADIF, scambiati i rapporti. A QSO completato succede da solo" />
+                </UniformGrid>
+                <UniformGrid Grid.Row="10" Rows="1" ColumnSpacing="8">
                   <ToggleButton x:Name="FtMonitor" Classes="pill small" Content="MONITOR" HorizontalAlignment="Stretch"
                                 IsCheckedChanged="OnFtMonitor" ToolTip.Tip="Ascolto acceso o spento (lo stesso di ATTIVO)" />
                   <Button Classes="pill small" Content="ERASE" HorizontalAlignment="Stretch" Click="OnFtErase"

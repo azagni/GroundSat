@@ -111,6 +111,9 @@ public sealed class FtxMessage
         return Tokens + Max22 + (uint)(((((i0 * 36 + i1) * 10 + i2) * 27 + i3) * 27 + i4) * 27 + i5);
     }
 
+    /// <summary>Nominativo che entra nei 28 bit dei messaggi standard (senza prefissi o suffissi con la barra).</summary>
+    public static bool IsStandardCall(string call) => Std28(call) is not null;
+
     private static uint? Pack28(string s)
     {
         if (s == "DE") return 0;

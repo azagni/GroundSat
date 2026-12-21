@@ -76,7 +76,13 @@ public sealed class WaterfallView : Control
     public double BandLowHz { get; set; } = double.NaN;
     public double BandHighHz { get; set; } = double.NaN;
 
+    /// <summary>Segno di trasmissione, rosso (NaN = nessuno).</summary>
+    public double TxMarkerHz { get; set; } = double.NaN;
+    private static readonly IPen TxMarker = new Pen(new SolidColorBrush(Color.Parse("#ff1744")), 2);
+
     public event Action<double>? Tuned;
+    /// <summary>Clic con Maiusc o con il tasto destro: frequenza di trasmissione.</summary>
+    public event Action<double>? TxTuned;
 
     public WaterfallView()
     {
@@ -249,6 +255,15 @@ public sealed class WaterfallView : Control
                     ctx.DrawLine(BandEdge, new Point(Math.Round(x) + 0.5, ScaleH + BandH), new Point(Math.Round(x) + 0.5, h));
         }
 
+        if (!double.IsNaN(TxMarkerHz))
+        {
+            // staffa larga quanto il segnale, in cima alla cascata
+            double x0 = Math.Round(XOf(TxMarkerHz, w)), x1 = Math.Round(XOf(TxMarkerHz + Math.Max(0, 2 * MarkerShiftHz), w)), y = ScaleH + 1;
+            ctx.DrawLine(TxMarker, new Point(x0 - 1, y + 1), new Point(x1 + 1, y + 1));
+            ctx.DrawLine(TxMarker, new Point(x0, y), new Point(x0, y + 9));
+            ctx.DrawLine(TxMarker, new Point(x1, y), new Point(x1, y + 9));
+        }
+
         // ---- sintonia: banda passante e linea
         if (!double.IsNaN(MarkerHz))
         {
@@ -266,9 +281,12 @@ public sealed class WaterfallView : Control
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
-        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed || Bounds.Width < 20) return;
-        double x = e.GetPosition(this).X;
-        Tuned?.Invoke(CenterHz - SpanHz / 2 + x / Bounds.Width * SpanHz);
+        var b = e.GetCurrentPoint(this).Properties;
+        if (Bounds.Width < 20) return;
+        double hz = CenterHz - SpanHz / 2 + e.GetPosition(this).X / Bounds.Width * SpanHz;
+        bool shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+        if (TxTuned is { } tx && (b.IsRightButtonPressed || b.IsLeftButtonPressed && shift)) tx(hz);
+        else if (b.IsLeftButtonPressed) Tuned?.Invoke(hz);
     }
 
     private static double NiceStep(double raw)

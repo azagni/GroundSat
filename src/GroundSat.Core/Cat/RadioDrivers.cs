@@ -69,6 +69,8 @@ public interface IRadioDriver
     long? ReadRx(ICatPort p);
     /// <summary>True se la radio trasmette; null se non si sa.</summary>
     bool? Transmitting(ICatPort p);
+    /// <summary>Passa in trasmissione o torna in ricezione.</summary>
+    void SetPtt(ICatPort p, bool on);
     /// <summary>Uplink e downlink contemporanei (altrimenti il TX si scrive di rado e mai in trasmissione).</summary>
     bool FullDuplex => Radios.FullDuplex(Model);
 }
@@ -95,6 +97,11 @@ public abstract class IcomDriver : IRadioDriver
     public abstract void SetTx(ICatPort p, long hz, CatMode? mode);
     public abstract long? ReadRx(ICatPort p);
     public virtual bool? Transmitting(ICatPort p) => null;
+    /// <summary>1C 00 01 trasmette, 1C 00 00 riceve.</summary>
+    public void SetPtt(ICatPort p, bool on)
+    {
+        if (!CmdOk(p, 0x1C, 0x00, on ? (byte)1 : (byte)0)) throw new InvalidOperationException("la radio rifiuta il comando PTT");
+    }
 
     /// <summary>Invia un comando e restituisce il corpo della risposta (da <c>cmd</c> in poi, oppure FB/FA).</summary>
     protected byte[] Cmd(ICatPort p, params byte[] body)
@@ -254,4 +261,5 @@ public sealed class Ts2000Driver : IRadioDriver
     public void SetTx(ICatPort p, long hz, CatMode? mode) => Send(p, KenwoodCat.Freq("FB", hz));
     public long? ReadRx(ICatPort p) => KenwoodCat.ParseFreq(Ask(p, "FA;"), "FA");
     public bool? Transmitting(ICatPort p) => null;
+    public void SetPtt(ICatPort p, bool on) => Send(p, on ? "TX;" : "RX;");
 }

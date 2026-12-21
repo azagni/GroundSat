@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.8.0 — 22/12/2026
+
+- **Trasmissione FT4**: messaggi, sequenza automatica del QSO e tasti come in WSJT-X (ENABLE TX, HALT TX, TUNE, LOG QSO).
+  Il doppio clic su un messaggio risponde a chi lo ha trasmesso, nel periodo opposto; chiamando CQ si risponde da soli al
+  primo che chiama. L'audio generato è letto correttamente da jt9 di WSJT-X.
+- PTT via CAT (IC-7000, TS-2000, IC-9700, Hamlib), RTS o DTR di una porta seriale, o VOX; uscita audio e PTT in
+  *Impostazioni › Radio*. Finché non si sceglie l'uscita audio non si trasmette.
+- Protezioni: il trasmettitore si ferma dopo 7 s (TUNE 8 s), a QSO finito, dopo 5 minuti di CQ o 8 chiamate senza
+  risposta; con il PTT via CAT anche se il satellite tramonta o la radio si scollega.
+- Log ADIF dei QSO completati, `groundsat_ft4.adi`, con satellite e frequenze.
+- Il decoder FT4 legge i messaggi anche a 6 s dall'inizio del periodo, in tempo per rispondere nel seguente.
+- Sorgente SIM: la trasmissione è simulata (né PTT né audio) e un corrispondente finto risponde fino al 73.
+
 ## 0.7.0 — 22/12/2026
 
 - **Decoder FT4** (ricezione), scritto da zero: periodi di 7,5 s allineati all'UTC, audio da 100 a 2900 Hz, dall'SDR

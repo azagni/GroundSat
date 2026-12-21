@@ -246,6 +246,27 @@
             </Grid>
           </StackPanel>
         </Border>
+        <Border Classes="panel">
+          <StackPanel Spacing="4">
+            <TextBlock Classes="title" Text="TRASMISSIONE FT4" Margin="0,0,0,6" />
+            <Grid ColumnDefinitions="170,*" RowDefinitions="36,36">
+              <TextBlock Classes="label" Text="PTT" />
+              <DockPanel Grid.Column="1">
+                <ComboBox x:Name="FtPttPortBox" DockPanel.Dock="Right" Width="104" Margin="8,0,0,0" VerticalAlignment="Center"
+                          ToolTip.Tip="Porta della linea RTS o DTR; non può essere quella del CAT" />
+                <ComboBox x:Name="FtPttBox" HorizontalAlignment="Stretch" VerticalAlignment="Center" SelectionChanged="OnFtPtt">
+                  <ComboBoxItem Content="CAT (radio qui sopra)" Tag="Cat" />
+                  <ComboBoxItem Content="RTS di una porta" Tag="Rts" />
+                  <ComboBoxItem Content="DTR di una porta" Tag="Dtr" />
+                  <ComboBoxItem Content="VOX della radio" Tag="Vox" />
+                </ComboBox>
+              </DockPanel>
+              <TextBlock Grid.Row="1" Classes="label" Text="Audio verso la radio" />
+              <ComboBox Grid.Row="1" Grid.Column="1" x:Name="FtAudioBox" HorizontalAlignment="Stretch" VerticalAlignment="Center"
+                        ToolTip.Tip="Di solito il codec USB della radio. Se la scheda manca non si trasmette: mai su un'altra uscita" />
+            </Grid>
+          </StackPanel>
+        </Border>
         <TextBlock x:Name="CatHint" FontSize="11" Foreground="{StaticResource GsDim}" TextWrapping="Wrap" />
       </StackPanel>
       </ScrollViewer>

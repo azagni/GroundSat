@@ -437,7 +437,7 @@ public static class Ft4Engine
 /// </summary>
 public sealed class Ft4Decoder : IAudioDecoder, IIqDecoder
 {
-    private const double Before = 0.7, After = 6.8;                 // finestra attorno all'inizio del periodo (s)
+    private const double Before = 0.7, After = 6.8, Early = 6.05;                 // finestra attorno all'inizio del periodo (s)
     private const int Ring = 65536, RowFft = 2048, RowHop = 640;    // 12,3 s; cascata a 8,3 righe/s
     /// <summary>Estremi audio (Hz) delle righe della cascata.</summary>
     public const double WaterfallHz = 3000;
@@ -455,7 +455,7 @@ public sealed class Ft4Decoder : IAudioDecoder, IIqDecoder
     private long _count;                                            // campioni entrati nell'anello
     private int _sinceRow;
     private double _tail = double.NaN;                              // ora (s dall'epoca) dell'ultimo campione
-    private long _slot = long.MinValue;
+    private long _slot = long.MinValue, _earlySlot = long.MinValue;
     private volatile bool _lsb;
     private (Complex[] X, double Start, DateTime Utc)? _lastWindow;
 
@@ -467,6 +467,11 @@ public sealed class Ft4Decoder : IAudioDecoder, IIqDecoder
     public event Action<DateTime, int>? SlotDone;
     /// <summary>Riga della cascata (dB), da 0 a <see cref="WaterfallHz"/> Hz audio.</summary>
     public event Action<float[]>? Row;
+    /// <summary>
+    /// Anche una prima decodifica 6,05 s dopo l'inizio del periodo (ritardi fino a mezzo secondo), per avere il messaggio
+    /// prima che cominci il periodo seguente: serve per rispondere. Quella completa segue comunque.
+    /// </summary>
+    public bool EarlyDecode { get; set; }
     /// <summary>Orologio UTC (le prove ne mettono uno guidato dai campioni).</summary>
     public Func<DateTime> Clock { get; set; } = () => DateTime.UtcNow;
     /// <summary>Decodifica nel thread dei campioni invece che a parte (per le prove).</summary>
@@ -527,11 +532,32 @@ public sealed class Ft4Decoder : IAudioDecoder, IIqDecoder
             if (++_sinceRow >= RowHop && _count >= RowFft) { _sinceRow = 0; MakeRow(); }
         }
 
+        long early = (long)Math.Floor((_tail - Early) / Ft4Codec.SlotS);
+        if (early != _earlySlot)
+        {
+            bool start = _earlySlot == long.MinValue;
+            _earlySlot = early;
+            if (EarlyDecode && !start)
+            {
+                var ew = Window(early);
+                if (Synchronous) DecodeWindow(ew, false, false);
+                else Task.Run(() => DecodeWindow(ew, false, false));
+            }
+        }
         long slot = (long)Math.Floor((_tail - After) / Ft4Codec.SlotS);
         if (slot == _slot) return;
         bool first = _slot == long.MinValue;
         _slot = slot;
         if (first) return;                                           // acceso a metà di un periodo già chiuso
+        var w = Window(slot);
+        _lastWindow = w;
+        if (Synchronous) DecodeWindow(w, false, true);
+        else Task.Run(() => DecodeWindow(w, false, true));
+    }
+
+    /// <summary>Copia dall'anello la finestra di un periodo; i campioni non ancora arrivati restano a zero.</summary>
+    private (Complex[] X, double Start, DateTime Utc) Window(long slot)
+    {
         double begin = slot * Ft4Codec.SlotS;
         int n = (int)((Before + After) * Ft4Engine.Rate);
         // campione d'anello che corrisponde all'inizio della finestra
@@ -542,14 +568,11 @@ public sealed class Ft4Decoder : IAudioDecoder, IIqDecoder
             long k = i0 + i;
             if (k >= 0 && k < _count && k >= _count - Ring) x[i] = _ring[k & (Ring - 1)];
         }
-        var utc = DateTime.UnixEpoch.AddSeconds(begin);
-        _lastWindow = (x, (Before + 0.5) * Ft4Engine.Rate, utc);
-        if (Synchronous) DecodeWindow(false);
-        else Task.Run(() => DecodeWindow(false));
+        return (x, (Before + 0.5) * Ft4Engine.Rate, DateTime.UnixEpoch.AddSeconds(begin));
     }
 
     /// <summary>Ridecodifica l'ultimo periodo completo (tasto DECODE); escono solo i messaggi non ancora visti.</summary>
-    public void DecodeAgain() => Task.Run(() => DecodeWindow(true));
+    public void DecodeAgain() => Task.Run(() => { if (_lastWindow is { } w) DecodeWindow(w, true, true); });
 
     /// <summary>Dimentica i messaggi già usciti: <see cref="DecodeAgain"/> li ripete tutti (schermo cancellato).</summary>
     public void Forget() => _forget = true;
@@ -557,22 +580,21 @@ public sealed class Ft4Decoder : IAudioDecoder, IIqDecoder
     private volatile bool _forget;
     private readonly HashSet<(DateTime, string)> _seen = [];
 
-    private void DecodeWindow(bool again)
+    private void DecodeWindow((Complex[] X, double Start, DateTime Utc) w, bool again, bool final)
     {
-        if (_lastWindow is not { } w) return;
         lock (_decodeLock)
         {
-            var list = Ft4Engine.Decode(w.X, w.Start, _messages, passes: again ? 5 : 3, myCall: _myCall);
+            var list = Ft4Engine.Decode(w.X, w.Start, _messages, passes: again ? 5 : final ? 3 : 1, myCall: _myCall);
             if (_forget) { _forget = false; _seen.Clear(); }
             _seen.RemoveWhere(s => (w.Utc - s.Item1).TotalSeconds > 60);
-            Stats.Locked = list.Count > 0;
+            if (final) Stats.Locked = list.Count > 0;
             foreach (var r in list.OrderBy(r => r.FreqHz))
             {
                 if (!_seen.Add((w.Utc, r.Text))) continue;
                 Stats.Good(DateTime.UtcNow);
                 Frame?.Invoke(new DecodedFrame(w.Utc, true, DecoderCatalog.Ft4, FtxMessage.Pack(r.Bits), r.Text, r.SnrDb) { Dt = r.Dt, FreqHz = r.FreqHz });
             }
-            SlotDone?.Invoke(w.Utc, list.Count);
+            if (final) SlotDone?.Invoke(w.Utc, list.Count);
         }
     }
 
