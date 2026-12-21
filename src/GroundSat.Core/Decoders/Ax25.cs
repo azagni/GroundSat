@@ -38,7 +38,12 @@ public static class Ax25
         return frame[^2] == (fcs & 0xFF) && frame[^1] == fcs >> 8;
     }
 
-    /// <summary>Trama (con la FCS in coda) in formato TNC2; trame non leggibili come AX.25: esadecimale.</summary>
+    /// <summary>
+    /// Trama (con la FCS in coda) in formato TNC2; trame non leggibili come AX.25: esadecimale.
+    /// Le trame UI con PID 0xF0 (APRS, testo) restano come sono; le altre hanno davanti all'informazione il
+    /// controllo scomposto e il protocollo, per esempio <c>&lt;I S4 R4 FlexNet&gt;</c> o <c>&lt;RR R6 P&gt;</c>.
+    /// L'informazione è testo se quasi tutta stampabile, altrimenti esadecimale.
+    /// </summary>
     public static string ToText(ReadOnlySpan<byte> frame)
     {
         var body = frame.Length >= 2 ? frame[..^2] : frame;
@@ -48,11 +53,88 @@ public static class Ax25
         sb.Append(src).Append('>').Append(dst);
         foreach (var d in path) sb.Append(',').Append(d);
         sb.Append(':');
-        if ((ctrl & 0xEF) == 0x03)                                   // trama UI: testo
-            AppendInfo(sb, body[infoAt..]);
-        else
-            sb.Append($"<controllo 0x{ctrl:X2}{(pid >= 0 ? $" PID 0x{pid:X2}" : "")}> ").Append(Hex(body[infoAt..]));
+        var info = body[infoAt..];
+        if ((ctrl & 0xEF) == 0x03 && pid == 0xF0)                    // trama UI senza livello 3: APRS, testo
+        {
+            AppendInfo(sb, info);
+            return sb.ToString();
+        }
+        // comando o risposta (AX.25 v2): bit C della destinazione e della sorgente
+        bool? command = ((body[6] & 0x80) != 0, (body[13] & 0x80) != 0) switch
+        {
+            (true, false) => true,
+            (false, true) => false,
+            _ => null,
+        };
+        sb.Append('<').Append(ControlText(ctrl, command));
+        if (pid >= 0) sb.Append(' ').Append(PidName(pid));
+        sb.Append('>');
+        if (info.Length > 0)
+        {
+            if (MostlyText(info)) AppendInfo(sb, info);
+            else sb.Append(' ').Append(Hex(info));
+        }
         return sb.ToString();
+    }
+
+    /// <summary>
+    /// Campo controllo (modulo 8) in breve: <c>I S4 R4</c> (trama I con N(S), N(R)), <c>RR R6</c>, <c>RNR</c>,
+    /// <c>REJ</c>, <c>SREJ</c> (supervisione con N(R)), <c>SABM</c>, <c>UA</c>, <c>DISC</c>, <c>DM</c>,
+    /// <c>FRMR</c>, <c>UI</c>, <c>XID</c>, <c>TEST</c> (non numerate). Il bit P/F è «P» in un comando, «F» in
+    /// una risposta, «P/F» se non si sa.
+    /// </summary>
+    public static string ControlText(int ctrl, bool? command = null)
+    {
+        string t;
+        if ((ctrl & 0x01) == 0)
+            t = $"I S{(ctrl >> 1) & 7} R{(ctrl >> 5) & 7}";
+        else if ((ctrl & 0x03) == 0x01)
+            t = ((ctrl >> 2) & 3) switch { 0 => "RR", 1 => "RNR", 2 => "REJ", _ => "SREJ" } + $" R{(ctrl >> 5) & 7}";
+        else
+            t = (ctrl & 0xEF) switch
+            {
+                0x2F => "SABM",
+                0x6F => "SABME",
+                0x43 => "DISC",
+                0x0F => "DM",
+                0x63 => "UA",
+                0x87 => "FRMR",
+                0x03 => "UI",
+                0xAF => "XID",
+                0xE3 => "TEST",
+                _ => $"U 0x{ctrl & 0xEF:X2}",
+            };
+        if ((ctrl & 0x10) != 0) t += command switch { true => " P", false => " F", _ => " P/F" };
+        return t;
+    }
+
+    /// <summary>Protocollo di livello 3 indicato dal PID (AX.25 2.2), o il PID in esadecimale.</summary>
+    public static string PidName(int pid) => pid switch
+    {
+        0xF0 => "testo",
+        0xCF => "NET/ROM",
+        0xCE => "FlexNet",
+        0xCC => "IP",
+        0xCD => "ARP",
+        0xCB => "AppleTalk ARP",
+        0xCA => "AppleTalk",
+        0xC4 => "Link Quality",
+        0xC3 => "TEXNET",
+        0x08 => "segmento",
+        0x01 => "X.25 PLP",
+        0x06 => "TCP/IP compresso",
+        0x07 => "TCP/IP",
+        0xFF => "escape",
+        _ => $"PID 0x{pid:X2}",
+    };
+
+    /// <summary>Almeno tre quarti dei byte sono caratteri stampabili, CR, LF o tabulazioni.</summary>
+    private static bool MostlyText(ReadOnlySpan<byte> info)
+    {
+        int ok = 0;
+        foreach (byte b in info)
+            if (b is (>= 0x20 and < 0x7F) or 0x0D or 0x0A or 0x09) ok++;
+        return ok * 4 >= info.Length * 3;
     }
 
     /// <summary>Legge gli indirizzi: destinazione, sorgente, digipeater (con * se già ripetuto).</summary>

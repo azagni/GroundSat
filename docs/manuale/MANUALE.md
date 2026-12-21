@@ -8,7 +8,7 @@
 
 <p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e decodifica dei pacchetti in un'unica finestra</p>
 
-<p class="cop-ver">Versione 0.6.2 · dicembre 2026</p>
+<p class="cop-ver">Versione 0.6.3 · dicembre 2026</p>
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
@@ -488,7 +488,11 @@ coerente); gli altri modi (telemetria FUNcube, CW, SSTV, FT4) arriveranno nelle 
 **Registro.** Ogni pacchetto è una riga: ora (locale o UTC come i passaggi), **OK** (controllo FCS corretto: le trame
 con FCS errata non compaiono, sono solo contate fra le scartate), SNR in dB, testo in formato TNC2 (`SORGENTE>DESTINAZIONE,VIA:informazioni`).
 I caratteri non stampabili compaiono come `<XX>`. Passando sopra una riga si leggono anche i byte
-in esadecimale.
+in esadecimale. Le trame che non sono UI di testo (APRS) hanno fra parentesi angolari il campo
+controllo scomposto e il protocollo: per esempio `<I S4 R4 FlexNet>` è una trama dati di una
+connessione, con N(S)=4 e N(R)=4, fra nodi FlexNet; `<RR R6 P>` è una conferma fino alla trama 5 con
+richiesta di risposta (P nei comandi, F nelle risposte); poi `SABM`, `UA`, `DISC`, `DM`, `REJ` e gli
+altri tipi di AX.25. Il contenuto compare come testo se è quasi tutto stampabile, altrimenti in esadecimale.
 
 **Segnale.** Il diagramma a occhio mostra due periodi di bit con l'istante di decisione al centro:
 verde con il clock agganciato, grigio mentre cerca il sincronismo. Sotto: stato del sincronismo,

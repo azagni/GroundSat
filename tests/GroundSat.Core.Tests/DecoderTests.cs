@@ -26,6 +26,39 @@ public class DecoderTests
         Assert.False(Ax25.CheckFcs(f));
     }
 
+    /// <summary>Trama IQ2LB&gt;IW2OHX-4 con controllo, PID (−1: assente) e informazione dati; comando o risposta.</summary>
+    private static byte[] Connected(int ctrl, int pid, byte[] info, bool command = true)
+    {
+        var ui = Ax25.BuildUi("IQ2LB", "IW2OHX-4", [], "");
+        var body = ui[..14].ToList();
+        body[6] = (byte)(body[6] | (command ? 0x80 : 0));             // bit C della destinazione
+        body[13] = (byte)(body[13] | (command ? 0 : 0x80));            // bit C della sorgente
+        body.Add((byte)ctrl);
+        if (pid >= 0) body.Add((byte)pid);
+        body.AddRange(info);
+        ushort fcs = Ax25.Fcs(body.ToArray());
+        body.Add((byte)(fcs & 0xFF));
+        body.Add((byte)(fcs >> 8));
+        return body.ToArray();
+    }
+
+    [Fact]
+    public void Connected_FlexNetFrames_ReadableText()
+    {
+        // trame ricevute da Alberto il 21/12/2026 su 144,824 MHz
+        Assert.Equal("IQ2LB>IW2OHX-4:<I S4 R4 FlexNet>3IW2OHX112302 ⏎",
+                     Ax25.ToText(Connected(0x88, 0xCE, "3IW2OHX112302 \r"u8.ToArray())));
+        Assert.Equal("IQ2LB>IW2OHX-4:<I S6 R5 FlexNet>156⏎", Ax25.ToText(Connected(0xAC, 0xCE, "156\r"u8.ToArray())));
+        Assert.Equal("IQ2LB>IW2OHX-4:<RR R6 P>", Ax25.ToText(Connected(0xD1, -1, [])));
+        Assert.Equal("IQ2LB>IW2OHX-4:<RR R6 F>", Ax25.ToText(Connected(0xD1, -1, [], command: false)));
+        Assert.Equal("IQ2LB>IW2OHX-4:<SABM P>", Ax25.ToText(Connected(0x3F, -1, [])));
+        Assert.Equal("IQ2LB>IW2OHX-4:<UA F>", Ax25.ToText(Connected(0x73, -1, [], command: false)));
+        Assert.Equal("IQ2LB>IW2OHX-4:<REJ R2>", Ax25.ToText(Connected(0x49, -1, [])));
+        // binario: esadecimale; UI con un altro protocollo: nome del protocollo
+        Assert.Equal("IQ2LB>IW2OHX-4:<I S0 R0 NET/ROM> 01 02 FF 00", Ax25.ToText(Connected(0x00, 0xCF, [1, 2, 0xFF, 0])));
+        Assert.Equal("IQ2LB>IW2OHX-4:<UI IP> 45 00 00 14", Ax25.ToText(Connected(0x03, 0xCC, [0x45, 0, 0, 0x14])));
+    }
+
     [Fact]
     public void Hdlc_ExtractsFrameWithStuffing()
     {

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.3 — 21/12/2026
+
+- Registro del decoder: le trame AX.25 non APRS (connessioni, nodi FlexNet, NET/ROM, IP) mostrano il
+  campo controllo scomposto (`I S4 R4`, `RR R6 P`, `SABM`, `UA`, …) e il nome del protocollo invece di
+  `<controllo 0x88 PID 0xCE>`; il contenuto è testo se quasi tutto stampabile, altrimenti esadecimale.
+  Primo traffico reale ricevuto: una connessione FlexNet IQ2LB > IW2OHX-4 su 144,824 MHz.
+
 ## 0.6.2 — 21/12/2026
 
 - Terzo decoder integrato: AX.25 BPSK 1200, coerente, scritto da zero. Dall'SDR lavora sul canale
