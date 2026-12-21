@@ -372,6 +372,8 @@ public partial class MainWindow
         SdrCaption.Text = "fermo · Impostazioni › SDR per sorgente e preset";
     }
 
+    private DateTime _sdrRetuned;
+
     /// <summary>Ogni 50 ms: centro dell'SDR, NCO, ritaglio, scala e didascalia.</summary>
     private void SdrFollow()
     {
@@ -386,12 +388,23 @@ public partial class MainWindow
             {
                 // centro fisso a un decimo della banda sotto il downlink nominale: lontano dalla riga in
                 // continua, e il Doppler (±10 kHz in UHF) non porta mai il segnale fuori banda
-                double off = t.RxHz - rx.Source.CenterHz;
-                if (t.NominalHz != _sdrNominal || off < 0.02 * fs || off > 0.4 * fs)
+                // (se l'RX si sposta fuori, a mano o con un clic sulla cascata, il centro segue l'RX). Mai due
+                // risintonie in 0,5 s né una sullo stesso centro: airspy_set_freq a raffica blocca l'R2, che
+                // poi va spento e riacceso
+                static bool Inside(double rxHz, long c, double fs) => rxHz - c >= 0.02 * fs && rxHz - c <= 0.4 * fs;
+                bool newSat = t.NominalHz != _sdrNominal;
+                if (newSat || !Inside(t.RxHz, rx.Source.CenterHz, fs))
                 {
-                    rx.Source.SetCenter((long)(Math.Round((t.NominalHz - 0.1 * fs) / 1000) * 1000));
-                    _sdrNominal = t.NominalHz;
-                    Waterfall.Clear();
+                    long want = (long)(Math.Round((t.NominalHz - 0.1 * fs) / 1000) * 1000);
+                    if (!Inside(t.RxHz, want, fs)) want = (long)(Math.Round((t.RxHz - 0.1 * fs) / 1000) * 1000);
+                    var now = DateTime.UtcNow;
+                    if (want != rx.Source.CenterHz && (now - _sdrRetuned).TotalSeconds >= 0.5)
+                    {
+                        rx.Source.SetCenter(want);
+                        _sdrRetuned = now;
+                        Waterfall.Clear();
+                    }
+                    if (want == rx.Source.CenterHz) _sdrNominal = t.NominalHz;
                 }
                 if (_sim is { } sim)
                 {

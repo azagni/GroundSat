@@ -372,6 +372,9 @@ public sealed class CwDecoder : IAudioDecoder, IIqDecoder, IScopeSource
         if (ms > Math.Max(1500, 14 * _dotMs) && _line.Length > 0) EndLine(force: false);
     }
 
+    /// <summary>Scarto massimo dei tempi (vedi <see cref="Regularity"/>) per pubblicare una riga.</summary>
+    internal const double MaxSpread = 0.22;
+
     private void EndLine(bool force)
     {
         if (force && _symbol.Length > 0)
@@ -379,16 +382,50 @@ public sealed class CwDecoder : IAudioDecoder, IIqDecoder, IScopeSource
             _line.Append(Morse.Decode(_symbol.ToString()));
             _symbol.Clear();
         }
+        var (spread, _, nEl) = Regularity(_elements, _dotMs);
         string text = (_elements.Count > 0 ? Decode(_elements, _dotMs) : _line.ToString()).Trim();
         _elements.Clear();
         _line.Clear();
         _wordPending = false;
         UpdatePending();
         if (text.Length == 0) return;
+        // non è CW: tempi sparsi (portante che sfarfalla, disturbi) o quasi tutti caratteri non riconosciuti.
+        // Il CW vero, anche battuto a mano con il ±20 %, sta sotto 0,10; lo sfarfallio sopra 0,28
+        int unknown = text.Count(c => c == '*'), letters = text.Count(c => c != ' ');
+        if ((nEl >= 6 && spread > MaxSpread) || 2 * unknown > letters)
+        {
+            _lineSnr = 0;
+            _lineSnrN = 0;
+            return;
+        }
         double snr = _lineSnrN > 0 ? _lineSnr / _lineSnrN : double.NaN;
         _lineSnr = 0;
         _lineSnrN = 0;
         _pub.Publish(Encoding.ASCII.GetBytes(text), true, false, snr, $"[{Wpm:0} wpm] {text}");
+    }
+
+    /// <summary>
+    /// Regolarità dei tempi di una riga: scarto medio |ln(durata / media del suo gruppo)| di segni (punti,
+    /// linee) e pause dentro le lettere, e rapporto linea/punto. Il CW vero sta attorno a 1 e 3 punti; uno
+    /// sfarfallio della portante (QSB rapido, disturbi) ha durate sparse.
+    /// </summary>
+    internal static (double Spread, double Ratio, int N) Regularity(IReadOnlyList<(bool Mark, double Ms)> el, double dotMs)
+    {
+        var dots = new List<double>(); var dashes = new List<double>(); var gaps = new List<double>();
+        foreach (var (mark, ms) in el)
+        {
+            if (mark) (ms > 2 * dotMs ? dashes : dots).Add(ms);
+            else if (ms < 2 * dotMs) gaps.Add(ms);
+        }
+        double sum = 0; int n = 0;
+        foreach (var g in new[] { dots, dashes, gaps })
+        {
+            if (g.Count == 0) continue;
+            double m = Math.Exp(g.Average(x => Math.Log(x)));
+            foreach (var x in g) { sum += Math.Abs(Math.Log(x / m)); n++; }
+        }
+        double ratio = dots.Count > 0 && dashes.Count > 0 ? dashes.Average() / dots.Average() : double.NaN;
+        return (n > 0 ? sum / n : double.NaN, ratio, n);
     }
 
     /// <summary>Testo da una sequenza di segni e pause con il punto di <paramref name="dotMs"/>.</summary>

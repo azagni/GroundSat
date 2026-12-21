@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.6.6 — 21/12/2026
+
+- Corretto: con l'RX portato sotto il centro dell'SDR (per esempio con un clic sulla cascata lontano dal
+  downlink nominale) l'SDR veniva risintonizzato sulla stessa frequenza ogni 50 ms, all'infinito; la
+  raffica di comandi bloccava l'Airspy R2, che andava spento e riacceso, e la cascata restava nera. Ora
+  il centro segue l'RX quando esce dalla banda utile, non si risintonizza mai sullo stesso centro e al
+  più una volta ogni 0,5 s.
+- Decoder CW: niente più righe spazzatura («[50 wpm] E E I E…») da una portante che sfarfalla o dai
+  disturbi: una riga si pubblica solo se i tempi sono regolari come nel CW (scarto medio sotto 0,22,
+  contro 0,10 di un tasto a mano e 0,3 dello sfarfallio) e se almeno metà dei caratteri è riconosciuta.
+
 ## 0.6.5 — 21/12/2026
 
 - Decoder CW integrato, scritto da zero, per i beacon in telegrafia: dall'SDR (canale complesso, nota

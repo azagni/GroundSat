@@ -61,6 +61,37 @@ public class CwTests(ITestOutputHelper log)
         Assert.Single(got);
     }
 
+    /// <summary>Portante che sfarfalla (QSB rapido, impulsi di 10–40 ms): non è CW, niente testo.</summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void Chatter_Nothing(int seed)
+    {
+        const int fs = 48000;
+        var rnd = new Random(seed);
+        var env = new float[fs * 40];
+        int k = 0;
+        bool on = false;
+        while (k < env.Length)
+        {
+            int burst = k + (int)(fs * (2 + 4 * rnd.NextDouble()));
+            while (k < burst && k < env.Length)
+            {
+                int len = (int)(fs * (0.010 + 0.030 * rnd.NextDouble()));
+                for (int i = 0; i < len && k < env.Length; i++, k++) env[k] = on ? 1 : 0;
+                on = !on;
+            }
+            k += 2 * fs;                                                   // 2 s di silenzio: la riga si chiude
+        }
+        var y = new float[env.Length];
+        for (int i = 0; i < y.Length; i++)
+            y[i] = (float)(0.3 * env[i] * Math.Sin(2 * Math.PI * 700 * i / fs) + 0.003 * Gauss(rnd));
+        var (got, _) = Decode(y);
+        foreach (var f in got) log.WriteLine(f.Text);
+        Assert.Empty(got);
+    }
+
     [Fact]
     public void Morse_Table()
     {

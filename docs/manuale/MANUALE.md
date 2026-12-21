@@ -8,7 +8,7 @@
 
 <p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e decodifica dei pacchetti in un'unica finestra</p>
 
-<p class="cop-ver">Versione 0.6.5 · dicembre 2026</p>
+<p class="cop-ver">Versione 0.6.6 · dicembre 2026</p>
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
@@ -583,7 +583,10 @@ ancora incompleta (`CQ CQ DE GSSIM TLM 73 ·−−−−`); chiusa la riga torna
 registro la riga comincia con la velocità, per esempio `[20 wpm]`;
 `*` è un carattere non riconosciuto; i segnali di servizio senza carattere proprio compaiono come
 `<SK>`, `<HH>`, `<SN>` (AR è `+`, BT è `=`, KN è `(`). Sensibilità misurata a 20 wpm: 5 % di caratteri
-sbagliati con 4 dB di SNR in 500 Hz (circa −3 dB in 2,5 kHz), sotto l'1 % da 6 dB.
+sbagliati con 4 dB di SNR in 500 Hz (circa −3 dB in 2,5 kHz), sotto l'1 % da 6 dB. Una riga si scarta
+se i tempi sono troppo irregolari per essere CW (una portante che sfarfalla per QSB rapido o disturbi
+dà segni e pause sparsi, non raggruppati attorno a 1 e 3 punti) o se più di metà dei caratteri non è
+riconosciuta: sul solo rumore non esce testo, e le righe scartate non contano fra gli «scartati».
 
 **Satellite di prova APRS 144.800.** Nell'elenco dei satelliti c'è **APRS 144.800 (prova)**, NORAD
 330144: un satellite geostazionario fittizio, rifatto a ogni avvio sopra la longitudine del QTH (circa
