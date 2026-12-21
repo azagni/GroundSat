@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.6.5 — 21/12/2026
+
+- Decoder CW integrato, scritto da zero, per i beacon in telegrafia: dall'SDR (canale complesso, nota
+  entro ±800 Hz) o dalla scheda audio (nota fra 400 e 1400 Hz). Aggancio della nota con FFT di 1 s e
+  inseguimento del Doppler residuo, filtro di 80 Hz, soglia adattiva con isteresi, velocità adattiva
+  (punti, linee e pause interne, 5…50 wpm), riga ridecodificata alla fine con la velocità stimata.
+  Provato da 12 a 40 wpm, con tempi irregolari del ±20 % e 15 Hz/s di deriva; 5 % di caratteri sbagliati
+  a 4 dB di SNR in 500 Hz. Scelta automatica per i trasmettitori CW.
+- Testo CW in ricezione lettera per lettera nel riquadro «In ricezione · N wpm», con i punti e le linee
+  della lettera ancora incompleta; a fine riga torna l'ultimo pacchetto.
+- Riquadro SEGNALE: con il CW un oscilloscopio dell'inviluppo al posto del diagramma a occhio.
+- Sorgente simulata: beacon CW a 20 wpm.
+
 ## 0.6.4 — 21/12/2026
 
 - Telemetria FUNcube: il decoder BPSK 1200 (ora chiamato solo «BPSK 1200») decodifica, in parallelo

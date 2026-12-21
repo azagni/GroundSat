@@ -39,8 +39,10 @@ public partial class MainWindow
     private bool _decUpdating;
     private int _decGood, _decBadBase;
     private double _decLastSnr = double.NaN;
+    private DecodedFrame? _decLastFrame;
+    private bool _pkLive;                                   // il riquadro mostra il testo CW in arrivo
     private (int Id, bool InView)? _decView;
-    private float[]? _simAfsk, _simG3ruh, _simBpsk;
+    private float[]? _simAfsk, _simG3ruh, _simBpsk, _simCw;
     private readonly ObservableCollection<PacketRow> _packets = [];
 
     private static string PacketFolder => Path.Combine(AppSettings.Folder, "pacchetti");
@@ -48,6 +50,10 @@ public partial class MainWindow
     private void InitDecoder()
     {
         DecoderLog.ItemsSource = _packets;
+        // il testo CW in arrivo si aggiorna ogni 100 ms: a 20 wpm una lettera dura circa mezzo secondo
+        var live = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
+        live.Tick += (_, _) => { if (_dec is CwDecoder cw && DecoderBody.IsVisible) ShowLiveText(cw); };
+        live.Start();
         _decUpdating = true;
         DecoderToggle.IsChecked = _set.DecoderActive;
         FillDecoderInputs();
@@ -260,13 +266,41 @@ public partial class MainWindow
         DecoderLog.ScrollIntoView(row);
         _decGood++;
         _decLastSnr = f.SnrDb;
+        _decLastFrame = f;
+        _pkLive = false;
         ShowLastPacket(f);
         SavePacket(f);
         ShowDecoderState();
     }
 
+    /// <summary>
+    /// CW: il testo della riga che sta arrivando, lettera per lettera, al posto dell'ultimo pacchetto
+    /// («IN RICEZIONE»); finita la riga torna l'ultimo pacchetto, cioè la riga appena chiusa.
+    /// </summary>
+    private void ShowLiveText(CwDecoder cw)
+    {
+        string t = cw.Pending;
+        if (t.Length == 0)
+        {
+            if (!_pkLive) return;
+            _pkLive = false;
+            PkTitle.Text = "ULTIMO PACCHETTO";
+            if (_decLastFrame is { } f) ShowLastPacket(f);
+            else PkFrom.Text = PkTo.Text = PkTime.Text = PkLen.Text = PkInfo.Text = "";
+            return;
+        }
+        _pkLive = true;
+        PkTitle.Text = double.IsFinite(cw.Wpm) ? $"IN RICEZIONE · {cw.Wpm:0} WPM" : "IN RICEZIONE";
+        PkFrom.Text = PkTo.Text = "—";
+        PkTime.Text = (_set.UseLocalTime ? DateTime.Now : DateTime.UtcNow).ToString("HH:mm:ss");
+        PkLen.Text = t.Length.ToString(It);
+        PkInfo.Text = t.Length > 120 ? "…" + t[^119..] : t;            // la coda, quella che sta arrivando
+        ToolTip.SetTip(PkInfo, null);
+    }
+
     private void ShowLastPacket(DecodedFrame f)
     {
+        PkTitle.Text = "ULTIMO PACCHETTO";
         var body = f.Bytes.AsSpan(0, Math.Max(0, f.Bytes.Length - 2));
         PkTime.Text = (_set.UseLocalTime ? f.Utc.ToLocalTime() : f.Utc).ToString("HH:mm:ss");
         PkLen.Text = f.Bytes.Length.ToString(It);
@@ -376,6 +410,11 @@ public partial class MainWindow
                 int n = Math.Min(1600, v.Length);
                 Eye.SetData(v[^n..], p[^n..], locked);
             }
+            else if (_dec is IScopeSource sc)
+            {
+                var v = sc.Scope();                                   // ~4 s d'inviluppo, la soglia a metà altezza
+                Eye.SetScope(v, locked);
+            }
         }
         ShowDecoderState();
     }
@@ -393,13 +432,14 @@ public partial class MainWindow
 
     /// <summary>
     /// Segnale di prova per la sorgente simulata, secondo il decoder acceso sull'SDR (null: nessuno): audio da
-    /// modulare in FM, oppure (Bpsk vero) inviluppo in banda base che moltiplica la portante.
+    /// modulare in FM, oppure (Baseband vero: BPSK, CW) inviluppo in banda base che moltiplica la portante.
     /// </summary>
-    private (float[]? Audio, bool Bpsk) SimDecoderAudio()
+    private (float[]? Audio, bool Baseband) SimDecoderAudio()
     {
         if (_decKey.StartsWith(DecoderCatalog.Ax25Afsk1200 + "|SDR", StringComparison.Ordinal)) return (_simAfsk ??= SimAfskAudio(), false);
         if (_decKey.StartsWith(DecoderCatalog.Ax25G3ruh9600 + "|SDR", StringComparison.Ordinal)) return (_simG3ruh ??= SimG3ruhAudio(), false);
         if (_decKey.StartsWith(DecoderCatalog.Bpsk1200 + "|SDR", StringComparison.Ordinal)) return (_simBpsk ??= SimBpskBaseband(), true);
+        if (_decKey.StartsWith(DecoderCatalog.Cw + "|SDR", StringComparison.Ordinal)) return (_simCw ??= SimCwKeying(), true);
         return (null, false);
     }
 
@@ -434,6 +474,15 @@ public partial class MainWindow
             env.AddRange(new float[48000 * 5 - a.Length]);
         }
         return env.ToArray();
+    }
+
+    /// <summary>Per la sorgente simulata: un beacon CW a 20 wpm, poi silenzio, in 30 s ripetuti (inviluppo 0…1).</summary>
+    private static float[] SimCwKeying()
+    {
+        var env = Morse.Keying("CQ CQ DE GSSIM GSSIM TLM 731 455 129 K", 20, 48000, 1, 0);
+        var all = new float[48000 * 30];
+        Array.Copy(env, all, Math.Min(env.Length, all.Length));
+        return all;
     }
 
     /// <summary>Per la sorgente simulata: sei trame G3RUH 9600 (telemetria e APRS) ogni 5 s, in 30 s ripetuti.</summary>

@@ -22,7 +22,7 @@ public sealed class EyeView : Control
     private static readonly IPen TraceIdle = new Pen(new SolidColorBrush(Color.Parse("#408796a5")), 1);
 
     private float[] _v = [], _p = [];
-    private bool _locked;
+    private bool _locked, _scope;
 
     /// <summary>Valori del decisore e fase del clock (0…1, lettura a 0) dal più vecchio; <paramref name="locked"/>: tracce verdi.</summary>
     public void SetData(float[] value, float[] phase, bool locked)
@@ -30,6 +30,21 @@ public sealed class EyeView : Control
         _v = value;
         _p = phase;
         _locked = locked;
+        _scope = false;
+        InvalidateVisual();
+    }
+
+    /// <summary>
+    /// Modo oscilloscopio (decoder CW): l'inviluppo nel tempo da sinistra (più vecchio) a destra, con la soglia
+    /// sulla linea orizzontale.
+    /// </summary>
+    public void SetScope(float[] value, bool locked)
+    {
+        _v = value;
+        _p = new float[value.Length];
+        for (int i = 0; i < _p.Length; i++) _p[i] = (float)i / Math.Max(1, _p.Length - 1);
+        _locked = locked;
+        _scope = true;
         InvalidateVisual();
     }
 
@@ -40,7 +55,7 @@ public sealed class EyeView : Control
         var r = new Rect(Bounds.Size);
         ctx.DrawRectangle(Face, Frame, r.Deflate(0.5), 4, 4);
         double w = r.Width, h = r.Height, cy = h / 2;
-        ctx.DrawLine(Mid, new Point(w / 2, 3), new Point(w / 2, h - 3));
+        if (!_scope) ctx.DrawLine(Mid, new Point(w / 2, 3), new Point(w / 2, h - 3));
         ctx.DrawLine(Mid, new Point(3, cy), new Point(w - 3, cy));
         int n = Math.Min(_v.Length, _p.Length);
         if (n < 2) return;
@@ -56,7 +71,7 @@ public sealed class EyeView : Control
         var geo = new StreamGeometry();
         using (var g = geo.Open())
         {
-            for (int copy = 0; copy < 2; copy++)
+            for (int copy = 0; copy < (_scope ? 1 : 2); copy++)
             {
                 bool open = false;
                 double lastX = 0;
@@ -64,7 +79,7 @@ public sealed class EyeView : Control
                 {
                     double ph = _p[i] + 0.5;
                     if (ph >= 1) ph -= 1;
-                    double x = (ph + copy) / 2 * w;
+                    double x = _scope ? _p[i] * w : (ph + copy) / 2 * w;
                     double y = cy - _v[i] / scale;
                     y = Math.Clamp(y, 1, h - 1);
                     if (!open || x < lastX)

@@ -1,0 +1,185 @@
+// GroundSat - satellite tracking for radio amateurs
+// Copyright (C) 2026 Alberto Zagni I2KBD
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+using GroundSat.Core.Decoders;
+using Xunit;
+using Xunit.Abstractions;
+
+namespace GroundSat.Core.Tests;
+
+public class CwTests(ITestOutputHelper log)
+{
+    private const string Beacon = "CQ CQ DE IO26 IO26 TLM 1234 5678 9012 + K";
+
+    private static double Gauss(Random r) => Math.Sqrt(-2 * Math.Log(1 - r.NextDouble())) * Math.Cos(2 * Math.PI * r.NextDouble());
+
+    /// <summary>Audio: nota a <paramref name="fc"/> Hz manipolata, rumore bianco; SNR del tono acceso in 500 Hz.</summary>
+    internal static float[] Audio(string text, double wpm, double fc, double snrDb500, int seed, double fs = 48000, double jitter = 0, double driftHzS = 0)
+    {
+        var env = Morse.Keying(text, wpm, fs, 1.5, 4, jitter, seed);
+        var rnd = new Random(seed);
+        double a = 0.3, ph = 0;
+        double sigma = Math.Sqrt(a * a / 2 / Math.Pow(10, snrDb500 / 10) / 500 * fs / 2);
+        var y = new float[env.Length];
+        for (int k = 0; k < y.Length; k++)
+        {
+            ph += 2 * Math.PI * (fc + driftHzS * k / fs) / fs;
+            y[k] = (float)(a * env[k] * Math.Cos(ph) + sigma * Gauss(rnd));
+        }
+        return y;
+    }
+
+    internal static (List<DecodedFrame> Got, CwDecoder Dec) Decode(float[] y, double fs = 48000)
+    {
+        var dec = new CwDecoder(fs);
+        var got = new List<DecodedFrame>();
+        dec.Frame += got.Add;
+        for (int i = 0; i < y.Length; i += 960) dec.Process(y.AsSpan(i, Math.Min(960, y.Length - i)));
+        return (got, dec);
+    }
+
+    private static string Text(List<DecodedFrame> got) =>
+        string.Join(" ", got.Select(g => g.Text[(g.Text.IndexOf(']') + 2)..]));
+
+    [Fact]
+    public void Pending_ShowsLettersWhileArriving()
+    {
+        var y = Audio(Beacon, 20, 700, 30, 1);
+        var dec = new CwDecoder(48000);
+        var got = new List<DecodedFrame>();
+        dec.Frame += got.Add;
+        var seen = new List<string>();
+        for (int i = 0; i < y.Length; i += 960)
+        {
+            dec.Process(y.AsSpan(i, Math.Min(960, y.Length - i)));
+            if (seen.Count == 0 || seen[^1] != dec.Pending) seen.Add(dec.Pending);
+        }
+        Assert.Contains(seen, t => t.StartsWith("CQ CQ DE IO") && t.Length < Beacon.Length);
+        Assert.Contains(seen, t => t.Contains('·') || t.Contains('−'));           // lettera a metà
+        Assert.Equal("", dec.Pending);                                              // riga chiusa
+        Assert.Single(got);
+    }
+
+    [Fact]
+    public void Morse_Table()
+    {
+        Assert.Equal("-.-.", Morse.Encode('c'));
+        Assert.Equal("K", Morse.Decode("-.-"));
+        Assert.Equal("+", Morse.Decode(".-.-."));          // AR
+        Assert.Equal("<SK>", Morse.Decode("...-.-"));
+        Assert.Equal("*", Morse.Decode(".-.-.-.-"));
+    }
+
+    [Theory]
+    [InlineData(12.0, 700.0)]
+    [InlineData(20.0, 600.0)]
+    [InlineData(20.0, 1250.0)]
+    [InlineData(28.0, 800.0)]
+    [InlineData(40.0, 900.0)]
+    public void Audio_Clean(double wpm, double fc)
+    {
+        var (got, dec) = Decode(Audio(Beacon, wpm, fc, 30, 1));
+        log.WriteLine($"{Text(got)} | {dec.Wpm:0.0} wpm, nota {dec.ToneHz:0} Hz");
+        Assert.Equal(Beacon, Text(got));
+        Assert.InRange(dec.Wpm, wpm * 0.95, wpm * 1.05);
+        Assert.InRange(dec.ToneHz, fc - 3, fc + 3);
+    }
+
+    [Fact]
+    public void Audio_Fist_Jitter()
+    {
+        // tempi irregolari del ±20 %, come un tasto a mano
+        var (got, _) = Decode(Audio(Beacon, 18, 750, 25, 2, jitter: 0.2));
+        log.WriteLine(Text(got));
+        Assert.Equal(Beacon, Text(got));
+    }
+
+    [Fact]
+    public void Audio_Drift_Follows()
+    {
+        // 15 Hz/s di Doppler residuo: in 25 s la nota si sposta di quasi 400 Hz
+        var (got, dec) = Decode(Audio(Beacon + " " + Beacon, 20, 600, 25, 3, driftHzS: 15));
+        log.WriteLine($"{Text(got)} | nota finale {dec.ToneHz:0} Hz");
+        Assert.Equal((Beacon + " " + Beacon), Text(got));
+    }
+
+    [Fact]
+    public void Audio_Noisy()
+    {
+        // 6 dB di SNR in 500 Hz (circa 14 dB nel filtro di 80 Hz): al massimo pochi caratteri sbagliati
+        var (got, _) = Decode(Audio(Beacon, 20, 700, 6, 4));
+        string t = Text(got), want = Beacon;
+        int dist = Levenshtein(t, want);
+        log.WriteLine($"{t} | distanza {dist}");
+        Assert.True(dist <= 3, $"«{t}» (distanza {dist})");
+    }
+
+    [Fact]
+    public void NoiseOnly_Nothing()
+    {
+        var rnd = new Random(8);
+        var y = new float[48000 * 30];
+        for (int i = 0; i < y.Length; i++) y[i] = (float)(0.2 * Gauss(rnd));
+        var (got, dec) = Decode(y);
+        Assert.Empty(got);
+        Assert.False(dec.Stats.Locked);
+    }
+
+    [Fact]
+    public void Iq_OffsetCarrier()
+    {
+        double fs = 48076.923;
+        var env = Morse.Keying(Beacon, 22, fs, 1.5, 4);
+        var rnd = new Random(5);
+        var iq = new float[2 * env.Length];
+        double ph = 0, df = -430;
+        for (int k = 0; k < env.Length; k++)
+        {
+            ph += 2 * Math.PI * df / fs;
+            iq[2 * k] = (float)(0.1 * env[k] * Math.Cos(ph) + 0.01 * Gauss(rnd));
+            iq[2 * k + 1] = (float)(0.1 * env[k] * Math.Sin(ph) + 0.01 * Gauss(rnd));
+        }
+        var dec = new CwDecoder(fs);
+        var got = new List<DecodedFrame>();
+        dec.Frame += got.Add;
+        for (int i = 0; i < iq.Length; i += 1920) dec.ProcessIq(iq.AsSpan(i, Math.Min(1920, iq.Length - i)));
+        Assert.Equal(Beacon, Text(got));
+        Assert.InRange(dec.ToneHz, df - 3, df + 3);
+    }
+
+    [Fact(Skip = "misura: si lancia a mano")]
+    public void Sensitivity_Table()
+    {
+        string want = Beacon;
+        foreach (double snr in new[] { -2.0, 0, 2, 4, 6, 8 })
+        {
+            int err = 0, chars = 0;
+            for (int s = 0; s < 5; s++)
+            {
+                var (got, _) = Decode(Audio(Beacon, 20, 650 + 23 * s, snr, 20 + s));
+                err += Levenshtein(Text(got), want);
+                chars += want.Length;
+            }
+            log.WriteLine($"SNR {snr,3:0} dB in 500 Hz: errori {100.0 * err / chars:0.0} %");
+        }
+    }
+
+    [Fact]
+    public void Catalog_Cw()
+    {
+        Assert.Equal(DecoderCatalog.Cw, DecoderCatalog.ForMode("CW", 20).Name);
+        Assert.IsAssignableFrom<IIqDecoder>(DecoderCatalog.Create(DecoderCatalog.Cw, 48000));
+    }
+
+    private static int Levenshtein(string a, string b)
+    {
+        var d = new int[a.Length + 1, b.Length + 1];
+        for (int i = 0; i <= a.Length; i++) d[i, 0] = i;
+        for (int j = 0; j <= b.Length; j++) d[0, j] = j;
+        for (int i = 1; i <= a.Length; i++)
+            for (int j = 1; j <= b.Length; j++)
+                d[i, j] = Math.Min(Math.Min(d[i - 1, j] + 1, d[i, j - 1] + 1), d[i - 1, j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1));
+        return d[a.Length, b.Length];
+    }
+}

@@ -303,7 +303,7 @@
                   </StackPanel>
                 </Grid>
                 <Border Grid.Row="4" Background="{StaticResource GsLine}" />
-                <TextBlock Grid.Row="6" Classes="title" Text="ULTIMO PACCHETTO" />
+                <TextBlock x:Name="PkTitle" Grid.Row="6" Classes="title" Text="ULTIMO PACCHETTO" />
                 <Grid Grid.Row="8" ColumnDefinitions="64,*,12,52,Auto" RowDefinitions="20,20,Auto">
                   <TextBlock Classes="label" Text="Da" />
                   <TextBlock x:Name="PkFrom" Grid.Column="1" Classes="pk" />

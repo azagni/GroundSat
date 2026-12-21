@@ -397,9 +397,9 @@ public partial class MainWindow
                 {
                     sim.SetSignal("sat", t.RxHz, 0.02);                          // il satellite, con il suo Doppler
                     // con un decoder AX.25 sull'SDR la portante porta in FM (deviazione 3 kHz) i suoi pacchetti di prova
-                    // (con il BPSK 1200, invece, la portante è modulata in fase dalle sue trame)
-                    var (sa, bpsk) = SimDecoderAudio();
-                    if (bpsk) sim.SetBaseband("sat", sa, 48000);
+                    // (con il BPSK 1200 la portante è modulata in fase dalle sue trame, con il CW manipolata)
+                    var (sa, baseband) = SimDecoderAudio();
+                    if (baseband) sim.SetBaseband("sat", sa, 48000);
                     else sim.SetFmAudio("sat", sa, 48000, 3000);
                     sim.SetSignal("nota", t.RxHz + 1000, sa is null ? 0.004 : 0);  // una nota a 1 kHz in USB
                     sim.SetSignal("qrm", t.NominalHz + 12_000, 0.005);           // un disturbo terrestre fisso
