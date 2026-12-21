@@ -43,6 +43,6 @@
 <rect x="740" y="260" width="220" height="76" rx="10" fill="#111318" stroke="#3a4a55" stroke-width="1.5"/>
 <text x="850.0" y="282" text-anchor="middle" font-size="14" font-weight="bold" fill="#39ff14">Uscita audio</text>
 <text x="850.0" y="302" text-anchor="middle" font-size="11.5" fill="#e8e8e8">altoparlante, oppure cavo virtuale</text>
-<text x="850.0" y="318" text-anchor="middle" font-size="11.5" fill="#e8e8e8">verso le app esterne</text>
+<text x="850.0" y="318" text-anchor="middle" font-size="11.5" fill="#e8e8e8">verso i programmi esterni</text>
 <line x1="680" y1="298" x2="740" y2="298" stroke="#39ff14" stroke-width="1.6" marker-end="url(#arg)"/>
 </svg>

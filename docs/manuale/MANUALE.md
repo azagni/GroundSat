@@ -6,9 +6,9 @@
 
 <p class="cop-sotto">Manuale utente</p>
 
-<p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e programmi di decodifica in un'unica finestra</p>
+<p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e decodifica dei pacchetti in un'unica finestra</p>
 
-<p class="cop-ver">Versione 0.5.13 · dicembre 2026</p>
+<p class="cop-ver">Versione 0.6.0 · dicembre 2026</p>
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
@@ -18,8 +18,8 @@
 
 GroundSat è un programma di inseguimento satellitare per radioamatori che riunisce in
 un'unica finestra il tracking delle orbite, il calcolo dei passaggi, la correzione Doppler con il
-comando CAT della radio, il comando del rotore, la ricezione con un SDR e l'avvio dei programmi di
-decodifica.
+comando CAT della radio, il comando del rotore, la ricezione con un SDR e la
+decodifica dei pacchetti, con decoder propri o con programmi esterni.
 
 ---
 
@@ -38,7 +38,7 @@ decodifica.
 11. [Comando della radio (CAT)](#11-comando-della-radio-cat)
 12. [Rotore](#12-rotore)
 13. [Ricevitore SDR e cascata](#13-ricevitore-sdr-e-cascata)
-14. [Colonna delle app esterne](#14-colonna-delle-app-esterne)
+14. [Decoder e programmi esterni](#14-decoder-e-programmi-esterni)
 15. [Server per altri programmi](#15-server-per-altri-programmi)
 16. [Impostazioni, scheda per scheda](#16-impostazioni-scheda-per-scheda)
 17. [File e cartelle](#17-file-e-cartelle)
@@ -86,7 +86,8 @@ GroundSat è il centro della stazione:
   all'altoparlante o, tramite un cavo audio virtuale, ai programmi di decodifica;
 - **altri programmi** (SDR++, Gpredict, WSJT-X…) possono leggere frequenze e posizione del rotore
   dai server compatibili Hamlib e PstRotator;
-- **la colonna delle app** avvia con un clic i programmi esterni di decodifica.
+- **i decoder** ricavano i pacchetti dal segnale dell'SDR o dalla scheda audio della radio; per i
+  modi non ancora integrati si aprono i programmi esterni di decodifica.
 
 ---
 
@@ -102,8 +103,8 @@ GroundSat è il centro della stazione:
    *Collegamento attivo*; nella finestra principale il CAT si accende con il tasto **CAT**.
 4. **Rotore** — in *Impostazioni › Rotore* scegliere il controller e la porta; il rotore si muove
    solo con **TRACK** o **PARK**.
-5. **SDR e app** — in *Impostazioni › SDR* scegliere sorgente e uscita audio, in *Impostazioni › App*
-   i programmi dei sei pulsanti.
+5. **SDR e decoder** — in *Impostazioni › SDR* scegliere sorgente e uscita audio, in
+   *Impostazioni › App* gli eventuali programmi esterni di decodifica.
 
 I passi 3, 4 e 5 sono facoltativi: senza radio, rotore e SDR GroundSat funziona come tracker puro.
 
@@ -121,14 +122,21 @@ I passi 3, 4 e 5 sono facoltativi: senza radio, rotore e SDR GroundSat funziona 
 | 4 | Mappa del mondo | [§6](#6-la-mappa-del-mondo) |
 | 5 | Tasti della mappa | [§6](#6-la-mappa-del-mondo) |
 | 6 | Cascata SDR (si apre con il tasto SDR) | [§13](#13-ricevitore-sdr-e-cascata) |
-| 7 | Tabella dei prossimi passaggi | [§8](#8-passaggi-e-linea-temporale) |
+| 7 | Tabella dei prossimi passaggi (scheda Passaggi) | [§8](#8-passaggi-e-linea-temporale) |
 | 8 | Linea temporale dei passaggi | [§8](#8-passaggi-e-linea-temporale) |
 | 9 | Cielo dal QTH (radar) | [§7](#7-il-cielo-dal-qth) |
 | 10 | Rotore: indicatori e tasti TRACK, PARK, STOP | [§12](#12-rotore) |
 | 11 | Strategia Doppler e tasto CAT | [§10](#10-strategie-doppler-full-rx-tx-iso), [§11](#11-comando-della-radio-cat) |
 | 12 | Satellite selezionato, stato e trasmettitore | [§9](#9-dati-del-satellite-trasmettitori-e-doppler) |
 | 13 | Frequenze RX/TX con il Doppler e dati di posizione | [§9](#9-dati-del-satellite-trasmettitori-e-doppler) |
-| 14 | Colonna delle app esterne | [§14](#14-colonna-delle-app-esterne) |
+| 14 | Schede Passaggi · Decoder · Altro | [§8](#8-passaggi-e-linea-temporale), [§14](#14-decoder-e-programmi-esterni) |
+
+La finestra si apre larga 1440 pixel e si può stringere fino a 1180; quando manca spazio le etichette dei
+comandi SDR e del decoder diventano suggerimenti, ma i comandi restano tutti visibili.
+
+Il riquadro in basso a sinistra ha tre **schede**: **Passaggi** (tabella e linea temporale, §8),
+**Decoder** (pacchetti ricevuti e qualità del segnale, §14) e **Altro**, per ora vuota. Un clic sul
+nome cambia scheda; la scelta si ricorda alla riapertura.
 
 Con la cascata SDR chiusa la mappa occupa tutta la colonna sinistra:
 
@@ -211,6 +219,8 @@ orizzonte, cerchi a 30° e 60° di elevazione, Nord in alto.
 ## 8. Passaggi e linea temporale
 
 ![Passaggi e linea temporale](img/pannello-passaggi.png)
+
+È la scheda **Passaggi** del riquadro in basso a sinistra.
 
 **Tabella.** I prossimi passaggi dei satelliti preferiti nelle 24 ore, in ordine di AOS: data, AOS,
 LOS, durata, elevazione massima (verde da 45° in su, bianca da 20°, grigia sotto), azimut di levata
@@ -457,19 +467,56 @@ satellite già in vista, nei passaggi radenti che oscillano attorno alla soglia,
 
 ---
 
-## 14. Colonna delle app esterne
+## 14. Decoder e programmi esterni
 
-![Colonna delle app](img/pannello-colonna-app.png)
+![Scheda Decoder](img/pannello-decoder.png)
 
-Sei pulsanti a destra della finestra aprono i programmi di decodifica. Quelli predefiniti sono
-**FT4**, **Telemetria**, **Deep CW**, **SSTV**, **AX.25** e **CubeSat 10 GHz**; nome e programma si
-cambiano in *Impostazioni › App*.
+La scheda **Decoder** ricava i pacchetti dal segnale del satellite selezionato, senza programmi
+esterni. Il primo decoder integrato è **AX.25 AFSK 1200** (APRS, packet 1200 bit/s); gli altri modi
+(G3RUH 9600, BPSK, CW, SSTV, FT4) arriveranno nelle prossime versioni.
 
-- Sotto il nome compare il **programma** configurato, oppure *da configurare*.
-- Un clic **avvia** il programma; un pulsante *da configurare* apre direttamente la scheda App.
-- Finché il programma aperto da GroundSat è in esecuzione il pulsante è **verde** e un nuovo clic ne
-  porta avanti la finestra invece di aprirne un'altra copia.
-- Chiudendo GroundSat i programmi aperti restano aperti.
+**Intestazione della scheda.**
+
+| Comando | Funzione |
+|---|---|
+| **Decoder** | *Auto* sceglie il decoder dal modo SatNOGS del trasmettitore selezionato (AFSK, oppure FM a 1200 baud → AX.25); *Auto · nessuno* se per quel modo non c'è ancora un decoder. Si può scegliere a mano un decoder: la scelta si ricorda per ogni trasmettitore. In fondo all'elenco i programmi esterni, come «Esterno · nome» |
+| **Ingresso** | **SDR**: il canale del ricevitore SDR, già centrato sul downlink corretto per il Doppler e demodulato in FM, indipendente dal modo e dal volume dell'audio; oppure una **scheda audio** (48 kHz), per esempio l'uscita dati della radio |
+| **ATTIVO** | accende e spegne il decoder; con un programma esterno diventa **APRI** |
+| contatore | pacchetti ricevuti e scartati; doppio clic apre la cartella dei pacchetti salvati |
+
+**Registro.** Ogni pacchetto è una riga: ora (locale o UTC come i passaggi), **OK** (controllo FCS corretto: le trame
+con FCS errata non compaiono, sono solo contate fra le scartate), SNR in dB, testo in formato TNC2 (`SORGENTE>DESTINAZIONE,VIA:informazioni`).
+I caratteri non stampabili compaiono come `<XX>`. Passando sopra una riga si leggono anche i byte
+in esadecimale.
+
+**Segnale.** Il diagramma a occhio mostra due periodi di bit con l'istante di decisione al centro:
+verde con il clock agganciato, grigio mentre cerca il sincronismo. Sotto: stato del sincronismo,
+livello d'ingresso e SNR dell'ultimo pacchetto, misurato all'occhio del decisore. Con un segnale
+pulito l'SNR arriva a circa 20 dB, il limite del demodulatore. Sotto ancora è scomposto
+l'**ultimo pacchetto**: sorgente, destinazione e percorso, ora, lunghezza e testo.
+
+**Passaggio automatico.** All'AOS del satellite seguito la finestra passa da sola alla scheda Decoder,
+dopo il LOS torna ai Passaggi; si disattiva in *Impostazioni › App*.
+
+**Pacchetti salvati.** Ogni pacchetto con FCS corretta si aggiunge a
+`%APPDATA%\GroundSat\pacchetti\AAAA-MM-GG.txt` (una riga per pacchetto, campi separati da
+tabulazioni: ora UTC, satellite, decoder, SNR, testo, byte in esadecimale).
+
+**Come funziona il decoder AX.25 AFSK 1200.** Il segnale passa in un filtro passa-banda attorno a
+1700 Hz, poi in due correlatori lunghi un bit per i toni mark (1200 Hz) e space (2200 Hz), ciascuno
+normalizzato sul proprio inviluppo. Cinque decisori lavorano in parallelo con pesi diversi del tono
+space, così la preenfasi o la deenfasi della radio non fanno perdere pacchetti; ognuno ha il proprio
+anello di recupero del clock, la decodifica NRZI e il deframer HDLC (bit stuffing, controllo FCS
+CRC-16). Un pacchetto ricevuto da più decisori compare una volta sola. Sensibilità misurata: 48 trame
+su 50 con 8 dB di SNR in 3 kHz, tutte da 10 dB in su; nessuna trama falsa sul solo rumore.
+
+### Programmi esterni
+
+Per i modi non ancora integrati il selettore Decoder elenca i programmi esterni configurati in
+*Impostazioni › App*. Scelto un programma, il tasto **APRI** lo avvia; finché è in esecuzione un
+nuovo clic ne porta avanti la finestra invece di aprirne un'altra copia. Chiudendo GroundSat i
+programmi aperti restano aperti. L'audio arriva loro da un cavo audio virtuale scelto come *Uscita
+audio* in *Impostazioni › SDR*, oppure dalla scheda audio della radio.
 
 ![Impostazioni App](img/imp-app.png)
 
@@ -488,7 +535,8 @@ Il nome del satellite contiene spazi: scriverlo fra virgolette, per esempio
 `"C:\Decoder\dec.exe" --sat "{sat}" --freq {freq}`.
 
 Al primo avvio GroundSat cerca da solo **WSJT-X** (FT4), **MMSSTV** (SSTV), **Direwolf** e
-**SoundModem** (AX.25) nelle cartelle d'installazione abituali.
+**SoundModem** (AX.25) nelle cartelle d'installazione abituali. Una riga vuota non compare nel
+selettore.
 
 ---
 
@@ -592,7 +640,8 @@ Vedi §15.
 
 ### App
 
-Vedi §14.
+In alto la casella del passaggio automatico alla scheda Decoder all'AOS; sotto i **programmi
+esterni** (nome e riga di comando). Vedi §14.
 
 ### Info
 
@@ -609,6 +658,7 @@ Versione, autore, licenza e crediti dei dati e delle librerie usate.
 | `%APPDATA%\GroundSat\settings.json` | tutte le impostazioni, compresa la vista della mappa e le scelte per trasmettitore |
 | `%APPDATA%\GroundSat\transmitters-user.json` | trasmettitori dell'utente: aggiunte e correzioni al database SatNOGS, nello stesso formato; si apre con *Impostazioni › Satelliti › Trasmettitori* e si rilegge con *Aggiorna TLE* o al riavvio |
 | `%APPDATA%\GroundSat\tle.txt`, `transmitters.json` | copie locali di TLE e trasmettitori SatNOGS, usate anche senza rete |
+| `%APPDATA%\GroundSat\pacchetti\AAAA-MM-GG.txt` | pacchetti ricevuti dai decoder, un file al giorno (§14) |
 | `%APPDATA%\GroundSat\save-error.txt` | compare solo se le impostazioni non si sono potute salvare |
 
 Al primo avvio senza copia propria dei trasmettitori, GroundSat usa quella di SkyRoof se presente.
@@ -629,6 +679,8 @@ Al primo avvio senza copia propria dei trasmettitori, GroundSat usa quella di Sk
 | Il segnale non è sotto il cursore | tarare il **Clock** in ppm su un segnale noto; controllare che DOPPLER sia acceso |
 | Server non avviati | la porta è già usata da un altro programma (es. un altro rigctld sulla 4532): cambiarla in *Impostazioni › Rete* |
 | TLE vecchi | *Impostazioni › Satelliti › Aggiorna TLE*; senza rete si usa la copia locale |
+| Decoder: «Auto · nessuno» | per il modo del trasmettitore non c'è ancora un decoder integrato: sceglierne uno a mano o usare un programma esterno |
+| Decoder acceso ma nessun pacchetto | controllare che la cascata SDR sia aperta (ingresso SDR) e che DOPPLER sia acceso; con la scheda audio, il livello d'ingresso (accanto al diagramma a occhio) |
 | Le etichette dei comandi SDR non si vedono | la finestra è stretta: allargarla, oppure leggere i suggerimenti passando sopra i comandi |
 
 ---

@@ -7,7 +7,7 @@
 <text x="470.0" y="252" text-anchor="middle" font-size="11.5" fill="#e8e8e8">orbite SGP4 · passaggi</text>
 <text x="470.0" y="268" text-anchor="middle" font-size="11.5" fill="#e8e8e8">Doppler · CAT · rotore</text>
 <text x="470.0" y="284" text-anchor="middle" font-size="11.5" fill="#e8e8e8">cascata SDR · demodulatore</text>
-<text x="470.0" y="300" text-anchor="middle" font-size="11.5" fill="#e8e8e8">server · app esterne</text>
+<text x="470.0" y="300" text-anchor="middle" font-size="11.5" fill="#e8e8e8">decoder · server</text>
 <rect x="30" y="60" width="200" height="74" rx="10" fill="#111318" stroke="#3a4a55" stroke-width="1.5"/>
 <text x="130.0" y="82" text-anchor="middle" font-size="14" font-weight="bold" fill="#39ff14">Internet</text>
 <text x="130.0" y="102" text-anchor="middle" font-size="11.5" fill="#e8e8e8">TLE da CelesTrak</text>
@@ -46,12 +46,12 @@
 <text x="810.0" y="280" text-anchor="middle" font-size="11.5" fill="#e8e8e8">SDR++, Gpredict, WSJT-X…</text>
 <line x1="560" y1="260" x2="710" y2="245" stroke="#8796a5" stroke-width="1.6" marker-start="url(#ar)" marker-end="url(#ar)"/>
 <rect x="710" y="330" width="200" height="90" rx="10" fill="#111318" stroke="#3a4a55" stroke-width="1.5"/>
-<text x="810.0" y="352" text-anchor="middle" font-size="14" font-weight="bold" fill="#39ff14">App esterne</text>
-<text x="810.0" y="372" text-anchor="middle" font-size="11.5" fill="#e8e8e8">FT4 · telemetria · Deep CW</text>
-<text x="810.0" y="388" text-anchor="middle" font-size="11.5" fill="#e8e8e8">SSTV · AX.25 · CubeSat</text>
+<text x="810.0" y="352" text-anchor="middle" font-size="14" font-weight="bold" fill="#39ff14">Decoder</text>
+<text x="810.0" y="372" text-anchor="middle" font-size="11.5" fill="#e8e8e8">integrati: AX.25 AFSK 1200</text>
+<text x="810.0" y="388" text-anchor="middle" font-size="11.5" fill="#e8e8e8">programmi esterni: FT4, SSTV…</text>
 <text x="810.0" y="404" text-anchor="middle" font-size="11.5" fill="#e8e8e8">audio da cavo virtuale</text>
 <line x1="560" y1="310" x2="710" y2="370" stroke="#8796a5" stroke-width="1.6" marker-end="url(#ar)"/>
-<text x="625" y="360" font-size="11" fill="#8796a5" text-anchor="middle" font-weight="normal">avvio + audio</text>
+<text x="625" y="360" font-size="11" fill="#8796a5" text-anchor="middle" font-weight="normal">pacchetti · avvio</text>
 <rect x="380" y="380" width="180" height="60" rx="10" fill="#111318" stroke="#3a4a55" stroke-width="1.5"/>
 <text x="470.0" y="402" text-anchor="middle" font-size="14" font-weight="bold" fill="#39ff14">Uscita audio</text>
 <text x="470.0" y="422" text-anchor="middle" font-size="11.5" fill="#e8e8e8">altoparlante o cavo virtuale</text>
