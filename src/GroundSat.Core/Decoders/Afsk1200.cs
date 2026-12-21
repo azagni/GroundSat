@@ -21,7 +21,7 @@ namespace GroundSat.Core.Decoders;
 /// 0,5 (più forte finché non c'è aggancio).</item>
 /// </list>
 /// </summary>
-public sealed class Afsk1200Decoder : IAudioDecoder
+public sealed class Afsk1200Decoder : IAudioDecoder, IEyeSource
 {
     private const double Baud = 1200, Mark = 1200, Space = 2200;
     private static readonly float[] SpaceGains = [0.5f, 0.71f, 1f, 1.41f, 2f];
@@ -49,6 +49,7 @@ public sealed class Afsk1200Decoder : IAudioDecoder
 
     public string Name => "AX.25 AFSK 1200";
     public double SampleRate => _fs;
+    public double SamplesPerBit => _fs / Baud;
     public DecoderStats Stats { get; } = new();
     public event Action<DecodedFrame>? Frame;
 
@@ -115,7 +116,6 @@ public sealed class Afsk1200Decoder : IAudioDecoder
         Stats.Locked = _slicers.Any(s => s.Locked);
     }
 
-    /// <summary>Copia degli ultimi campioni del decisore (valore, fase del clock 0…1), dal più vecchio.</summary>
     public (float[] Value, float[] Phase) Eye()
     {
         int n = _eyeV.Length, p = _eyePos;

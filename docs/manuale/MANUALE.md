@@ -8,7 +8,7 @@
 
 <p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e decodifica dei pacchetti in un'unica finestra</p>
 
-<p class="cop-ver">Versione 0.6.0 · dicembre 2026</p>
+<p class="cop-ver">Versione 0.6.1 · dicembre 2026</p>
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
@@ -472,14 +472,15 @@ satellite già in vista, nei passaggi radenti che oscillano attorno alla soglia,
 ![Scheda Decoder](img/pannello-decoder.png)
 
 La scheda **Decoder** ricava i pacchetti dal segnale del satellite selezionato, senza programmi
-esterni. Il primo decoder integrato è **AX.25 AFSK 1200** (APRS, packet 1200 bit/s); gli altri modi
-(G3RUH 9600, BPSK, CW, SSTV, FT4) arriveranno nelle prossime versioni.
+esterni. I decoder integrati sono **AX.25 AFSK 1200** (APRS, packet 1200 bit/s) e **AX.25 G3RUH 9600**
+(packet 9600 bit/s in FSK/GMSK, il più usato dai CubeSat); gli altri modi (BPSK, CW, SSTV, FT4)
+arriveranno nelle prossime versioni.
 
 **Intestazione della scheda.**
 
 | Comando | Funzione |
 |---|---|
-| **Decoder** | *Auto* sceglie il decoder dal modo SatNOGS del trasmettitore selezionato (AFSK, oppure FM a 1200 baud → AX.25); *Auto · nessuno* se per quel modo non c'è ancora un decoder. Si può scegliere a mano un decoder: la scelta si ricorda per ogni trasmettitore. In fondo all'elenco i programmi esterni, come «Esterno · nome» |
+| **Decoder** | *Auto* sceglie il decoder dal modo SatNOGS del trasmettitore selezionato (AFSK, oppure FM a 1200 baud → AFSK 1200; FSK o GMSK a 9600 baud → G3RUH 9600); *Auto · nessuno* se per quel modo non c'è ancora un decoder. Si può scegliere a mano un decoder: la scelta si ricorda per ogni trasmettitore. In fondo all'elenco i programmi esterni, come «Esterno · nome» |
 | **Ingresso** | **SDR**: il canale del ricevitore SDR, già centrato sul downlink corretto per il Doppler e demodulato in FM, indipendente dal modo e dal volume dell'audio; oppure una **scheda audio** (48 kHz), per esempio l'uscita dati della radio |
 | **ATTIVO** | accende e spegne il decoder; con un programma esterno diventa **APRI** |
 | contatore | pacchetti ricevuti e scartati; doppio clic apre la cartella dei pacchetti salvati |
@@ -492,7 +493,8 @@ in esadecimale.
 **Segnale.** Il diagramma a occhio mostra due periodi di bit con l'istante di decisione al centro:
 verde con il clock agganciato, grigio mentre cerca il sincronismo. Sotto: stato del sincronismo,
 livello d'ingresso e SNR dell'ultimo pacchetto, misurato all'occhio del decisore. Con un segnale
-pulito l'SNR arriva a circa 20 dB, il limite del demodulatore. Sotto ancora è scomposto
+pulito l'SNR arriva a circa 20 dB in AFSK 1200 e a 13–15 dB in G3RUH 9600: è il limite del
+demodulatore, non del segnale. Sotto ancora è scomposto
 l'**ultimo pacchetto**: sorgente, destinazione e percorso, ora, lunghezza e testo.
 
 **Passaggio automatico.** All'AOS del satellite seguito la finestra passa da sola alla scheda Decoder,
@@ -509,6 +511,21 @@ space, così la preenfasi o la deenfasi della radio non fanno perdere pacchetti;
 anello di recupero del clock, la decodifica NRZI e il deframer HDLC (bit stuffing, controllo FCS
 CRC-16). Un pacchetto ricevuto da più decisori compare una volta sola. Sensibilità misurata: 48 trame
 su 50 con 8 dB di SNR in 3 kHz, tutte da 10 dB in su; nessuna trama falsa sul solo rumore.
+
+**Come funziona il decoder AX.25 G3RUH 9600.** Il G3RUH è una FSK diretta: la banda base filtrata
+modula in frequenza la portante (deviazione circa ±3 kHz), con i dati in NRZI e mescolati dallo
+scrambler 1 + x¹² + x¹⁷. Il decoder lavora sull'uscita piatta del discriminatore FM: quello di
+GroundSat con l'ingresso SDR (canale allargato a ±12 kHz), oppure l'uscita dati «9600» della radio con
+l'ingresso da scheda audio; l'uscita altoparlante, con la deenfasi e il filtro audio, non va bene.
+Un passa-basso a 0,75 × baud precede la soglia, che sta a metà fra il picco positivo e quello
+negativo del segnale: un errore di frequenza residuo diventa una continua e non sposta la decisione.
+Cinque decisori con soglie leggermente spostate lavorano in parallelo, ognuno con anello del clock
+(con interpolazione fra i circa 5 campioni per bit), descrambler, NRZI e HDLC. La polarità del
+discriminatore è indifferente. Sensibilità misurata: metà delle trame (circa 700 bit) a 8,7 dB di
+Eb/N0, 47 su 50 a 11 dB; nessuna trama falsa sul solo rumore.
+
+Molti CubeSat in GMSK 9600 non usano AX.25 ma un formato proprio (per esempio CSP): con quelli la
+scelta automatica propone comunque il G3RUH, che però non trova trame.
 
 ### Programmi esterni
 
@@ -680,6 +697,7 @@ Al primo avvio senza copia propria dei trasmettitori, GroundSat usa quella di Sk
 | Server non avviati | la porta è già usata da un altro programma (es. un altro rigctld sulla 4532): cambiarla in *Impostazioni › Rete* |
 | TLE vecchi | *Impostazioni › Satelliti › Aggiorna TLE*; senza rete si usa la copia locale |
 | Decoder: «Auto · nessuno» | per il modo del trasmettitore non c'è ancora un decoder integrato: sceglierne uno a mano o usare un programma esterno |
+| G3RUH 9600 dalla scheda audio: nessun pacchetto | serve l'uscita dati 9600 della radio (discriminatore senza deenfasi), non quella dell'altoparlante; la radio in FM larga |
 | Decoder acceso ma nessun pacchetto | controllare che la cascata SDR sia aperta (ingresso SDR) e che DOPPLER sia acceso; con la scheda audio, il livello d'ingresso (accanto al diagramma a occhio) |
 | Le etichette dei comandi SDR non si vedono | la finestra è stretta: allargarla, oppure leggere i suggerimenti passando sopra i comandi |
 

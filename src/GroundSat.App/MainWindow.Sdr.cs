@@ -377,10 +377,10 @@ public partial class MainWindow
                 if (_sim is { } sim)
                 {
                     sim.SetSignal("sat", t.RxHz, 0.02);                          // il satellite, con il suo Doppler
-                    // con il decoder AX.25 sull'SDR la portante porta pacchetti AFSK in FM (deviazione 3 kHz)
-                    bool afsk = _decKey.StartsWith(GroundSat.Core.Decoders.DecoderCatalog.Ax25Afsk1200 + "|SDR", StringComparison.Ordinal);
-                    sim.SetFmAudio("sat", afsk ? _simAfsk ??= SimAfskAudio() : null, 48000, 3000);
-                    sim.SetSignal("nota", t.RxHz + 1000, afsk ? 0 : 0.004);      // una nota a 1 kHz in USB
+                    // con un decoder AX.25 sull'SDR la portante porta in FM (deviazione 3 kHz) i suoi pacchetti di prova
+                    var sa = SimDecoderAudio();
+                    sim.SetFmAudio("sat", sa, 48000, 3000);
+                    sim.SetSignal("nota", t.RxHz + 1000, sa is null ? 0.004 : 0);  // una nota a 1 kHz in USB
                     sim.SetSignal("qrm", t.NominalHz + 12_000, 0.005);           // un disturbo terrestre fisso
                     sim.SetSignal("beacon", rx.Source.CenterHz - 0.25 * fs, 0.05);
                 }

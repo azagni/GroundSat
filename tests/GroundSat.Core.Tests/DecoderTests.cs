@@ -151,8 +151,8 @@ public class DecoderTests
     public void Catalog_AutoFromMode()
     {
         Assert.Equal(DecoderCatalog.Ax25Afsk1200, DecoderCatalog.ForMode("AFSK", 1200).Name);
-        Assert.Equal("", DecoderCatalog.ForMode("GMSK", 9600).Name);
-        Assert.Contains("G3RUH", DecoderCatalog.ForMode("GMSK", 9600).Why);
+        Assert.Equal("", DecoderCatalog.ForMode("BPSK", 1200).Name);
+        Assert.Contains("in arrivo", DecoderCatalog.ForMode("BPSK", 1200).Why);
     }
 }
 

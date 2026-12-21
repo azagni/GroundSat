@@ -67,7 +67,7 @@ public sealed class PacketRow(GroundSat.Core.Decoders.DecodedFrame f, bool local
     public string Snr { get; } = double.IsFinite(f.SnrDb) ? $"{Math.Round(f.SnrDb):0} dB" : "";
     public string Text { get; } = f.Text;
     public string Tip { get; } = f.Text + "\n" + GroundSat.Core.Decoders.Ax25.Hex(f.Bytes) + $"\n{f.Bytes.Length} byte con la FCS · {f.Decoder}"
-                                + "\ndB: SNR all'occhio del decisore (con segnale pulito circa 20 dB, il limite del demodulatore)";
+                                + "\ndB: SNR all'occhio del decisore (con segnale pulito: circa 20 dB in AFSK 1200, 13–15 dB in G3RUH 9600)";
     public GroundSat.Core.Decoders.DecodedFrame Frame { get; } = f;
 }
 

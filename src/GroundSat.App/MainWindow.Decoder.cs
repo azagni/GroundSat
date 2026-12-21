@@ -40,7 +40,7 @@ public partial class MainWindow
     private int _decGood, _decBadBase;
     private double _decLastSnr = double.NaN;
     private (int Id, bool InView)? _decView;
-    private float[]? _simAfsk;
+    private float[]? _simAfsk, _simG3ruh;
     private readonly ObservableCollection<PacketRow> _packets = [];
 
     private static string PacketFolder => Path.Combine(AppSettings.Folder, "pacchetti");
@@ -203,7 +203,7 @@ public partial class MainWindow
                     if (_sdr is { } rx)
                     {
                         var dec = DecoderCatalog.Create(name, rx.ZoomRate) ?? throw new InvalidOperationException($"decoder «{name}» non disponibile");
-                        var disc = new FmDiscriminator(rx.ZoomRate);
+                        var disc = new FmDiscriminator(rx.ZoomRate, DecoderCatalog.ChannelHalfBandHz(name));
                         dec.Frame += OnDecodedFrame;
                         _dec = dec;
                         rx.ChannelTap = iq => dec.Process(disc.Process(iq));
@@ -364,10 +364,11 @@ public partial class MainWindow
             float lv = _dec.Stats.Level;
             DecLevel.Text = lv > 0 ? $"livello {20 * Math.Log10(lv):0} dB" : "nessun segnale";
             DecSnr.Text = double.IsFinite(_decLastSnr) ? $"SNR ultimo pacchetto {_decLastSnr:0} dB" : "nessun pacchetto";
-            if (_dec is Afsk1200Decoder a)
+            if (_dec is IEyeSource a)
             {
                 var (v, p) = a.Eye();
-                int n = Math.Min(1600, v.Length);   // ~40 bit
+                // ~40 bit a 1200 bit/s (40 campioni per bit), ~320 a 9600 (5 per bit, tracce più spezzate)
+                int n = Math.Min(1600, v.Length);
                 Eye.SetData(v[^n..], p[^n..], locked);
             }
         }
@@ -383,6 +384,31 @@ public partial class MainWindow
             else if (TabDecoder.IsChecked == true) TabPasses.IsChecked = true;
         }
         _decView = (noradId, inView);
+    }
+
+    /// <summary>Audio di prova per la sorgente simulata, secondo il decoder acceso sull'SDR (null: nessuno).</summary>
+    private float[]? SimDecoderAudio()
+    {
+        if (_decKey.StartsWith(DecoderCatalog.Ax25Afsk1200 + "|SDR", StringComparison.Ordinal)) return _simAfsk ??= SimAfskAudio();
+        if (_decKey.StartsWith(DecoderCatalog.Ax25G3ruh9600 + "|SDR", StringComparison.Ordinal)) return _simG3ruh ??= SimG3ruhAudio();
+        return null;
+    }
+
+    /// <summary>Per la sorgente simulata: sei trame G3RUH 9600 (telemetria e APRS) ogni 5 s, in 30 s ripetuti.</summary>
+    private static float[] SimG3ruhAudio()
+    {
+        var mod = new G3ruhModulator(48000);
+        var audio = new List<float>();
+        for (int i = 0; i < 6; i++)
+        {
+            var f = i % 2 == 0
+                ? Ax25.BuildUi("GSSIM-11", "TLM", [], $"T#{i + 1:000},8.21V,142mA,12.5C,modo 9600 G3RUH, trama simulata {i + 1} di 6")
+                : Ax25.BuildUi("GSSIM-11", "CQ", ["ARISS"], $">Prova G3RUH 9600 bit/s, decoder interno di GroundSat ({i + 1})");
+            var a = mod.Modulate(HdlcEncoder.Tones(f, 64, 4));
+            audio.AddRange(a);
+            audio.AddRange(new float[48000 * 5 - a.Length]);
+        }
+        return audio.ToArray();
     }
 
     /// <summary>Per la sorgente simulata: sei pacchetti APRS ogni 5 s, in 30 s d'audio ripetuti.</summary>

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.6.1 — 21/12/2026
+
+- Secondo decoder integrato: AX.25 G3RUH 9600 (FSK/GMSK 9600 bit/s, scrambler 1 + x¹² + x¹⁷), scritto
+  da zero. Passa-basso a 0,75 × baud, soglia a metà fra i picchi (insensibile all'errore di frequenza
+  residuo e alla polarità), cinque decisori con soglie spostate, clock con interpolazione fra i ~5
+  campioni per bit, descrambler, NRZI, HDLC. Sensibilità misurata: metà delle trame a 8,7 dB di Eb/N0,
+  47/50 a 11 dB; nessuna trama falsa sul solo rumore.
+- Scelta automatica per i trasmettitori SatNOGS FSK/GMSK a 9600 baud. Con l'ingresso SDR il canale
+  davanti al discriminatore si allarga a ±12 kHz; con la scheda audio serve l'uscita dati 9600 della radio.
+- Diagramma a occhio comune a tutti i decoder; sorgente simulata con trame G3RUH di prova.
+- Manuale: §14 con il nuovo decoder.
+
 ## 0.6.0 — 21/12/2026
 
 - Via la colonna «APP» con i sei pulsanti: la finestra parte da 1440 px (minimo 1180) e la mappa

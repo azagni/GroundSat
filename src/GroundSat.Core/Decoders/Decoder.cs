@@ -69,16 +69,25 @@ public interface IAudioDecoder
 public static class DecoderCatalog
 {
     public const string Ax25Afsk1200 = "AX.25 AFSK 1200";
+    public const string Ax25G3ruh9600 = "AX.25 G3RUH 9600";
 
     /// <summary>Decoder realizzati (in ordine di menu).</summary>
-    public static readonly string[] Available = [Ax25Afsk1200];
+    public static readonly string[] Available = [Ax25Afsk1200, Ax25G3ruh9600];
 
     /// <summary>Crea il decoder per il nome (null se non esiste).</summary>
     public static IAudioDecoder? Create(string name, double sampleRate) => name switch
     {
         Ax25Afsk1200 => new Afsk1200Decoder(sampleRate),
+        Ax25G3ruh9600 => new G3ruh9600Decoder(sampleRate),
         _ => null,
     };
+
+    /// <summary>
+    /// Semibanda del passa-basso davanti al discriminatore FM dell'SDR: ±8 kHz per l'AFSK (deviazione
+    /// ~3 kHz, toni fino a 2,2 kHz), ±12 kHz per il 9600 (Carson: 2·(3 + 4,8) kHz più margine per l'errore
+    /// di frequenza residuo).
+    /// </summary>
+    public static double ChannelHalfBandHz(string name) => name == Ax25G3ruh9600 ? 12000 : 8000;
 
     /// <summary>
     /// Decoder adatto al modo SatNOGS (e alla velocità, se nota). Restituisce il nome e, se non c'è un
@@ -90,7 +99,8 @@ public static class DecoderCatalog
         if (m.Length == 0) return ("", "modo del trasmettitore non noto");
         if (m.StartsWith("AFSK") && (baud is null or 1200)) return (Ax25Afsk1200, "");
         if (m == "FM" && baud is 1200) return (Ax25Afsk1200, "");
-        if (m.Contains("GMSK") || m.Contains("FSK")) return ("", $"{mode} {(baud is { } b ? b + " bd" : "")}: decoder G3RUH in arrivo".Replace("  ", " "));
+        if ((m.Contains("GMSK") || m.Contains("FSK")) && baud is null or 9600) return (Ax25G3ruh9600, "");
+        if (m.Contains("GMSK") || m.Contains("FSK")) return ("", $"{mode} {baud} bd: decoder in arrivo");
         if (m.Contains("BPSK")) return ("", "BPSK: decoder in arrivo");
         if (m == "CW") return ("", "CW: decoder in arrivo");
         if (m == "SSTV") return ("", "SSTV: decoder in arrivo");
