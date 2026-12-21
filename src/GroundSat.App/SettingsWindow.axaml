@@ -330,12 +330,20 @@
 
     <!-- programmi esterni: i sei pulsanti della colonna a destra della finestra principale -->
     <TabItem x:Name="AppsTab" Header="App" FontSize="15">
+      <ScrollViewer VerticalScrollBarVisibility="Auto">
       <StackPanel Spacing="12">
         <Border Classes="panel">
           <StackPanel Spacing="4">
-            <TextBlock Classes="title" Text="PULSANTI DELLE APP" Margin="0,0,0,6" />
+            <TextBlock Classes="title" Text="DECODER" Margin="0,0,0,6" />
+            <CheckBox x:Name="DecoderAutoTabBox" Content="All'AOS passa alla scheda Decoder, dopo il LOS torna ai Passaggi"
+                      ToolTip.Tip="Solo con il decoder acceso (ATTIVO) e un decoder interno scelto per il trasmettitore" />
+          </StackPanel>
+        </Border>
+        <Border Classes="panel">
+          <StackPanel Spacing="4">
+            <TextBlock Classes="title" Text="PROGRAMMI ESTERNI" Margin="0,0,0,6" />
             <Grid ColumnDefinitions="136,8,*,8,Auto" RowDefinitions="20,36,36,36,36,36,36">
-              <TextBlock Classes="label small" Text="Nome sul pulsante" VerticalAlignment="Bottom" />
+              <TextBlock Classes="label small" Text="Nome" VerticalAlignment="Bottom" />
               <TextBlock Grid.Column="2" Classes="label small" Text="Programma e argomenti" VerticalAlignment="Bottom" />
               <TextBox Grid.Row="1" x:Name="AppName0" VerticalAlignment="Center" MaxLength="16" />
               <TextBox Grid.Row="1" Grid.Column="2" x:Name="AppCmd0" VerticalAlignment="Center" />
@@ -359,10 +367,11 @@
           </StackPanel>
         </Border>
         <TextBlock FontSize="11" Foreground="{StaticResource GsDim}" TextWrapping="Wrap"
-                   Text="Come nei collegamenti di Windows: percorso del programma (tra virgolette se ha spazi), poi gli argomenti. Negli argomenti {sat}, {norad}, {freq} (Hz, downlink nominale) e {modo} diventano il satellite e il trasmettitore selezionati (il nome del satellite ha spazi: scrivere &quot;{sat}&quot;). Vanno bene anche .bat e .py. Riga vuota: il pulsante resta da configurare." />
+                   Text="Come nei collegamenti di Windows: percorso del programma (tra virgolette se ha spazi), poi gli argomenti. Negli argomenti {sat}, {norad}, {freq} (Hz, downlink nominale) e {modo} diventano il satellite e il trasmettitore selezionati (il nome del satellite ha spazi: scrivere &quot;{sat}&quot;). Vanno bene anche .bat e .py. Riga vuota: il programma non compare nel selettore." />
         <TextBlock FontSize="11" Foreground="{StaticResource GsDim}" TextWrapping="Wrap"
-                   Text="L'audio arriva ai programmi da un cavo audio virtuale scelto come «Uscita audio» nella scheda SDR (oppure dalla scheda audio della radio)." />
+                   Text="I programmi compaiono nel selettore della scheda Decoder come «Esterno · nome»: il tasto APRI li avvia. L'audio arriva loro da un cavo audio virtuale scelto come «Uscita audio» nella scheda SDR (oppure dalla scheda audio della radio)." />
       </StackPanel>
+      </ScrollViewer>
     </TabItem>
 
     <!-- informazioni sul programma: icona, versione, autore, licenza, crediti -->

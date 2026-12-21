@@ -5,7 +5,7 @@
         x:Class="GroundSat.App.MainWindow"
         Icon="avares://GroundSat/Assets/Icon/groundsat.ico"
         Title="GroundSat"
-        Width="1560" Height="1000" MinWidth="1296" MinHeight="860"
+        Width="1440" Height="1000" MinWidth="1180" MinHeight="860"
         WindowStartupLocation="CenterScreen">
 
   <!--
@@ -15,13 +15,14 @@
       fascia bassa 330 (tabella + linea temporale 150), intestazione 44;
       radar 240. I messaggi compaiono per 10 s in basso a sinistra sulla mappa.
       Con l'SDR acceso la colonna sinistra è divisa 3:1 fra mappa e cascata (mappa −25%).
-      A destra, sotto l'intestazione, la colonna delle app esterne (104, sei pulsanti uguali).
+      In basso a sinistra tre schede: Passaggi (tabella + linea temporale), Decoder (registro dei
+      pacchetti e riquadro del segnale), Altro (per ora vuota).
       Se la riga dell'SDR non ci sta, le etichette dei suoi comandi diventano suggerimenti.
   -->
-  <Grid Margin="12" RowDefinitions="44,12,*,12,330" ColumnDefinitions="*,12,104">
+  <Grid Margin="12" RowDefinitions="44,12,*,12,330">
 
     <!-- ===================== intestazione ===================== -->
-    <Grid Grid.Row="0" Grid.ColumnSpan="3" ColumnDefinitions="380,*,380">
+    <Grid Grid.Row="0" ColumnDefinitions="380,*,380">
       <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
         <TextBlock Text="GroundSat" FontSize="26" FontWeight="Bold" Foreground="{StaticResource GsGreen}" />
         <TextBlock x:Name="VersionText" FontSize="12" Foreground="{StaticResource GsDim}" VerticalAlignment="Bottom" Margin="0,0,0,5" />
@@ -141,9 +142,11 @@
         <!-- radar -->
         <Border Classes="panel">
           <Grid RowDefinitions="Auto,*">
-            <Grid ColumnDefinitions="*,Auto">
+            <!-- la didascalia lunga si accorcia con «…» invece di coprire il titolo -->
+            <Grid ColumnDefinitions="Auto,10,*">
               <TextBlock Classes="title" Text="CIELO DAL QTH" />
-              <TextBlock x:Name="RadarCaption" Grid.Column="1" FontSize="12" Foreground="{StaticResource GsDim}" />
+              <TextBlock x:Name="RadarCaption" Grid.Column="2" FontSize="12" Foreground="{StaticResource GsDim}"
+                         HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" />
             </Grid>
             <c:RadarView x:Name="Radar" Grid.Row="1" Margin="0,6,0,0" />
           </Grid>
@@ -186,58 +189,135 @@
       </Grid>
     </Grid>
 
-    <!-- ===================== app esterne ===================== -->
-    <Border Grid.Row="2" Grid.RowSpan="3" Grid.Column="2" Classes="panel" Padding="8,12,8,8">
-      <Grid RowDefinitions="Auto,10,*,8,*,8,*,8,*,8,*,8,*">
-        <TextBlock Classes="title" Text="APP" HorizontalAlignment="Center" />
-        <Button x:Name="App0" Grid.Row="2" Classes="app" Tag="0" Click="OnApp" />
-        <Button x:Name="App1" Grid.Row="4" Classes="app" Tag="1" Click="OnApp" />
-        <Button x:Name="App2" Grid.Row="6" Classes="app" Tag="2" Click="OnApp" />
-        <Button x:Name="App3" Grid.Row="8" Classes="app" Tag="3" Click="OnApp" />
-        <Button x:Name="App4" Grid.Row="10" Classes="app" Tag="4" Click="OnApp" />
-        <Button x:Name="App5" Grid.Row="12" Classes="app" Tag="5" Click="OnApp" />
-      </Grid>
-    </Border>
-
     <!-- ===================== passaggi + dati ===================== -->
     <Grid Grid.Row="4" ColumnDefinitions="*,12,380">
-      <Border Classes="panel">
-        <Grid RowDefinitions="Auto,6,Auto,2,*,8,150">
-          <Grid ColumnDefinitions="*,Auto">
-            <TextBlock Classes="title" Text="PROSSIMI PASSAGGI · PREFERITI · 24 ORE" />
-            <TextBlock x:Name="PassesCaption" Grid.Column="1" FontSize="12" Foreground="{StaticResource GsDim}" />
+      <!-- schede: Passaggi · Decoder · Altro (la testata a destra cambia con la scheda) -->
+      <Border Classes="panel" Padding="12,4,12,12">
+        <Grid RowDefinitions="34,10,*">
+          <Border Height="1" VerticalAlignment="Bottom" Background="{StaticResource GsLine}" Margin="-12,0" />
+          <Grid ColumnDefinitions="Auto,24,*">
+            <StackPanel Orientation="Horizontal" Spacing="20">
+              <RadioButton x:Name="TabPasses" Classes="tab" GroupName="bottom" Content="Passaggi" IsChecked="True" IsCheckedChanged="OnBottomTab" />
+              <RadioButton x:Name="TabDecoder" Classes="tab" GroupName="bottom" Content="Decoder" IsCheckedChanged="OnBottomTab" />
+              <RadioButton x:Name="TabOther" Classes="tab" GroupName="bottom" Content="Altro" IsCheckedChanged="OnBottomTab" />
+            </StackPanel>
+            <Grid x:Name="PassesHead" Grid.Column="2" ColumnDefinitions="*,Auto" VerticalAlignment="Center">
+              <TextBlock Classes="title" Text="PROSSIMI PASSAGGI · PREFERITI · 24 ORE" TextTrimming="CharacterEllipsis" />
+              <TextBlock x:Name="PassesCaption" Grid.Column="1" FontSize="12" Foreground="{StaticResource GsDim}" />
+            </Grid>
+            <Grid x:Name="DecoderHead" Grid.Column="2" IsVisible="False" VerticalAlignment="Center"
+                  ColumnDefinitions="Auto,8,190,14,Auto,8,130,12,Auto,12,*">
+              <TextBlock x:Name="DecLabel" Classes="label" Text="Decoder" />
+              <ComboBox x:Name="DecoderBox" Grid.Column="2" Height="26" MinHeight="26" FontSize="12" Padding="8,0"
+                        HorizontalAlignment="Stretch" VerticalAlignment="Center" SelectionChanged="OnDecoderChoice"
+                        MaxDropDownHeight="320"
+                        ToolTip.Tip="Auto: dal modo del trasmettitore SatNOGS. Una scelta a mano vale per questo trasmettitore e si ricorda. «Esterno»: apre il programma configurato in Impostazioni › App" />
+              <TextBlock x:Name="DecInLabel" Grid.Column="4" Classes="label" Text="Ingresso" />
+              <ComboBox x:Name="DecoderInputBox" Grid.Column="6" Height="26" MinHeight="26" FontSize="12" Padding="8,0"
+                        HorizontalAlignment="Stretch" VerticalAlignment="Center" SelectionChanged="OnDecoderInput"
+                        ToolTip.Tip="SDR: il canale sintonizzato sul downlink con il Doppler corretto. Oppure un ingresso audio (l'uscita della radio)" />
+              <Panel Grid.Column="8" VerticalAlignment="Center">
+                <ToggleButton x:Name="DecoderToggle" Classes="pill small" Content="ATTIVO" MinWidth="72"
+                              HorizontalContentAlignment="Center" IsCheckedChanged="OnDecoderToggle"
+                              ToolTip.Tip="Acceso: il decoder ascolta e registra i pacchetti (anche con la scheda chiusa)" />
+                <Button x:Name="DecoderOpenButton" Classes="pill small" Content="APRI" MinWidth="72" IsVisible="False"
+                        HorizontalContentAlignment="Center" Click="OnDecoderOpen" />
+              </Panel>
+              <TextBlock x:Name="DecoderCount" Grid.Column="10" FontSize="12" Foreground="{StaticResource GsDim}"
+                         HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            </Grid>
           </Grid>
-          <!-- intestazione: stesse colonne delle righe (margine 6 = padding delle righe) -->
-          <Grid Grid.Row="2" Margin="6,0" ColumnDefinitions="176,64,76,76,64,64,120,*">
-            <TextBlock Classes="label small" Text="Satellite" />
-            <TextBlock Grid.Column="1" Classes="label small" Text="Data" />
-            <TextBlock Grid.Column="2" Classes="label small" Text="AOS" />
-            <TextBlock Grid.Column="3" Classes="label small" Text="LOS" />
-            <TextBlock Grid.Column="4" Classes="label small" Text="Durata" />
-            <TextBlock Grid.Column="5" Classes="label small" Text="Max el." />
-            <TextBlock Grid.Column="6" Classes="label small" Text="Az AOS → LOS" />
-            <TextBlock Grid.Column="7" Classes="label small" Text="Stato" />
+
+          <!-- Passaggi -->
+          <Grid x:Name="PassesBody" Grid.Row="2" RowDefinitions="Auto,2,*,8,150">
+            <!-- intestazione: stesse colonne delle righe (margine 6 = padding delle righe) -->
+            <Grid Margin="6,0" ColumnDefinitions="176,64,76,76,64,64,120,*">
+              <TextBlock Classes="label small" Text="Satellite" />
+              <TextBlock Grid.Column="1" Classes="label small" Text="Data" />
+              <TextBlock Grid.Column="2" Classes="label small" Text="AOS" />
+              <TextBlock Grid.Column="3" Classes="label small" Text="LOS" />
+              <TextBlock Grid.Column="4" Classes="label small" Text="Durata" />
+              <TextBlock Grid.Column="5" Classes="label small" Text="Max el." />
+              <TextBlock Grid.Column="6" Classes="label small" Text="Az AOS → LOS" />
+              <TextBlock Grid.Column="7" Classes="label small" Text="Stato" />
+            </Grid>
+            <ListBox x:Name="PassList" Grid.Row="2" Classes="compact" SelectionChanged="OnPassSelection">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="app:PassRow">
+                  <Grid ColumnDefinitions="176,64,76,76,64,64,120,*">
+                    <TextBlock Classes="cell" Text="{Binding Name}" Foreground="{Binding NameBrush}" FontWeight="{Binding NameWeight}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Grid.Column="1" Classes="cell" Text="{Binding Date}" Foreground="{StaticResource GsDim}" />
+                    <TextBlock Grid.Column="2" Classes="cell" Text="{Binding Aos}" FontFamily="{StaticResource GsMono}" />
+                    <TextBlock Grid.Column="3" Classes="cell" Text="{Binding Los}" FontFamily="{StaticResource GsMono}" />
+                    <TextBlock Grid.Column="4" Classes="cell" Text="{Binding Duration}" FontFamily="{StaticResource GsMono}" />
+                    <TextBlock Grid.Column="5" Classes="cell" Text="{Binding MaxEl}" Foreground="{Binding ElBrush}" />
+                    <TextBlock Grid.Column="6" Classes="cell" Text="{Binding Azimuths}" />
+                    <TextBlock Grid.Column="7" Classes="cell" Text="{Binding Status}" Foreground="{Binding Brush}" />
+                  </Grid>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+            <Border Grid.Row="4" CornerRadius="6" ClipToBounds="True" BorderBrush="{StaticResource GsLine}" BorderThickness="1">
+              <c:PassTimeline x:Name="Timeline"
+                              ToolTip.Tip="Rotella: intervallo · trascina: scorri nel tempo · doppio clic: adesso · clic: seleziona" />
+            </Border>
           </Grid>
-          <ListBox x:Name="PassList" Grid.Row="4" Classes="compact" SelectionChanged="OnPassSelection">
-            <ListBox.ItemTemplate>
-              <DataTemplate x:DataType="app:PassRow">
-                <Grid ColumnDefinitions="176,64,76,76,64,64,120,*">
-                  <TextBlock Classes="cell" Text="{Binding Name}" Foreground="{Binding NameBrush}" FontWeight="{Binding NameWeight}" TextTrimming="CharacterEllipsis" />
-                  <TextBlock Grid.Column="1" Classes="cell" Text="{Binding Date}" Foreground="{StaticResource GsDim}" />
-                  <TextBlock Grid.Column="2" Classes="cell" Text="{Binding Aos}" FontFamily="{StaticResource GsMono}" />
-                  <TextBlock Grid.Column="3" Classes="cell" Text="{Binding Los}" FontFamily="{StaticResource GsMono}" />
-                  <TextBlock Grid.Column="4" Classes="cell" Text="{Binding Duration}" FontFamily="{StaticResource GsMono}" />
-                  <TextBlock Grid.Column="5" Classes="cell" Text="{Binding MaxEl}" Foreground="{Binding ElBrush}" />
-                  <TextBlock Grid.Column="6" Classes="cell" Text="{Binding Azimuths}" />
-                  <TextBlock Grid.Column="7" Classes="cell" Text="{Binding Status}" Foreground="{Binding Brush}" />
+
+          <!-- Decoder: registro dei pacchetti a sinistra, segnale e ultimo pacchetto a destra -->
+          <Grid x:Name="DecoderBody" Grid.Row="2" ColumnDefinitions="*,12,372" IsVisible="False">
+            <Border Classes="well" Padding="2,4">
+              <Panel>
+                <ListBox x:Name="DecoderLog" Classes="log">
+                  <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="app:PacketRow">
+                      <Grid ColumnDefinitions="64,40,44,*">
+                        <TextBlock Classes="mono" Text="{Binding Time}" Foreground="{StaticResource GsDim}" />
+                        <TextBlock Grid.Column="1" Classes="mono" Text="{Binding Check}" Foreground="{Binding CheckBrush}" />
+                        <TextBlock Grid.Column="2" Classes="mono" Text="{Binding Snr}" Foreground="{StaticResource GsDim}"
+                                   HorizontalAlignment="Right" Margin="0,0,12,0" />
+                        <TextBlock Grid.Column="3" Classes="mono" Text="{Binding Text}" TextTrimming="CharacterEllipsis"
+                                   ToolTip.Tip="{Binding Tip}" />
+                      </Grid>
+                    </DataTemplate>
+                  </ListBox.ItemTemplate>
+                </ListBox>
+                <TextBlock x:Name="DecoderEmpty" FontSize="12" Foreground="{StaticResource GsDim}" TextWrapping="Wrap"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" Margin="24,0" />
+              </Panel>
+            </Border>
+            <Border Grid.Column="2" Classes="well" Padding="10,8">
+              <Grid RowDefinitions="Auto,6,92,10,1,8,Auto,6,*">
+                <TextBlock Classes="title" Text="SEGNALE" />
+                <Grid Grid.Row="2" ColumnDefinitions="*,12,124">
+                  <c:EyeView x:Name="Eye" ToolTip.Tip="Diagramma a occhio: l'uscita del decisore sovrapposta bit per bit; al centro l'istante di lettura. Occhio aperto = bit leggibili" />
+                  <StackPanel Grid.Column="2" Spacing="1" VerticalAlignment="Center">
+                    <TextBlock Classes="label small" Text="sincronismo" />
+                    <TextBlock x:Name="DecSync" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource GsDim}" Text="—" />
+                    <TextBlock x:Name="DecLevel" Classes="label small" Margin="0,6,0,0" FontFeatures="+tnum" />
+                    <TextBlock x:Name="DecSnr" Classes="label small" FontFeatures="+tnum" />
+                  </StackPanel>
                 </Grid>
-              </DataTemplate>
-            </ListBox.ItemTemplate>
-          </ListBox>
-          <Border Grid.Row="6" CornerRadius="6" ClipToBounds="True" BorderBrush="{StaticResource GsLine}" BorderThickness="1">
-            <c:PassTimeline x:Name="Timeline"
-                            ToolTip.Tip="Rotella: intervallo · trascina: scorri nel tempo · doppio clic: adesso · clic: seleziona" />
-          </Border>
+                <Border Grid.Row="4" Background="{StaticResource GsLine}" />
+                <TextBlock Grid.Row="6" Classes="title" Text="ULTIMO PACCHETTO" />
+                <Grid Grid.Row="8" ColumnDefinitions="64,*,12,52,Auto" RowDefinitions="20,20,Auto">
+                  <TextBlock Classes="label" Text="Da" />
+                  <TextBlock x:Name="PkFrom" Grid.Column="1" Classes="pk" />
+                  <TextBlock Grid.Column="3" Classes="label" Text="Ora" />
+                  <TextBlock x:Name="PkTime" Grid.Column="4" Classes="pk" />
+                  <TextBlock Grid.Row="1" Classes="label" Text="A · via" />
+                  <TextBlock x:Name="PkTo" Grid.Row="1" Grid.Column="1" Classes="pk" />
+                  <TextBlock Grid.Row="1" Grid.Column="3" Classes="label" Text="Byte" />
+                  <TextBlock x:Name="PkLen" Grid.Row="1" Grid.Column="4" Classes="pk" />
+                  <TextBlock x:Name="PkInfo" Grid.Row="2" Grid.ColumnSpan="5" Margin="0,4,0,0" FontFamily="{StaticResource GsMono}"
+                             FontSize="12" Foreground="{StaticResource GsText}" TextWrapping="Wrap" MaxLines="3"
+                             TextTrimming="CharacterEllipsis" />
+                </Grid>
+              </Grid>
+            </Border>
+          </Grid>
+
+          <!-- Altro: per ora vuota -->
+          <Panel x:Name="OtherBody" Grid.Row="2" IsVisible="False" />
         </Grid>
       </Border>
 

@@ -13,62 +13,13 @@ using GroundSat.Core.Apps;
 namespace GroundSat.App;
 
 /// <summary>
-/// Colonna delle app esterne: sei pulsanti che aprono i programmi scelti in Impostazioni › App
-/// (FT4, telemetria, Deep CW, SSTV, AX.25, CubeSat 10 GHz). Se il programma aperto da GroundSat è
-/// ancora in esecuzione il pulsante è verde e un clic ne porta avanti la finestra invece di aprirne
-/// un'altra copia. Un pulsante senza programma apre la scheda App delle impostazioni.
+/// Programmi esterni (Impostazioni › App): compaiono nel selettore della scheda Decoder come
+/// «Esterno · nome» e il tasto APRI li avvia. Se il programma aperto da GroundSat è ancora in
+/// esecuzione, APRI ne porta avanti la finestra invece di aprirne un'altra copia.
 /// </summary>
 public partial class MainWindow
 {
     private readonly Process?[] _appProcs = new Process?[AppButton.Count];
-    private Button[] AppButtons => [App0, App1, App2, App3, App4, App5];
-
-    /// <summary>Testo dei pulsanti e suggerimenti, dopo l'avvio e dopo le impostazioni.</summary>
-    private void ShowApps()
-    {
-        var buttons = AppButtons;
-        for (int i = 0; i < buttons.Length; i++)
-        {
-            var a = _set.Apps[i];
-            string name = a.Name.Trim().Length > 0 ? a.Name.Trim() : $"App {i + 1}";
-            // «10 GHz» non va spezzato fra numero e unità
-            name = System.Text.RegularExpressions.Regex.Replace(name, @"(\d) ([kMG]?Hz|bps|baud)\b", "$1\u00A0$2");
-            string prog = AppCommand.ShortName(a.Command);
-            bool empty = prog.Length == 0;
-            buttons[i].Content = new StackPanel
-            {
-                Spacing = 2,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                Children =
-                {
-                    new TextBlock
-                    {
-                        Text = name, Classes = { "appname" }, FontSize = 13, FontWeight = Avalonia.Media.FontWeight.SemiBold,
-                        TextAlignment = Avalonia.Media.TextAlignment.Center, TextWrapping = Avalonia.Media.TextWrapping.Wrap,
-                    },
-                    new TextBlock
-                    {
-                        Text = empty ? "da configurare" : prog, FontSize = 10,
-                        Foreground = (Avalonia.Media.IBrush)this.FindResource("GsDim")!,
-                        TextAlignment = Avalonia.Media.TextAlignment.Center, TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis,
-                    },
-                },
-            };
-            buttons[i].Classes.Set("empty", empty);
-            ToolTip.SetTip(buttons[i], empty
-                ? $"{name}: nessun programma. Clic per sceglierlo (Impostazioni › App)"
-                : $"{name}: {a.Command.Trim()}");
-        }
-        ShowAppsRunning();
-    }
-
-    /// <summary>Verde finché il programma aperto da GroundSat è in esecuzione (ogni 500 ms, dal Tick).</summary>
-    private void ShowAppsRunning()
-    {
-        var buttons = AppButtons;
-        for (int i = 0; i < buttons.Length; i++)
-            buttons[i].Classes.Set("running", IsRunning(_appProcs[i]));
-    }
 
     private static bool IsRunning(Process? p)
     {
@@ -76,9 +27,9 @@ public partial class MainWindow
         catch (Exception) { return false; }
     }
 
-    private async void OnApp(object? sender, RoutedEventArgs e)
+    private async Task LaunchApp(int i)
     {
-        if (sender is not Button { Tag: string tag } || !int.TryParse(tag, out int i) || i < 0 || i >= AppButton.Count) return;
+        if (i < 0 || i >= AppButton.Count) return;
         var app = _set.Apps[i];
         var (exe, args) = AppCommand.Split(app.Command);
         if (exe.Length == 0)
@@ -108,7 +59,6 @@ public partial class MainWindow
             _appProcs[i]?.Dispose();
             _appProcs[i] = Process.Start(psi);
             StatusText.Text = $"Aperto {app.Name} ({AppCommand.ShortName(app.Command)}).";
-            ShowAppsRunning();
         }
         catch (Exception ex)
         {

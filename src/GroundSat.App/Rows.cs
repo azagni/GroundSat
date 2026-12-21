@@ -58,6 +58,19 @@ public sealed class SatRow(TrackedSatellite sat, bool favorite, Action<SatRow> f
     public IBrush NameBrush { get => _nameBrush; set => Set(ref _nameBrush, value); }
 }
 
+/// <summary>Riga del registro del decoder.</summary>
+public sealed class PacketRow(GroundSat.Core.Decoders.DecodedFrame f, bool localTime)
+{
+    public string Time { get; } = (localTime ? f.Utc.ToLocalTime() : f.Utc).ToString("HH:mm:ss");
+    public string Check { get; } = f.Ok ? "OK" : "CRC";
+    public IBrush CheckBrush { get; } = f.Ok ? Palette.Green : Palette.Red;
+    public string Snr { get; } = double.IsFinite(f.SnrDb) ? $"{Math.Round(f.SnrDb):0} dB" : "";
+    public string Text { get; } = f.Text;
+    public string Tip { get; } = f.Text + "\n" + GroundSat.Core.Decoders.Ax25.Hex(f.Bytes) + $"\n{f.Bytes.Length} byte con la FCS · {f.Decoder}"
+                                + "\ndB: SNR all'occhio del decisore (con segnale pulito circa 20 dB, il limite del demodulatore)";
+    public GroundSat.Core.Decoders.DecodedFrame Frame { get; } = f;
+}
+
 /// <summary>Riga della tabella dei passaggi.</summary>
 public sealed class PassRow : Notifier
 {

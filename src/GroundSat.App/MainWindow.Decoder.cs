@@ -1,0 +1,404 @@
+// GroundSat - satellite tracking for radio amateurs
+// Copyright (C) 2026 Alberto Zagni I2KBD
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+using System.Collections.ObjectModel;
+using System.Diagnostics;
+using System.Globalization;
+using System.Runtime.CompilerServices;
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.Threading;
+using GroundSat.Core.Decoders;
+using GroundSat.Core.Tracking;
+
+// AudioIn è solo Windows: si crea dopo il controllo OperatingSystem.IsWindows()
+#pragma warning disable CA1416
+
+namespace GroundSat.App;
+
+/// <summary>
+/// Fascia bassa a schede (Passaggi · Decoder · Altro) e decoder interni.
+/// <list type="bullet">
+/// <item>Il decoder si sceglie per trasmettitore: Auto (dal modo SatNOGS), uno dei decoder interni, o un
+/// programma esterno (Impostazioni › App), che il tasto APRI avvia.</item>
+/// <item>Ingresso SDR: il canale complesso sintonizzato sul downlink corretto per il Doppler, attraverso il
+/// discriminatore FM. Ingresso audio: l'uscita della radio su una scheda audio.</item>
+/// <item>Il decoder si ricostruisce da solo quando cambia qualcosa (decoder, ingresso, SDR acceso o spento):
+/// a ogni Tick si confronta la chiave voluta con quella in uso.</item>
+/// <item>I pacchetti vanno nel registro a video e, una riga per pacchetto, in pacchetti\AAAA-MM-GG.txt.</item>
+/// </list>
+/// </summary>
+public partial class MainWindow
+{
+    private IAudioDecoder? _dec;
+    private AudioIn? _decAudio;
+    private string _decKey = "";
+    private string _decError = "";
+    private string? _decTx;
+    private bool _decUpdating;
+    private int _decGood, _decBadBase;
+    private double _decLastSnr = double.NaN;
+    private (int Id, bool InView)? _decView;
+    private float[]? _simAfsk;
+    private readonly ObservableCollection<PacketRow> _packets = [];
+
+    private static string PacketFolder => Path.Combine(AppSettings.Folder, "pacchetti");
+
+    private void InitDecoder()
+    {
+        DecoderLog.ItemsSource = _packets;
+        _decUpdating = true;
+        DecoderToggle.IsChecked = _set.DecoderActive;
+        FillDecoderInputs();
+        _decUpdating = false;
+        DecoderHead.SizeChanged += (_, e) => CompactDecoderHead(e.NewSize.Width);
+        DecoderCount.DoubleTapped += (_, _) => OpenPacketFolder();
+        ToolTip.SetTip(DecoderCount, $"Registro: {PacketFolder}\nDoppio clic: apre la cartella");
+        (_set.BottomTab switch { 1 => TabDecoder, 2 => TabOther, _ => TabPasses }).IsChecked = true;
+        SyncDecoderChoices(force: true);
+        DecoderSync();
+    }
+
+    // ---- schede
+
+    private void OnBottomTab(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not RadioButton { IsChecked: true } rb || PassesHead is null) return;   // anche durante il caricamento
+        // la scheda da chi accende: quella spenta lo segnala dopo, quindi rileggere le tre darebbe la vecchia
+        int i = rb == TabDecoder ? 1 : rb == TabOther ? 2 : 0;
+        PassesHead.IsVisible = PassesBody.IsVisible = i == 0;
+        DecoderHead.IsVisible = DecoderBody.IsVisible = i == 1;
+        OtherBody.IsVisible = i == 2;
+        if (_ready) _set.BottomTab = i;
+        if (i == 1) DecoderTick();
+    }
+
+    /// <summary>Testata stretta: prima spariscono le etichette, poi il contatore (resta nel suggerimento).</summary>
+    private void CompactDecoderHead(double width)
+    {
+        DecLabel.IsVisible = DecInLabel.IsVisible = width >= 700;
+        DecoderCount.IsVisible = width >= 600;
+    }
+
+    // ---- scelta del decoder e dell'ingresso
+
+    private Transmitter? CurrentTx => (TxCombo.SelectedItem as TxItem)?.Tx;
+
+    private static (string Name, string Why) AutoDecoder(Transmitter? tx) =>
+        tx is null ? ("", "nessun trasmettitore selezionato") : DecoderCatalog.ForMode(tx.Mode, tx.Baud);
+
+    /// <summary>Scelta per il trasmettitore: "" automatico, il nome di un decoder, "ext:N" un programma esterno.</summary>
+    private string DecoderTag(Transmitter? tx) =>
+        tx is not null && _set.DecoderByTx.TryGetValue(tx.Uuid, out var t) ? t : "";
+
+    private string EffectiveDecoder(Transmitter? tx)
+    {
+        string tag = DecoderTag(tx);
+        return tag.Length == 0 ? AutoDecoder(tx).Name : tag;
+    }
+
+    private static int ExternalIndex(string tag) =>
+        tag.StartsWith("ext:", StringComparison.Ordinal) && int.TryParse(tag.AsSpan(4), out int i) && i is >= 0 and < AppButton.Count ? i : -1;
+
+    /// <summary>Voci del selettore per il trasmettitore corrente (si rifà solo quando cambia, o dopo le impostazioni).</summary>
+    private void SyncDecoderChoices(bool force = false)
+    {
+        var tx = CurrentTx;
+        string key = tx?.Uuid ?? "";
+        if (!force && key == _decTx) return;
+        _decTx = key;
+        _decUpdating = true;
+        var (auto, why) = AutoDecoder(tx);
+        DecoderBox.Items.Clear();
+        var autoItem = new ComboBoxItem { Content = auto.Length > 0 ? $"Auto · {auto}" : "Auto · nessuno", Tag = "" };
+        if (auto.Length == 0) ToolTip.SetTip(autoItem, why);
+        DecoderBox.Items.Add(autoItem);
+        foreach (var d in DecoderCatalog.Available)
+            DecoderBox.Items.Add(new ComboBoxItem { Content = d, Tag = d });
+        for (int i = 0; i < AppButton.Count; i++)
+        {
+            var a = _set.Apps[i];
+            if (a.Command.Trim().Length == 0) continue;
+            string name = a.Name.Trim().Length > 0 ? a.Name.Trim() : $"App {i + 1}";
+            DecoderBox.Items.Add(new ComboBoxItem { Content = $"Esterno · {name}", Tag = $"ext:{i}" });
+        }
+        string tag = DecoderTag(tx);
+        DecoderBox.SelectedItem = DecoderBox.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (i.Tag as string) == tag) ?? autoItem;
+        DecoderBox.IsEnabled = tx is not null;
+        _decUpdating = false;
+        ShowDecoderState();
+    }
+
+    private void OnDecoderChoice(object? sender, SelectionChangedEventArgs e)
+    {
+        if (_decUpdating || CurrentTx is not { } tx) return;
+        string tag = (DecoderBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "";
+        if (tag.Length == 0) _set.DecoderByTx.Remove(tx.Uuid);
+        else _set.DecoderByTx[tx.Uuid] = tag;
+        DecoderSync();
+        ShowDecoderState();
+    }
+
+    private void FillDecoderInputs()
+    {
+        DecoderInputBox.Items.Clear();
+        DecoderInputBox.Items.Add(new ComboBoxItem { Content = "SDR", Tag = "SDR" });
+        IReadOnlyList<string> devs = [];
+        try { if (OperatingSystem.IsWindows()) devs = AudioIn.Devices(); }
+        catch (Exception) { }
+        foreach (var d in devs)
+            DecoderInputBox.Items.Add(new ComboBoxItem { Content = d, Tag = d });
+        if (_set.DecoderInput != "SDR" && !devs.Contains(_set.DecoderInput))
+            DecoderInputBox.Items.Add(new ComboBoxItem { Content = _set.DecoderInput + " (assente)", Tag = _set.DecoderInput });
+        DecoderInputBox.SelectedItem = DecoderInputBox.Items.OfType<ComboBoxItem>().First(i => (i.Tag as string) == _set.DecoderInput);
+        ToolTip.SetTip(DecoderInputBox, _set.DecoderInput == "SDR"
+            ? "SDR: il canale sintonizzato sul downlink con il Doppler corretto, attraverso il discriminatore FM"
+            : $"Ingresso audio: {_set.DecoderInput} (l'uscita della radio)");
+    }
+
+    private void OnDecoderInput(object? sender, SelectionChangedEventArgs e)
+    {
+        if (_decUpdating || (DecoderInputBox.SelectedItem as ComboBoxItem)?.Tag is not string tag) return;
+        _set.DecoderInput = tag;
+        _decError = "";
+        ToolTip.SetTip(DecoderInputBox, tag == "SDR" ? "SDR: il canale sintonizzato sul downlink con il Doppler corretto" : $"Ingresso audio: {tag}");
+        DecoderSync();
+    }
+
+    private void OnDecoderToggle(object? sender, RoutedEventArgs e)
+    {
+        if (_decUpdating) return;
+        _set.DecoderActive = DecoderToggle.IsChecked == true;
+        _decError = "";
+        DecoderSync();
+    }
+
+    private async void OnDecoderOpen(object? sender, RoutedEventArgs e)
+    {
+        int i = ExternalIndex(DecoderTag(CurrentTx));
+        if (i >= 0) await LaunchApp(i);
+    }
+
+    // ---- costruzione del decoder
+
+    /// <summary>Porta il decoder in uso a quello voluto (non fa nulla se coincidono).</summary>
+    private void DecoderSync()
+    {
+        string name = _set.DecoderActive ? EffectiveDecoder(CurrentTx) : "";
+        if (ExternalIndex(name) >= 0) name = "";
+        bool sdr = _set.DecoderInput == "SDR";
+        string key = name.Length == 0 ? ""
+            : sdr ? $"{name}|SDR|{(_sdr is { } r ? RuntimeHelpers.GetHashCode(r) : 0)}"
+            : $"{name}|{_set.DecoderInput}";
+        if (key == _decKey) return;
+        StopDecoder();
+        _decKey = key;
+        if (name.Length > 0)
+        {
+            try
+            {
+                if (sdr)
+                {
+                    if (_sdr is { } rx)
+                    {
+                        var dec = DecoderCatalog.Create(name, rx.ZoomRate) ?? throw new InvalidOperationException($"decoder «{name}» non disponibile");
+                        var disc = new FmDiscriminator(rx.ZoomRate);
+                        dec.Frame += OnDecodedFrame;
+                        _dec = dec;
+                        rx.ChannelTap = iq => dec.Process(disc.Process(iq));
+                    }
+                }
+                else
+                {
+                    if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("ingresso audio solo su Windows");
+                    var dec = DecoderCatalog.Create(name, 48000) ?? throw new InvalidOperationException($"decoder «{name}» non disponibile");
+                    dec.Frame += OnDecodedFrame;
+                    _dec = dec;
+                    _decAudio = new AudioIn(_set.DecoderInput, b => dec.Process(b));
+                }
+                _decError = "";
+            }
+            catch (Exception ex)
+            {
+                StopDecoder();
+                _decError = ex.Message;
+                StatusText.Text = "Decoder: " + ex.Message;
+            }
+        }
+        ShowDecoderState();
+    }
+
+    private void StopDecoder()
+    {
+        if (_sdr is { } rx) rx.ChannelTap = null;
+        _decAudio?.Dispose();
+        _decAudio = null;
+        if (_dec is { } d)
+        {
+            d.Frame -= OnDecodedFrame;
+            _decBadBase += d.Stats.BadFrames;
+        }
+        _dec = null;
+        Eye.Clear();
+    }
+
+    // ---- pacchetti
+
+    private void OnDecodedFrame(DecodedFrame f) => Dispatcher.UIThread.Post(() => AddPacket(f));
+
+    private void AddPacket(DecodedFrame f)
+    {
+        var row = new PacketRow(f, _set.UseLocalTime);
+        _packets.Add(row);
+        while (_packets.Count > 1000) _packets.RemoveAt(0);
+        DecoderLog.ScrollIntoView(row);
+        _decGood++;
+        _decLastSnr = f.SnrDb;
+        ShowLastPacket(f);
+        SavePacket(f);
+        ShowDecoderState();
+    }
+
+    private void ShowLastPacket(DecodedFrame f)
+    {
+        var body = f.Bytes.AsSpan(0, Math.Max(0, f.Bytes.Length - 2));
+        PkTime.Text = (_set.UseLocalTime ? f.Utc.ToLocalTime() : f.Utc).ToString("HH:mm:ss");
+        PkLen.Text = f.Bytes.Length.ToString(It);
+        if (Ax25.TryParse(body, out var src, out var dst, out var path, out _, out _, out _))
+        {
+            PkFrom.Text = src;
+            PkTo.Text = dst + (path.Count > 0 ? " · " + string.Join(",", path) : "");
+            int colon = f.Text.IndexOf(':');
+            PkInfo.Text = colon >= 0 ? f.Text[(colon + 1)..] : f.Text;
+        }
+        else
+        {
+            PkFrom.Text = PkTo.Text = "—";
+            PkInfo.Text = f.Text;
+        }
+        ToolTip.SetTip(PkInfo, f.Text + "\n" + Ax25.Hex(f.Bytes));
+    }
+
+    private void SavePacket(DecodedFrame f)
+    {
+        try
+        {
+            Directory.CreateDirectory(PacketFolder);
+            string sat = Selected?.Name ?? "";
+            string line = string.Join('\t', f.Utc.ToString("yyyy-MM-dd HH:mm:ss'Z'", CultureInfo.InvariantCulture), sat, f.Decoder,
+                                      double.IsFinite(f.SnrDb) ? f.SnrDb.ToString("0.0", CultureInfo.InvariantCulture) : "",
+                                      f.Text, Convert.ToHexString(f.Bytes));
+            File.AppendAllText(Path.Combine(PacketFolder, f.Utc.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + ".txt"), line + "\n");
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "Registro dei pacchetti: " + ex.Message;
+        }
+    }
+
+    private void OpenPacketFolder()
+    {
+        try
+        {
+            Directory.CreateDirectory(PacketFolder);
+            Process.Start(new ProcessStartInfo(PacketFolder) { UseShellExecute = true });
+        }
+        catch (Exception ex) { StatusText.Text = ex.Message; }
+    }
+
+    // ---- stato a video
+
+    /// <summary>Tasto ATTIVO o APRI, messaggio del registro vuoto, contatore.</summary>
+    private void ShowDecoderState()
+    {
+        var tx = CurrentTx;
+        string tag = DecoderTag(tx);
+        int ext = ExternalIndex(tag);
+        DecoderToggle.IsVisible = ext < 0;
+        DecoderOpenButton.IsVisible = ext >= 0;
+        string name = EffectiveDecoder(tx);
+        string msg;
+        if (ext >= 0)
+        {
+            var a = _set.Apps[ext];
+            ToolTip.SetTip(DecoderOpenButton, $"Apre {a.Name} ({a.Command.Trim()}), o ne porta avanti la finestra se è già aperto");
+            msg = $"Programma esterno: {a.Name}.\nAPRI lo avvia, o ne porta avanti la finestra. L'audio gli arriva da un cavo virtuale "
+                  + "scelto come «Uscita audio» nella scheda SDR delle impostazioni, oppure dalla scheda audio della radio.";
+        }
+        else if (!_set.DecoderActive)
+            msg = "Decoder spento: ATTIVO per ascoltare.";
+        else if (name.Length == 0)
+            msg = tx is null ? "Scegli un satellite e un trasmettitore." : $"{AutoDecoder(tx).Why}.\nSi può scegliere a mano un decoder nel selettore.";
+        else if (_decError.Length > 0)
+            msg = "Decoder non avviato: " + _decError;
+        else if (_set.DecoderInput == "SDR" && _sdr is null)
+            msg = $"{name}: in attesa dell'SDR (tasto SDR in alto, poi START).";
+        else
+            msg = $"In ascolto: {name} su {(_set.DecoderInput == "SDR" ? "SDR" : _set.DecoderInput)}.\nI pacchetti compaiono qui e si registrano in {PacketFolder}.";
+        DecoderEmpty.Text = msg;
+        DecoderEmpty.IsVisible = _packets.Count == 0 || ext >= 0;
+        DecoderLog.IsVisible = !(ext >= 0);
+        int bad = _decBadBase + (_dec?.Stats.BadFrames ?? 0);
+        DecoderCount.Text = $"{_decGood} {(_decGood == 1 ? "pacchetto" : "pacchetti")} · {bad} {(bad == 1 ? "scartato" : "scartati")}";
+        ToolTip.SetTip(DecoderToggle, $"Acceso: il decoder ascolta e registra i pacchetti (anche con la scheda chiusa)\n{DecoderCount.Text}");
+    }
+
+    /// <summary>Dal Tick (500 ms): scelta, ricostruzione, occhio e contatori.</summary>
+    private void DecoderTick()
+    {
+        if (!_ready) return;
+        SyncDecoderChoices();
+        DecoderSync();
+        if (_dec is null)
+        {
+            DecSync.Text = "—";
+            DecSync.Foreground = Palette.Dim;
+            DecLevel.Text = DecSnr.Text = "";
+        }
+        else if (DecoderBody.IsVisible)
+        {
+            bool locked = _dec.Stats.Locked;
+            DecSync.Text = locked ? "agganciato" : "in cerca";
+            DecSync.Foreground = locked ? Palette.Green : Palette.Dim;
+            float lv = _dec.Stats.Level;
+            DecLevel.Text = lv > 0 ? $"livello {20 * Math.Log10(lv):0} dB" : "nessun segnale";
+            DecSnr.Text = double.IsFinite(_decLastSnr) ? $"SNR ultimo pacchetto {_decLastSnr:0} dB" : "nessun pacchetto";
+            if (_dec is Afsk1200Decoder a)
+            {
+                var (v, p) = a.Eye();
+                int n = Math.Min(1600, v.Length);   // ~40 bit
+                Eye.SetData(v[^n..], p[^n..], locked);
+            }
+        }
+        ShowDecoderState();
+    }
+
+    /// <summary>All'AOS del satellite seguito, con il decoder acceso, la scheda Decoder; dopo il LOS i Passaggi.</summary>
+    private void DecoderAos(int noradId, bool inView)
+    {
+        if (_decView is { } v && v.Id == noradId && v.InView != inView && _set.DecoderAutoTab && _decKey.Length > 0)
+        {
+            if (inView) TabDecoder.IsChecked = true;
+            else if (TabDecoder.IsChecked == true) TabPasses.IsChecked = true;
+        }
+        _decView = (noradId, inView);
+    }
+
+    /// <summary>Per la sorgente simulata: sei pacchetti APRS ogni 5 s, in 30 s d'audio ripetuti.</summary>
+    private static float[] SimAfskAudio()
+    {
+        var mod = new Afsk1200Modulator(48000);
+        var audio = new List<float>();
+        for (int i = 0; i < 6; i++)
+        {
+            var f = i % 2 == 0
+                ? Ax25.BuildUi("GSSIM", "APRS", ["ARISS"], $"=4530.00N/00910.00E-GroundSat, pacchetto simulato {i + 1} di 6")
+                : Ax25.BuildUi("GSSIM-1", "CQ", ["ARISS"], $">Prova AFSK 1200 bit/s, decoder interno di GroundSat ({i + 1})");
+            var a = mod.Modulate(HdlcEncoder.Tones(f, 40, 4), 0.9f);
+            audio.AddRange(a);
+            audio.AddRange(new float[48000 * 5 - a.Length]);
+        }
+        return audio.ToArray();
+    }
+}

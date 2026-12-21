@@ -119,6 +119,7 @@ public partial class SettingsWindow : Window
             AppNames[i].Text = settings.Apps[i].Name;
             AppCmds[i].Text = settings.Apps[i].Command;
         }
+        DecoderAutoTabBox.IsChecked = settings.DecoderAutoTab;
         ShowCatHint();
         _syncing = false;
         _ready = true;
@@ -408,6 +409,7 @@ public partial class SettingsWindow : Window
             _set.Apps = Enumerable.Range(0, AppButton.Count)
                                   .Select(i => new AppButton { Name = (AppNames[i].Text ?? "").Trim(), Command = (AppCmds[i].Text ?? "").Trim() })
                                   .ToList();
+            _set.DecoderAutoTab = DecoderAutoTabBox.IsChecked == true;
             Close(true);
             return;
         }

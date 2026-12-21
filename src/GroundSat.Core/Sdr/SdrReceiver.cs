@@ -17,6 +17,9 @@ namespace GroundSat.Core.Sdr;
 /// </list>
 /// Tutto gira nel thread dei campioni della sorgente.
 /// </summary>
+/// <summary>Blocco I,Q interlacciato del canale di sintonia (il buffer si riusa: va elaborato subito).</summary>
+public delegate void IqTap(ReadOnlySpan<float> iq);
+
 public sealed class SdrReceiver : IDisposable
 {
     private readonly FrequencyShifter _nco;
@@ -27,6 +30,7 @@ public sealed class SdrReceiver : IDisposable
     private float[] _out = [];
     private float[] _workA = [], _outA = [];
     private volatile Demodulator? _demod;
+    private volatile IqTap? _tap;
     private long _dropped;
 
     public ISdrSource Source { get; }
@@ -40,6 +44,17 @@ public sealed class SdrReceiver : IDisposable
     {
         get => _demod;
         set => _demod = value;
+    }
+
+    /// <summary>
+    /// Presa del canale di sintonia per i decoder: lo stesso flusso complesso del demodulatore (portato a
+    /// zero su <see cref="DemodOffsetHz"/>, cioè sul downlink corretto per il Doppler) a <see cref="ZoomRate"/>.
+    /// Si chiama nel thread dei campioni.
+    /// </summary>
+    public IqTap? ChannelTap
+    {
+        get => _tap;
+        set => _tap = value;
     }
 
     /// <summary>Frequenza da demodulare, relativa al centro della sorgente (Hz).</summary>
@@ -92,7 +107,9 @@ public sealed class SdrReceiver : IDisposable
         int n = _dec.Process(w, _out);
         Zoom.Process(_out.AsSpan(0, 2 * n));
 
-        if (_demod is { } dm)
+        var dm = _demod;
+        var tap = _tap;
+        if (dm is not null || tap is not null)
         {
             if (_workA.Length < iq.Length) _workA = new float[iq.Length];
             var wa = _workA.AsSpan(0, iq.Length);
@@ -100,7 +117,9 @@ public sealed class SdrReceiver : IDisposable
             _ncoA.Process(wa);
             if (_outA.Length < need) _outA = new float[need];
             int na = _decA.Process(wa, _outA);
-            dm.Process(_outA.AsSpan(0, 2 * na));
+            var ch = _outA.AsSpan(0, 2 * na);
+            dm?.Process(ch);
+            tap?.Invoke(ch);
         }
     }
 
@@ -120,6 +139,8 @@ public sealed class SimSource(double sampleRate = 2_500_000) : ISdrSource
     private readonly object _lock = new();
     private readonly Dictionary<string, (double Hz, double Amp)> _signals = new();
     private readonly Dictionary<string, double> _phase = new();
+    private readonly Dictionary<string, (float[] Audio, double Rate, double DevHz)> _fm = new();
+    private readonly Dictionary<string, double> _fmPos = new();
     private Thread? _thread;
     private volatile bool _run;
 
@@ -148,6 +169,22 @@ public sealed class SimSource(double sampleRate = 2_500_000) : ISdrSource
         }
     }
 
+    /// <summary>
+    /// Modula in FM la portante <paramref name="name"/> con un audio ripetuto ciclicamente (null lo toglie).
+    /// </summary>
+    public void SetFmAudio(string name, float[]? audio, double audioRate = 48000, double deviationHz = 3000)
+    {
+        lock (_lock)
+        {
+            if (audio is null || audio.Length == 0) { _fm.Remove(name); _fmPos.Remove(name); }
+            else if (!_fm.TryGetValue(name, out var old) || old.Audio != audio)
+            {
+                _fm[name] = (audio, audioRate, deviationHz);
+                _fmPos[name] = 0;
+            }
+        }
+    }
+
     public void Start(IqHandler handler)
     {
         if (_run) return;
@@ -168,17 +205,39 @@ public sealed class SimSource(double sampleRate = 2_500_000) : ISdrSource
             float nl = (float)(NoiseLevel * 1.732);     // uniforme con la stessa deviazione
             for (int k = 0; k < buf.Length; k++) buf[k] = nl * (2 * rnd.NextSingle() - 1);
             (string Name, double Hz, double Amp)[] sig;
-            lock (_lock) sig = _signals.Select(kv => (kv.Key, kv.Value.Hz, kv.Value.Amp)).ToArray();
+            Dictionary<string, (float[] Audio, double Rate, double DevHz)> fm;
+            lock (_lock)
+            {
+                sig = _signals.Select(kv => (kv.Key, kv.Value.Hz, kv.Value.Amp)).ToArray();
+                fm = new(_fm);
+            }
             foreach (var (name, hz, amp) in sig)
             {
                 double step = 2 * Math.PI * (hz - LoHz) / SampleRate;
                 double ph = _phase.GetValueOrDefault(name);
-                for (int k = 0; k < block; k++)
+                if (fm.TryGetValue(name, out var m))
                 {
-                    buf[2 * k] += (float)(amp * Math.Cos(ph));
-                    buf[2 * k + 1] += (float)(amp * Math.Sin(ph));
-                    ph += step;
+                    // FM: la fase avanza anche della deviazione istantanea (audio ±1 = ±DevHz)
+                    double pos = _fmPos.GetValueOrDefault(name), adv = m.Rate / SampleRate;
+                    double kdev = 2 * Math.PI * m.DevHz / SampleRate;
+                    int len = m.Audio.Length;
+                    for (int k = 0; k < block; k++)
+                    {
+                        buf[2 * k] += (float)(amp * Math.Cos(ph));
+                        buf[2 * k + 1] += (float)(amp * Math.Sin(ph));
+                        ph += step + kdev * m.Audio[(int)pos];
+                        pos += adv;
+                        if (pos >= len) pos -= len;
+                    }
+                    _fmPos[name] = pos;
                 }
+                else
+                    for (int k = 0; k < block; k++)
+                    {
+                        buf[2 * k] += (float)(amp * Math.Cos(ph));
+                        buf[2 * k + 1] += (float)(amp * Math.Sin(ph));
+                        ph += step;
+                    }
                 _phase[name] = Math.IEEERemainder(ph, 2 * Math.PI);
             }
             handler(buf, 0);

@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.6.0 — 21/12/2026
+
+- Via la colonna «APP» con i sei pulsanti: la finestra parte da 1440 px (minimo 1180) e la mappa
+  non è più troppo larga. In basso a sinistra tre schede: Passaggi · Decoder · Altro (vuota).
+- Decoder integrato, primo della serie: AX.25 AFSK 1200 (APRS, packet), scritto da zero. Passa-banda,
+  correlatori mark/space lunghi un bit, cinque decisori con pesi diversi del tono space (regge la
+  preenfasi), PLL del clock, NRZI, HDLC con bit stuffing, FCS CRC-16/X.25. Sensibilità misurata:
+  48/50 trame a 8 dB di SNR in 3 kHz, 50/50 da 10 dB; nessuna trama e nessuno scarto su solo rumore.
+- Scheda Decoder: selettore (Auto dal modo SatNOGS del trasmettitore, scelta manuale ricordata per
+  trasmettitore, oppure «Esterno · nome» con il tasto APRI), ingresso SDR (canale A già corretto per
+  il Doppler, discriminatore FM) o scheda audio, pillola ATTIVO, contatore pacchetti/scartati.
+  Registro dei pacchetti in formato TNC2 con ora, controllo e SNR; riquadro SEGNALE con diagramma
+  a occhio, aggancio, livello e SNR; ultimo pacchetto scomposto.
+- Pacchetti salvati in %APPDATA%\GroundSat\pacchetti\AAAA-MM-GG.txt (testo ed esadecimale); doppio
+  clic sul contatore apre la cartella.
+- All'AOS la finestra passa da sola alla scheda Decoder, dopo il LOS torna ai Passaggi
+  (disattivabile in Impostazioni › App, ora «Programmi esterni»).
+- Titolo del radar non più sovrapposto alla didascalia; riga SDR compattata sotto i 1440 px.
+- Sorgente simulata: modulazione FM di pacchetti AX.25 di prova per collaudare il decoder.
+
 ## 0.5.13 — 20/12/2026
 
 - Cascata SDR fluida: si fermava per 110–150 ms ogni mezzo secondo (lo «scatto»), perché a ogni

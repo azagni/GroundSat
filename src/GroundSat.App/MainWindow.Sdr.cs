@@ -57,18 +57,28 @@ public partial class MainWindow
     private bool _sdrUpdating;
     private string? _sdrModeTx;     // trasmettitore a cui si riferisce la scelta mostrata nel selettore
 
-    /// <summary>Dopo InitializeComponent: valori salvati e pannello come alla chiusura.</summary>
     /// <summary>
     /// Larghezza sotto la quale la riga dei comandi dell'SDR non ci sta con le etichette scritte
     /// (misurata: tutti i comandi con le etichette ≈ 1065 px). Sotto, le etichette diventano suggerimenti.
     /// </summary>
     private const double SdrHeaderFullWidth = 1080;
 
+    /// <summary>Sotto questa larghezza (finestra vicina al minimo di 1180) anche slider e casella ppm si accorciano.</summary>
+    private const double SdrHeaderNarrowWidth = 860;
+
     private void CompactSdrHeader(double width)
     {
-        bool compact = width < SdrHeaderFullWidth;
+        bool compact = width < SdrHeaderFullWidth, narrow = width < SdrHeaderNarrowWidth;
         foreach (var c in SdrHeader.Children)
             if (c is TextBlock { Classes: var cl } tb && cl.Contains("sdrlbl")) tb.IsVisible = !compact;
+        var cols = SdrHeader.ColumnDefinitions;
+        // spazi fra etichetta e comando: inutili con le etichette nascoste
+        foreach (int i in new[] { 5, 11, 17, 23, 27, 31 }) cols[i].Width = new GridLength(compact ? 0 : 6);
+        cols[12].Width = new GridLength(narrow ? 52 : 72);      // ampiezza
+        cols[18].Width = new GridLength(narrow ? 40 : 56);      // RF
+        cols[24].Width = new GridLength(narrow ? 40 : 56);      // AF
+        cols[28].Width = new GridLength(narrow ? 40 : 56);      // contrasto
+        cols[32].Width = new GridLength(narrow ? 88 : 104);     // clock (ppm)
     }
 
     private void InitSdr()
@@ -367,7 +377,10 @@ public partial class MainWindow
                 if (_sim is { } sim)
                 {
                     sim.SetSignal("sat", t.RxHz, 0.02);                          // il satellite, con il suo Doppler
-                    sim.SetSignal("nota", t.RxHz + 1000, 0.004);                 // una nota a 1 kHz in USB
+                    // con il decoder AX.25 sull'SDR la portante porta pacchetti AFSK in FM (deviazione 3 kHz)
+                    bool afsk = _decKey.StartsWith(GroundSat.Core.Decoders.DecoderCatalog.Ax25Afsk1200 + "|SDR", StringComparison.Ordinal);
+                    sim.SetFmAudio("sat", afsk ? _simAfsk ??= SimAfskAudio() : null, 48000, 3000);
+                    sim.SetSignal("nota", t.RxHz + 1000, afsk ? 0 : 0.004);      // una nota a 1 kHz in USB
                     sim.SetSignal("qrm", t.NominalHz + 12_000, 0.005);           // un disturbo terrestre fisso
                     sim.SetSignal("beacon", rx.Source.CenterHz - 0.25 * fs, 0.05);
                 }

@@ -129,10 +129,22 @@ public sealed class AppSettings
     public bool MapFollow { get; set; }
     public bool MapAllFootprints { get; set; } = true;
 
-    // ---- colonna delle app esterne (6 pulsanti a destra) ----
+    // ---- decoder (scheda Decoder della fascia bassa) ----
+    /// <summary>Decoder acceso: ascolta e registra anche con la scheda chiusa.</summary>
+    public bool DecoderActive { get; set; }
+    /// <summary>Ingresso: "SDR" o il nome di un ingresso audio WinMM.</summary>
+    public string DecoderInput { get; set; } = "SDR";
+    /// <summary>Decoder scelto a mano per trasmettitore (uuid → nome, o "ext:N" per un programma esterno); assente = automatico.</summary>
+    public Dictionary<string, string> DecoderByTx { get; set; } = [];
+    /// <summary>All'AOS, con il decoder acceso, passa alla scheda Decoder e dopo il LOS torna ai Passaggi.</summary>
+    public bool DecoderAutoTab { get; set; } = true;
+    /// <summary>Scheda della fascia bassa alla chiusura: 0 Passaggi, 1 Decoder, 2 Altro.</summary>
+    public int BottomTab { get; set; }
+
+    // ---- programmi esterni (nel selettore del decoder come «Esterno · nome») ----
     public List<AppButton> Apps { get; set; } = AppButton.Defaults();
 
-    public double WindowWidth { get; set; } = 1560;
+    public double WindowWidth { get; set; } = 1440;
     public double WindowHeight { get; set; } = 1000;
 
     public GeoPoint Qth => new(QthLat, QthLon, QthAltM / 1000);
@@ -187,7 +199,7 @@ public sealed class AppSettings
     }
 }
 
-/// <summary>Un pulsante della colonna delle app: nome sul pulsante e riga di comando (vuota = da configurare).</summary>
+/// <summary>Un programma esterno: nome nel selettore del decoder e riga di comando (vuota = non configurato).</summary>
 public sealed class AppButton
 {
     public const int Count = 6;
@@ -197,7 +209,7 @@ public sealed class AppButton
 
     private static readonly string[] DefaultNames = ["FT4", "Telemetria", "Deep CW", "SSTV", "AX.25", "CubeSat 10 GHz"];
 
-    /// <summary>I sei pulsanti predefiniti, con i programmi noti già trovati sul PC.</summary>
+    /// <summary>I sei programmi predefiniti, con quelli noti già trovati sul PC.</summary>
     public static List<AppButton> Defaults() =>
         DefaultNames.Select(n => new AppButton { Name = n, Command = Quote(GroundSat.Core.Apps.AppCommand.Detect(n)) }).ToList();
 

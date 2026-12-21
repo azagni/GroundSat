@@ -116,7 +116,7 @@ public partial class MainWindow : Window
         _ready = true;
         Tick();
         InitSdr();
-        ShowApps();
+        InitDecoder();
 
         var maxAge = TimeSpan.FromHours(_set.TleMaxAgeHours);
         if (_catalog.Count == 0 || _catalog.LastUpdateUtc is not DateTime last || DateTime.UtcNow - last > maxAge ||
@@ -252,8 +252,8 @@ public partial class MainWindow : Window
         DateTime t = Now;
         var qth = _set.Qth;
         UpdateClock(t);
-        ShowAppsRunning();
         SyncSdrMode((TxCombo.SelectedItem as TxItem)?.Tx.Uuid);   // anche a SDR fermo
+        DecoderTick();
 
         var (jd, fr) = JulianDate.FromDateTime(t);
         double gmst = JulianDate.Gmst(jd + fr);
@@ -347,6 +347,7 @@ public partial class MainWindow : Window
                 ? $"{sat!.Name} · passaggio in corso · max {p.MaxElDeg:0}°"
                 : $"{sat!.Name} · AOS {aos:HH:mm} · max {p.MaxElDeg:0}°";
         }
+        ToolTip.SetTip(RadarCaption, RadarCaption.Text);
     }
 
     private void UpdateData(DateTime t, TrackedSatellite? sat, SatState? s)
@@ -371,6 +372,7 @@ public partial class MainWindow : Window
         RefreshTransmitters(sat.NoradId);
         var la = s.Look;
         bool inView = la.ElDeg > _set.MinElevationDeg;
+        DecoderAos(sat.NoradId, inView);
         if (_aos.Update(sat.NoradId, la.ElDeg, _set.MinElevationDeg, Math.Abs(_offset.TotalSeconds) < 1)
             && _set.AosChime && OperatingSystem.IsWindows())
             Chime.Play(_set.SdrAudioDevice);
@@ -971,7 +973,7 @@ public partial class MainWindow : Window
             _passesDirty = true;
             _radarPass = null;
             _radarKey = (-1, DateTime.MinValue);
-            ShowApps();
+            SyncDecoderChoices(force: true);
             Tick();
         }
     }
@@ -1026,6 +1028,7 @@ public partial class MainWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        StopDecoder();
         StopSdr();
         _timer.Stop();
         _rot?.Dispose();
