@@ -325,6 +325,36 @@
                   <SelectableTextBlock x:Name="CwText" Margin="10,6,14,8" TextWrapping="Wrap" FontFamily="{StaticResource GsMono}"
                                        FontSize="15" LineHeight="22" Foreground="{StaticResource GsText}" />
                 </ScrollViewer>
+                <!-- FT4: messaggi come in WSJT-X, un gruppo per periodo -->
+                <Grid x:Name="FtBox" IsVisible="False" RowDefinitions="20,*">
+                  <Grid Margin="8,0" ColumnDefinitions="68,36,48,52,16,*">
+                    <TextBlock Classes="label small" Text="Ora" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1" Classes="label small" Text="dB" HorizontalAlignment="Right" VerticalAlignment="Center"
+                               ToolTip.Tip="SNR in 2500 Hz, come WSJT-X" />
+                    <TextBlock Grid.Column="2" Classes="label small" Text="DT" HorizontalAlignment="Right" VerticalAlignment="Center"
+                               ToolTip.Tip="Ritardo (s) del segnale rispetto all'inizio nominale, 0,5 s dopo l'inizio del periodo. Se tutte le stazioni hanno lo stesso DT, è l'orologio del PC a essere sbagliato" />
+                    <TextBlock Grid.Column="3" Classes="label small" Text="Freq" HorizontalAlignment="Right" VerticalAlignment="Center"
+                               ToolTip.Tip="Frequenza audio del tono più basso (Hz)" />
+                    <TextBlock Grid.Column="5" Classes="label small" Text="Messaggio" VerticalAlignment="Center" />
+                  </Grid>
+                  <ListBox x:Name="FtLog" Grid.Row="1" Classes="log" SelectionChanged="OnFtRow">
+                    <ListBox.ItemTemplate>
+                      <DataTemplate x:DataType="app:FtRow">
+                        <Panel>
+                          <Border Height="1" VerticalAlignment="Center" Background="{StaticResource GsLine}" IsVisible="{Binding IsSeparator}" />
+                          <Grid ColumnDefinitions="68,36,48,52,16,*" IsVisible="{Binding !IsSeparator}">
+                            <TextBlock Classes="mono" Text="{Binding Time}" Foreground="{StaticResource GsDim}" />
+                            <TextBlock Grid.Column="1" Classes="mono" Text="{Binding Snr}" HorizontalAlignment="Right" />
+                            <TextBlock Grid.Column="2" Classes="mono" Text="{Binding Dt}" HorizontalAlignment="Right" />
+                            <TextBlock Grid.Column="3" Classes="mono" Text="{Binding Freq}" HorizontalAlignment="Right" />
+                            <TextBlock Grid.Column="5" Classes="mono" Text="{Binding Text}" Foreground="{Binding Brush}"
+                                       TextTrimming="CharacterEllipsis" />
+                          </Grid>
+                        </Panel>
+                      </DataTemplate>
+                    </ListBox.ItemTemplate>
+                  </ListBox>
+                </Grid>
                 <ListBox x:Name="DecoderLog" Classes="log">
                   <ListBox.ItemTemplate>
                     <DataTemplate x:DataType="app:PacketRow">
@@ -346,7 +376,31 @@
               </Grid>
             </Border>
             <Border Grid.Column="2" Classes="well" Padding="10,8">
-              <Grid RowDefinitions="Auto,6,92,10,1,8,Auto,6,*">
+              <Panel>
+              <!-- FT4: cascata audio 0–3000 Hz, avanzamento del periodo, tasti come WSJT-X -->
+              <Grid x:Name="FtPanel" IsVisible="False" RowDefinitions="Auto,6,*,6,3,8,Auto">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Classes="title" Text="CASCATA" />
+                  <TextBlock x:Name="FtState" Grid.Column="1" Classes="label small" FontFeatures="+tnum" VerticalAlignment="Center" />
+                </Grid>
+                <c:WaterfallView x:Name="FtWaterfall" Grid.Row="2" AudioScale="True" ShowSpectrum="False" RangeDb="35"
+                                 CenterHz="1500" SpanHz="3000" MarkerWidthHz="83" MarkerShiftHz="31"
+                                 ToolTip.Tip="Frequenze audio: dall'SDR sono Hz sopra il cursore (USB) o sotto (LSB). Le linee verdi separano i periodi di 7,5 s. Clic: sposta il segno Rx" />
+                <Border Grid.Row="4" Background="{StaticResource GsLine}" CornerRadius="1.5" ClipToBounds="True">
+                  <Border x:Name="FtProgress" HorizontalAlignment="Left" Width="0" Background="{StaticResource GsGreen}" />
+                </Border>
+                <UniformGrid Grid.Row="6" Rows="1" ColumnSpacing="8">
+                  <ToggleButton x:Name="FtMonitor" Classes="pill small" Content="MONITOR" HorizontalAlignment="Stretch"
+                                IsCheckedChanged="OnFtMonitor" ToolTip.Tip="Ascolto acceso o spento (lo stesso di ATTIVO)" />
+                  <Button Classes="pill small" Content="ERASE" HorizontalAlignment="Stretch" Click="OnFtErase"
+                          ToolTip.Tip="Cancella i messaggi dallo schermo; il registro su disco resta" />
+                  <Button x:Name="FtDecode" Classes="pill small" Content="DECODE" HorizontalAlignment="Stretch" Click="OnFtDecode"
+                          ToolTip.Tip="Ridecodifica l'ultimo periodo con più passate: escono solo i messaggi nuovi (tutti, dopo ERASE)" />
+                  <ToggleButton x:Name="FtCqOnly" Classes="pill small" Content="SOLO CQ" HorizontalAlignment="Stretch"
+                                IsCheckedChanged="OnFtCqOnly" ToolTip.Tip="Mostra solo i CQ e le chiamate al proprio nominativo" />
+                </UniformGrid>
+              </Grid>
+              <Grid x:Name="SignalPanel" RowDefinitions="Auto,6,92,10,1,8,Auto,6,*">
                 <TextBlock Classes="title" Text="SEGNALE" />
                 <Grid Grid.Row="2" ColumnDefinitions="*,12,124">
                   <c:EyeView x:Name="Eye" ToolTip.Tip="Diagramma a occhio: l'uscita del decisore sovrapposta bit per bit; al centro l'istante di lettura. Occhio aperto = bit leggibili" />
@@ -373,6 +427,7 @@
                              TextTrimming="CharacterEllipsis" />
                 </Grid>
               </Grid>
+              </Panel>
             </Border>
           </Grid>
 

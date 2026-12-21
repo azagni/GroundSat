@@ -8,7 +8,7 @@
 
 <p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e decodifica dei pacchetti in un'unica finestra</p>
 
-<p class="cop-ver">Versione 0.6.9 · dicembre 2026</p>
+<p class="cop-ver">Versione 0.7.0 · dicembre 2026</p>
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
@@ -478,7 +478,8 @@ La scheda **Decoder** ricava i pacchetti dal segnale del satellite selezionato, 
 esterni. I decoder integrati sono **AX.25 AFSK 1200** (APRS, packet 1200 bit/s), **AX.25 G3RUH 9600**
 (packet 9600 bit/s in FSK/GMSK, il più usato dai CubeSat) e **BPSK 1200**, che riconosce insieme il
 packet AX.25 in BPSK e la telemetria FUNcube (AO-40 FEC), **CW** per i beacon in telegrafia e
-**SSTV** per le immagini (la ISS, i CubeSat con fotocamera); l'FT4 arriverà in una prossima versione.
+**SSTV** per le immagini (la ISS, i CubeSat con fotocamera),
+**FT4** per i QSO digitali sui transponder lineari (solo ricezione).
 
 **Intestazione della scheda.**
 
@@ -565,6 +566,28 @@ arriverà più avanti. Sensibilità misurata: metà delle trame a circa 2 dB di 
 canale (circa 6 dB di Eb/N0 per bit d'informazione), 19 su 20 a 4 dB: il codice correttore guadagna
 circa 2 dB sull'AX.25. Durante la telemetria FUNcube i dati casuali formano ogni tanto dei falsi flag
 HDLC: quelle non sono contate fra le trame AX.25 scartate.
+
+**FT4.** Con il decoder FT4 la scheda cambia aspetto. A sinistra i messaggi come in WSJT-X, con una linea fra un
+periodo e l'altro: ora d'inizio del periodo, SNR in 2500 Hz, **DT** (ritardo in secondi rispetto all'inizio nominale),
+frequenza audio, testo. I CQ sono in verde, i messaggi con il proprio nominativo in rosso. A destra la **cascata** audio
+da 0 a 3000 Hz (le linee verdi segnano l'inizio dei periodi), l'avanzamento del periodo e i tasti:
+
+| Tasto | Funzione |
+|---|---|
+| **MONITOR** | ascolto acceso o spento, lo stesso di ATTIVO |
+| **ERASE** | cancella i messaggi dallo schermo; il registro su disco resta |
+| **DECODE** | ridecodifica l'ultimo periodo con più passate: escono solo i messaggi nuovi (tutti, dopo ERASE) |
+| **SOLO CQ** | mostra solo i CQ e le chiamate al proprio nominativo |
+
+Un clic sulla cascata, o su un messaggio, sposta il segno **Rx** su quella frequenza (è solo un riferimento: si decodifica
+sempre tutta la banda). Dall'SDR mettere il modo **USB** e il cursore sulla frequenza di chiamata: l'audio è quello sopra
+il cursore; in **LSB** quello sotto. L'**orologio del PC** deve essere giusto entro mezzo secondo: se tutte le stazioni
+hanno lo stesso DT, è l'orologio a essere sbagliato. GroundSat non trasmette in FT4: per il QSO serve WSJT-X.
+
+Il decoder cerca i segnali nello spettro medio del periodo e con i quattro sincronismi di Costas, somma in coerenza fino a
+4 simboli, corregge gli errori con il codice LDPC (174,91) e controlla il CRC a 14 bit; poi sottrae i segnali letti e
+ricomincia, fino a tre volte. A −16 dB legge 35 messaggi su 36, a −17 dB 31, a −18 dB 14 (jt9 di WSJT-X sugli stessi file:
+36, 32, 18).
 
 **Come funziona il decoder CW.** Il segnale scende in banda base a circa 4000 campioni/s: dall'SDR il
 canale complesso, con la nota cercata **dove la si ascolta** secondo il modo scelto per l'SDR (USB: da
@@ -812,6 +835,7 @@ Al primo avvio senza copia propria dei trasmettitori, GroundSat usa quella di Sk
 | G3RUH 9600 dalla scheda audio: nessun pacchetto | serve l'uscita dati 9600 della radio (discriminatore senza deenfasi), non quella dell'altoparlante; la radio in FM larga |
 | SSTV: nessuna immagine | in Auto serve il VIS all'inizio: per un'immagine presa a metà scegliere il modo a mano (Modo › PD120 per la ISS); dalla scheda audio la radio in FM con l'audio non filtrato (niente filtri stretti o deenfasi esagerata) |
 | CW dall'SDR: niente testo | nella cascata il segnale deve cadere nella zona ascoltata: in USB da 300 Hz sotto a 2700 Hz sopra il cursore, in CW entro 800 Hz. Finché non c'è una nota il riquadro SEGNALE resta piatto e «in cerca» |
+| FT4: nessun messaggio | orologio del PC (entro mezzo secondo), modo USB con il cursore sotto i segnali, traccia visibile nella cascata a destra; dalla scheda audio la radio in USB con filtro largo |
 | CW dalla scheda audio: niente testo | la nota deve stare fra 400 e 1400 Hz (pitch della radio); il riquadro SEGNALE dice se la nota è agganciata |
 | BPSK 1200 dalla scheda audio: nessun pacchetto | la radio in USB, il segnale fra circa 700 e 2300 Hz d'audio; per la FUNcube serve il segnale continuo per almeno 5 s (una trama intera) |
 | Decoder acceso ma nessun pacchetto | controllare che la cascata SDR sia aperta (ingresso SDR) e che DOPPLER sia acceso; con la scheda audio, il livello d'ingresso (accanto al diagramma a occhio) |
@@ -827,6 +851,7 @@ successiva**. Sorgenti: <https://github.com/azagni/GroundSat>.
 - SGP4/SDP4: porting del codice di David Vallado (AIAA 2006-6753), verificato sui 33 casi ufficiali.
 - TLE: CelesTrak (T.S. Kelso). Trasmettitori: database SatNOGS (Libre Space Foundation, CC BY-SA 4.0).
 - Foto della Terra: NASA Earth Observatory, Blue Marble e Black Marble.
+- Tabelle del protocollo FT4: ft8_lib di Kārlis Goba (MIT).
 - Interfaccia: Avalonia UI (MIT). Audio: NAudio. Airspy: libairspy (BSD). Hamlib (LGPL), usato come
   programma esterno.
 

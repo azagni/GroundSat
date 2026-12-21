@@ -63,6 +63,8 @@ public sealed class WaterfallView : Control
     public double FloorOffsetDb { get; set; }
     /// <summary>Scala in kHz relativi al centro (zoom) invece che in MHz assoluti.</summary>
     public bool RelativeScale { get; set; }
+    /// <summary>Frequenze audio: scala in Hz, senza la fascia del transponder.</summary>
+    public bool AudioScale { get; set; }
     /// <summary>Spettro dell'ultima riga sopra la cascata (spento: solo cascata e scala).</summary>
     public bool ShowSpectrum { get; set; } = true;
     /// <summary>Frequenza assoluta della sintonia e larghezza della banda passante (NaN = nessuna).</summary>
@@ -85,6 +87,9 @@ public sealed class WaterfallView : Control
         DetachedFromVisualTree += (_, _) => _timer.Stop();
         Clear();
     }
+
+    /// <summary>Accoda una linea verde orizzontale (FT4: inizio di un periodo).</summary>
+    public void PushMark() => PushRow([]);
 
     /// <summary>Accoda una riga di spettro (dBFS, da −fs/2 a +fs/2). Da qualunque thread.</summary>
     public void PushRow(float[] db)
@@ -122,6 +127,12 @@ public sealed class WaterfallView : Control
     private void WriteRow(float[] row)
     {
         int n = row.Length;
+        if (n == 0)
+        {
+            Array.Fill(_line, 0xff39ff14u);
+            for (int r = 0; r < 3; r++) StoreLine();               // tre righe: sullo schermo una riga è meno di un pixel
+            return;
+        }
         // rumore: 20° percentile della riga, media lenta (il livello non "respira" con i segnali)
         var tmp = (float[])row.Clone();
         Array.Sort(tmp);
@@ -137,11 +148,16 @@ public sealed class WaterfallView : Control
             for (int i = a + 1; i < b; i++) if (row[i] > m) m = row[i];
             _line[c] = Palette[Math.Clamp((int)((m - lo) * k), 0, Palette.Length - 1)];
         }
+        StoreLine();
+        _last = row;
+    }
+
+    private void StoreLine()
+    {
         _head = (_head + Rows - 1) % Rows;
         using (var fb = _bmp.Lock())
             Marshal.Copy((int[])(object)_line, 0, fb.Address + _head * fb.RowBytes, Cols);
         _filled = Math.Min(Rows, _filled + 1);
-        _last = row;
     }
 
     private double XOf(double hz, double w) => (hz - (CenterHz - SpanHz / 2)) / SpanHz * w;
@@ -151,13 +167,14 @@ public sealed class WaterfallView : Control
         double w = Bounds.Width, h = Bounds.Height;
         if (w < 20 || h < 40) return;
         double specH = ShowSpectrum ? Math.Round((h - ScaleH - BandH) * 0.32) : 0;
-        double wfY = ScaleH + BandH + specH, wfH = h - wfY;
+        double bandH = AudioScale ? 0 : BandH;
+        double wfY = ScaleH + bandH + specH, wfH = h - wfY;
         ctx.FillRectangle(Face, new Rect(0, 0, w, h));
 
         // ---- scala delle frequenze (zoom: tacche sugli scostamenti dal centro, non sui valori assoluti)
         if (CenterHz > 0)
         {
-            double step = NiceStep(SpanHz / Math.Max(2, w / 90));
+            double step = NiceStep(SpanHz / Math.Max(2, w / (AudioScale ? 50 : 90)));
             double origin = RelativeScale ? CenterHz : 0;
             double first = Math.Ceiling((CenterHz - SpanHz / 2 - origin) / step) * step + origin;
             for (double f = first; f <= CenterHz + SpanHz / 2; f += step)
@@ -166,7 +183,7 @@ public sealed class WaterfallView : Control
                 ctx.DrawLine(Tick, new Point(x, ScaleH - 4), new Point(x, ScaleH));
                 ctx.DrawLine(Grid, new Point(x, ScaleH), new Point(x, wfY));
                 double rel = Math.Round((f - CenterHz) / step) * step;
-                string s = RelativeScale
+                string s = AudioScale ? f.ToString("0", It) : RelativeScale
                     ? (rel / 1000).ToString("+0.#;−0.#;0", It)
                     : (f / 1e6).ToString(step % 100_000 == 0 ? "0.0" : step % 10_000 == 0 ? "0.00" : step % 1_000 == 0 ? "0.000" : "0.0000", It);
                 var ft = new FormattedText(s, It, FlowDirection.LeftToRight, Font, 10, Dim);
@@ -221,7 +238,7 @@ public sealed class WaterfallView : Control
         ctx.DrawLine(Tick, new Point(0, wfY + 0.5), new Point(w, wfY + 0.5));
 
         // ---- banda passante del transponder: barra sotto la scala e bordi tenui sulla cascata
-        ctx.FillRectangle(BandTrack, new Rect(0, ScaleH + 1, w, BandH - 2));
+        if (!AudioScale) ctx.FillRectangle(BandTrack, new Rect(0, ScaleH + 1, w, BandH - 2));
         if (!double.IsNaN(BandLowHz) && !double.IsNaN(BandHighHz))
         {
             double x0 = XOf(BandLowHz, w), x1 = XOf(BandHighHz, w);

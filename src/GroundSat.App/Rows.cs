@@ -74,6 +74,42 @@ public sealed class PacketRow(GroundSat.Core.Decoders.DecodedFrame f, bool local
     public GroundSat.Core.Decoders.DecodedFrame Frame { get; } = f;
 }
 
+/// <summary>
+/// Riga dell'FT4 come in WSJT-X: ora del periodo, dB, DT, frequenza audio, messaggio. CQ in verde, le chiamate al
+/// proprio nominativo in rosso. Senza messaggio è la riga di separazione fra un periodo e l'altro.
+/// </summary>
+public sealed class FtRow
+{
+    public string Time { get; } = "";
+    public string Snr { get; } = "";
+    public string Dt { get; } = "";
+    public string Freq { get; } = "";
+    public string Text { get; } = "";
+    public IBrush Brush { get; } = Palette.Text;
+    public bool IsSeparator => Frame is null;
+    public GroundSat.Core.Decoders.DecodedFrame? Frame { get; }
+
+    public FtRow() { }
+
+    public FtRow(GroundSat.Core.Decoders.DecodedFrame f, bool localTime, string myCall)
+    {
+        var it = System.Globalization.CultureInfo.GetCultureInfo("it-IT");
+        Frame = f;
+        Time = (localTime ? f.Utc.ToLocalTime() : f.Utc).ToString("HH:mm:ss");
+        Snr = f.SnrDb.ToString("+0;−0;0", it);
+        Dt = f.Dt.ToString("+0.0;−0.0;0.0", it);
+        Freq = f.FreqHz.ToString("0", it);
+        Text = f.Text;
+        if (IsMine(f.Text, myCall)) Brush = Palette.Red;
+        else if (IsCq(f.Text)) Brush = Palette.Green;
+    }
+
+    public static bool IsCq(string text) => text.StartsWith("CQ ", StringComparison.Ordinal);
+
+    public static bool IsMine(string text, string myCall) =>
+        myCall.Trim().Length >= 3 && text.Split(' ').Any(w => string.Equals(w.Trim('<', '>'), myCall.Trim(), StringComparison.OrdinalIgnoreCase));
+}
+
 /// <summary>Riga della tabella dei passaggi.</summary>
 public sealed class PassRow : Notifier
 {

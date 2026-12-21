@@ -72,11 +72,15 @@ public partial class MainWindow
             if (_dec is CwDecoder cw) ShowLiveText(cw);
             ShowCwText();
             ShowSstv(_dec as SstvDecoder);
+            FtTick();
         };
         live.Start();
         SstvBox.Tapped += (_, _) => OpenSstv(_lastSstvFile);
         LogPanel.SizeChanged += (_, _) => SizeGallery();
         CwText.Inlines = [_cwDone, _cwLive];
+        FtLog.ItemsSource = _ftRows;
+        FtWaterfall.MarkerHz = 1500;
+        FtWaterfall.Tuned += hz => FtWaterfall.MarkerHz = Math.Clamp(Math.Round(hz), 100, 2900);
         DecoderLog.DoubleTapped += (_, _) =>
         {
             if (DecoderLog.SelectedItem is PacketRow { Frame: var f } && _sstvFiles.TryGetValue(f, out var path)) OpenSstv(path);
@@ -245,6 +249,7 @@ public partial class MainWindow
                     {
                         var dec = DecoderCatalog.Create(name, rx.ZoomRate) ?? throw new InvalidOperationException($"decoder «{name}» non disponibile");
                         ApplySstvParams(dec);
+                        AttachFt4(dec);
                         dec.Frame += OnDecodedFrame;
                         _dec = dec;
                         if (dec is IIqDecoder iqd)
@@ -261,6 +266,7 @@ public partial class MainWindow
                     if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("ingresso audio solo su Windows");
                     var dec = DecoderCatalog.Create(name, 48000) ?? throw new InvalidOperationException($"decoder «{name}» non disponibile");
                     ApplySstvParams(dec);
+                    AttachFt4(dec);
                     dec.Frame += OnDecodedFrame;
                     _dec = dec;
                     _decAudio = new AudioIn(_set.DecoderInput, b => dec.Process(b));
@@ -285,6 +291,7 @@ public partial class MainWindow
         if (_dec is { } d)
         {
             d.Frame -= OnDecodedFrame;
+            if (d is Ft4Decoder ft) { ft.Row -= FtWaterfall.PushRow; ft.SlotDone -= OnFtSlot; }
             _decBadBase += d.Stats.BadFrames;
         }
         _dec = null;
@@ -305,6 +312,7 @@ public partial class MainWindow
             _packets.Add(row);
             while (_packets.Count > 1000) _packets.RemoveAt(0);
             DecoderLog.ScrollIntoView(row);
+            if (f.Decoder == DecoderCatalog.Ft4) AddFtRow(f);
         }
         _decGood++;
         _decLastSnr = f.SnrDb;
@@ -413,6 +421,7 @@ public partial class MainWindow
         _packets.Clear();
         foreach (var r in _allPackets.Where(r => r.Frame.Decoder == decoder).TakeLast(1000)) _packets.Add(r);
         if (_packets.Count > 0) DecoderLog.ScrollIntoView(_packets[^1]);
+        FillFtRows();
         _decLastFrame = _packets.Count > 0 ? _packets[^1].Frame : null;
         _decLastSnr = _decLastFrame?.SnrDb ?? double.NaN;
         _pkLive = false;
@@ -452,6 +461,114 @@ public partial class MainWindow
         _cwLive.Text = live;
         DecoderEmpty.IsVisible = last is null && live.Length == 0;
         if (bottom) Dispatcher.UIThread.Post(() => CwScroll.ScrollToEnd(), DispatcherPriority.Background);
+    }
+
+    // ---- FT4
+
+    private readonly ObservableCollection<FtRow> _ftRows = [];
+    private long _ftSlot = -1;
+    private int _ftLastCount = -1;
+    private float[]? _simFt4;
+
+    private void AttachFt4(IAudioDecoder dec)
+    {
+        if (dec is not Ft4Decoder ft) return;
+        ft.SetMyCall(_set.Callsign);
+        ft.Row += FtWaterfall.PushRow;
+        ft.SlotDone += OnFtSlot;
+        FtWaterfall.Clear();
+        _ftLastCount = -1;
+    }
+
+    private void OnFtSlot(DateTime slot, int count) => Dispatcher.UIThread.Post(() => { _ftLastCount = count; ShowDecoderState(); });
+
+    /// <summary>Ogni 100 ms: avanzamento del periodo, linea verde a ogni inizio, riga di stato.</summary>
+    private void FtTick()
+    {
+        if (!FtPanel.IsVisible) return;
+        bool on = _dec is Ft4Decoder;
+        FtDecode.IsEnabled = on;
+        double t = (DateTime.UtcNow - DateTime.UnixEpoch).TotalSeconds / Ft4Codec.SlotS;
+        long slot = (long)t;
+        if (slot != _ftSlot && on && _ftSlot >= 0) FtWaterfall.PushMark();
+        _ftSlot = slot;
+        double w = (FtProgress.Parent as Control)?.Bounds.Width ?? 0;
+        FtProgress.Width = on ? Math.Round((t - slot) * w) : 0;
+        float lv = _dec?.Stats.Level ?? 0;
+        string level = !on ? "in attesa" : lv > 0 ? $"livello {20 * Math.Log10(lv):0} dB" : "nessun segnale";
+        FtState.Text = $"Rx {FtWaterfall.MarkerHz:0} Hz · {level}";
+    }
+
+    private void AddFtRow(DecodedFrame f)
+    {
+        if (FtCqOnly.IsChecked == true && !FtRow.IsCq(f.Text) && !FtRow.IsMine(f.Text, _set.Callsign)) return;
+        if (_ftRows.Count > 0 && _ftRows[^1].Frame is { } last && last.Utc != f.Utc) _ftRows.Add(new FtRow());
+        var row = new FtRow(f, _set.UseLocalTime, _set.Callsign);
+        _ftRows.Add(row);
+        while (_ftRows.Count > 1500) _ftRows.RemoveAt(0);
+        FtLog.ScrollIntoView(row);
+    }
+
+    private void FillFtRows()
+    {
+        _ftRows.Clear();
+        if (_logDecoder == DecoderCatalog.Ft4) foreach (var r in _packets) AddFtRow(r.Frame);
+    }
+
+    private void OnFtRow(object? sender, SelectionChangedEventArgs e)
+    {
+        if (FtLog.SelectedItem is FtRow { Frame: { } f }) FtWaterfall.MarkerHz = Math.Round(f.FreqHz);
+        if (FtLog.SelectedItem is FtRow { Frame: null }) FtLog.SelectedItem = null;
+    }
+
+    private void OnFtMonitor(object? sender, RoutedEventArgs e)
+    {
+        if (!_decUpdating) DecoderToggle.IsChecked = FtMonitor.IsChecked;
+    }
+
+    private void OnFtErase(object? sender, RoutedEventArgs e)
+    {
+        _allPackets.RemoveAll(r => r.Frame.Decoder == DecoderCatalog.Ft4);
+        if (_logDecoder == DecoderCatalog.Ft4) _packets.Clear();
+        _ftRows.Clear();
+        (_dec as Ft4Decoder)?.Forget();
+        ShowDecoderState();
+    }
+
+    private void OnFtDecode(object? sender, RoutedEventArgs e) => (_dec as Ft4Decoder)?.DecodeAgain();
+
+    private void OnFtCqOnly(object? sender, RoutedEventArgs e) => FillFtRows();
+
+    /// <summary>
+    /// Per la sorgente simulata: quattro periodi FT4 (30 s ripetuti, allineati all'UTC) con un QSO, dei CQ a livelli diversi
+    /// e una chiamata al proprio nominativo. Null se il decoder acceso sull'SDR non è l'FT4.
+    /// </summary>
+    private float[]? SimFt4Iq()
+    {
+        if (!_decKey.StartsWith(DecoderCatalog.Ft4 + "|SDR", StringComparison.Ordinal)) return null;
+        if (_simFt4 is not null) return _simFt4;
+        const int fs = 48000;
+        string me = _set.Callsign.Trim().Length > 0 ? _set.Callsign.Trim().ToUpperInvariant() : "I2KBD";
+        (int Slot, string Text, double Hz, double Amp)[] sig =
+        [
+            (0, "CQ K1ABC FN42", 700, 0.5), (0, "CQ G0XYZ IO91", 1450, 0.12), (0, "W9XYZ PA9XYZ JO22", 2250, 0.25),
+            (1, "K1ABC W9XYZ EN37", 700, 0.3), (1, $"{me} G0XYZ -09", 1450, 0.12), (1, "CQ DX JA9XYZ PM86", 1900, 0.05),
+            (2, "W9XYZ K1ABC R-11", 700, 0.5), (2, "CQ G0XYZ IO91", 1450, 0.12), (2, "W9XYZ PA9XYZ R-04", 2250, 0.25),
+            (3, "K1ABC W9XYZ RR73", 700, 0.3), (3, $"{me} G0XYZ RR73", 1450, 0.12), (3, "CQ DX JA9XYZ PM86", 1900, 0.05),
+        ];
+        var y = new float[2 * 30 * fs];
+        foreach (var (slot, text, hz, amp) in sig)
+        {
+            if (FtxMessage.Encode(text) is not { } b) continue;
+            var (ph, am) = Ft4Codec.Waveform(Ft4Codec.Tones(b), hz, fs);
+            int o = (int)((slot * Ft4Codec.SlotS + 0.5) * fs);
+            for (int i = 0; i < ph.Length; i++)
+            {
+                y[2 * (o + i)] += (float)(amp * am[i] * Math.Cos(ph[i]));
+                y[2 * (o + i) + 1] += (float)(amp * am[i] * Math.Sin(ph[i]));
+            }
+        }
+        return _simFt4 = y;
     }
 
     // ---- galleria SSTV
@@ -646,7 +763,7 @@ public partial class MainWindow
             }
             string line = string.Join('\t', f.Utc.ToString("yyyy-MM-dd HH:mm:ss'Z'", CultureInfo.InvariantCulture), sat, f.Decoder,
                                       double.IsFinite(f.SnrDb) ? f.SnrDb.ToString("0.0", CultureInfo.InvariantCulture) : "",
-                                      f.Text, data);
+                                      f.Decoder == DecoderCatalog.Ft4 ? string.Create(CultureInfo.InvariantCulture, $"DT {f.Dt:0.0} {f.FreqHz:0} Hz {f.Text}") : f.Text, data);
             File.AppendAllText(Path.Combine(PacketFolder, f.Utc.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + ".txt"), line + "\n");
         }
         catch (Exception ex)
@@ -707,17 +824,32 @@ public partial class MainWindow
                       _ => "In ascolto: CW sull'SDR, entro 800 Hz dal cursore.",
                   }) + (_dec.Stats.Locked ? "" : "\nNessuna nota per ora: porta il cursore sulla traccia del segnale.")
                   + $"\nIl testo compare qui e si registra in {PacketFolder}.";
+        bool ft4 = name == DecoderCatalog.Ft4 && ext < 0;
+        if (ft4 && _dec is not null)
+            msg = $"In ascolto: FT4 su {_set.DecoderInput}, audio da 100 a 2900 Hz"
+                  + (_set.DecoderInput == "SDR" ? " dal cursore (sopra in USB, sotto in LSB)" : "")
+                  + $".\nPeriodi di 7,5 s: l'orologio del PC deve essere giusto entro mezzo secondo.\nI messaggi compaiono qui e si registrano in {PacketFolder}.";
         DecoderEmpty.Text = msg;
+        FtPanel.IsVisible = ft4;
+        SignalPanel.IsVisible = !ft4;
+        FtBox.IsVisible = ft4 && _ftRows.Count > 0;
+        bool wasUpdating = _decUpdating;
+        _decUpdating = true;
+        FtMonitor.IsChecked = _set.DecoderActive;
+        _decUpdating = wasUpdating;
         bool cwLog = _logDecoder == DecoderCatalog.Cw && ext < 0;
         DecoderEmpty.IsVisible = gallery ? _galleryFiles.Count == 0
+                               : ft4 ? _ftRows.Count == 0
                                : ext >= 0 || (_packets.Count == 0 && !(cwLog && _dec is CwDecoder { Pending.Length: > 0 }));
-        DecoderLog.IsVisible = !(ext >= 0) && !gallery && !cwLog;
+        DecoderLog.IsVisible = !(ext >= 0) && !gallery && !cwLog && !ft4;
         CwScroll.IsVisible = cwLog;
         SstvGallery.IsVisible = gallery;
         int bad = _decBadBase + (_dec?.Stats.BadFrames ?? 0);
         int good = _logDecoder.Length > 0 ? _allPackets.Count(r => r.Frame.Decoder == _logDecoder) : _decGood;
         bool img = _logDecoder == DecoderCatalog.Sstv;
         DecoderCount.Text = $"{good} {(img ? good == 1 ? "immagine" : "immagini" : _logDecoder == DecoderCatalog.Cw ? good == 1 ? "riga" : "righe" : good == 1 ? "pacchetto" : "pacchetti")} · {bad} {(_logDecoder is DecoderCatalog.Sstv or DecoderCatalog.Cw ? bad == 1 ? "scartata" : "scartate" : bad == 1 ? "scartato" : "scartati")}";
+        if (ft4)
+            DecoderCount.Text = $"{good} {(good == 1 ? "messaggio" : "messaggi")}" + (_ftLastCount >= 0 && _dec is not null ? $" · ultimo periodo {_ftLastCount}" : "");
         ToolTip.SetTip(DecoderToggle, $"Acceso: il decoder ascolta e registra i pacchetti (anche con la scheda chiusa)\n{DecoderCount.Text}");
     }
 

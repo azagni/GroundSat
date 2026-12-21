@@ -177,6 +177,21 @@ public sealed class SimSource(double sampleRate = 2_500_000) : ISdrSource
         SetFmAudio(name, envelope, rate, double.NaN);
 
     /// <summary>
+    /// Banda base complessa (I,Q interlacciati) attorno a <paramref name="name"/>, ripetuta ciclicamente e allineata
+    /// all'ora UTC: il primo campione cade sui multipli della durata (FT4: periodi giusti). Null la toglie.
+    /// </summary>
+    public void SetBasebandIq(string name, float[]? iq, double rate = 48000)
+    {
+        lock (_lock)
+        {
+            if (iq is null) { _cplx.Remove(name); return; }
+            _cplx[name] = (iq, rate);
+        }
+    }
+
+    private readonly Dictionary<string, (float[] Iq, double Rate)> _cplx = [];
+
+    /// <summary>
     /// Modula in FM la portante <paramref name="name"/> con un audio ripetuto ciclicamente (null lo toglie).
     /// Deviazione NaN: l'audio diventa un inviluppo d'ampiezza (vedi <see cref="SetBaseband"/>).
     /// </summary>
@@ -207,6 +222,7 @@ public sealed class SimSource(double sampleRate = 2_500_000) : ISdrSource
         var buf = new float[2 * block];
         var rnd = new Random(1);
         var clock = System.Diagnostics.Stopwatch.StartNew();
+        double begin = (DateTime.UtcNow - DateTime.UnixEpoch).TotalSeconds;
         long produced = 0;
         while (_run)
         {
@@ -214,16 +230,36 @@ public sealed class SimSource(double sampleRate = 2_500_000) : ISdrSource
             for (int k = 0; k < buf.Length; k++) buf[k] = nl * (2 * rnd.NextSingle() - 1);
             (string Name, double Hz, double Amp)[] sig;
             Dictionary<string, (float[] Audio, double Rate, double DevHz)> fm;
+            Dictionary<string, (float[] Iq, double Rate)> cplx;
             lock (_lock)
             {
                 sig = _signals.Select(kv => (kv.Key, kv.Value.Hz, kv.Value.Amp)).ToArray();
                 fm = new(_fm);
+                cplx = new(_cplx);
             }
             foreach (var (name, hz, amp) in sig)
             {
                 double step = 2 * Math.PI * (hz - LoHz) / SampleRate;
                 double ph = _phase.GetValueOrDefault(name);
-                if (fm.TryGetValue(name, out var m))
+                if (cplx.TryGetValue(name, out var z))
+                {
+                    // l'ora del flusso, non quella del PC: se il calcolo resta indietro e poi recupera, resta allineato
+                    double adv = z.Rate / SampleRate;
+                    int len = z.Iq.Length / 2;
+                    double pos = (begin + produced / SampleRate) % (len / z.Rate) * z.Rate;
+                    if (pos >= len) pos = 0;
+                    for (int k = 0; k < block; k++)
+                    {
+                        int p = 2 * (int)pos;
+                        double c = amp * Math.Cos(ph), s = amp * Math.Sin(ph);
+                        buf[2 * k] += (float)(z.Iq[p] * c - z.Iq[p + 1] * s);
+                        buf[2 * k + 1] += (float)(z.Iq[p] * s + z.Iq[p + 1] * c);
+                        ph += step;
+                        pos += adv;
+                        if (pos >= len) pos -= len;
+                    }
+                }
+                else if (fm.TryGetValue(name, out var m))
                 {
                     // FM: la fase avanza anche della deviazione istantanea (audio ±1 = ±DevHz)
                     double pos = _fmPos.GetValueOrDefault(name), adv = m.Rate / SampleRate;

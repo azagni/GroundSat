@@ -430,9 +430,11 @@ public partial class MainWindow
                     // con un decoder AX.25 sull'SDR la portante porta in FM (deviazione 3 kHz) i suoi pacchetti di prova
                     // (con il BPSK 1200 la portante è modulata in fase dalle sue trame, con il CW manipolata)
                     var (sa, baseband) = SimDecoderAudio();
+                    var ft4 = SimFt4Iq();
+                    sim.SetBasebandIq("sat", ft4);
                     if (baseband) sim.SetBaseband("sat", sa, 48000);
                     else sim.SetFmAudio("sat", sa, 48000, 3000);
-                    sim.SetSignal("nota", t.RxHz + 1000, sa is null ? 0.004 : 0);  // una nota a 1 kHz in USB
+                    sim.SetSignal("nota", t.RxHz + 1000, sa is null && ft4 is null ? 0.004 : 0);  // una nota a 1 kHz in USB
                     sim.SetSignal("qrm", t.NominalHz + 12_000, 0.005);           // un disturbo terrestre fisso
                     sim.SetSignal("beacon", rx.Source.CenterHz - 0.25 * fs, 0.05);
                 }
@@ -462,6 +464,7 @@ public partial class MainWindow
             _sdrModeCw = ToDemod(t.Mode);
             cw.SetIqMode(_sdrModeCw);                               // la nota si cerca dove la si ascolta
         }
+        if (t is not null && _dec is Ft4Decoder ft) ft.SetIqMode(ToDemod(t.Mode));
         if (_demod is { } dm)
         {
             // il demodulatore segue la sintonia (downlink corretto per il Doppler), non il riquadro

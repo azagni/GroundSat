@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.7.0 — 22/12/2026
+
+- **Decoder FT4** (ricezione), scritto da zero: periodi di 7,5 s allineati all'UTC, audio da 100 a 2900 Hz, dall'SDR
+  (USB o LSB) o dalla scheda audio. Tre passate con sottrazione dei segnali già letti. Sensibilità misurata sugli stessi
+  file quasi pari a jt9 di WSJT-X: a −17 dB 31 messaggi su 36 contro 32, a −18 dB 14 contro 18; nessun falso su 120
+  periodi di solo rumore.
+- Scheda Decoder con l'FT4: a sinistra i messaggi come in WSJT-X (ora, dB, DT, frequenza, testo; CQ in verde, chiamate
+  al proprio nominativo in rosso), a destra la cascata audio 0–3000 Hz con i periodi segnati e i tasti MONITOR, ERASE,
+  DECODE e SOLO CQ. La trasmissione non c'è.
+- Sorgente SIM: con il decoder FT4 trasmette un QSO e dei CQ di prova.
+
 ## 0.6.9 — 21/12/2026
 
 - Corretto: decoder CW dall'SDR con il ricevitore in USB o LSB. Cercava la nota solo entro ±800 Hz dal cursore,

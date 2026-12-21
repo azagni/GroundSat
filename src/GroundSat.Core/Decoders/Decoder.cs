@@ -13,7 +13,12 @@ namespace GroundSat.Core.Decoders;
 /// <param name="Bytes">Byte della trama, con la FCS.</param>
 /// <param name="Text">Testo leggibile (TNC2 o esadecimale).</param>
 /// <param name="SnrDb">SNR dell'occhio del demodulatore durante la trama (dB).</param>
-public sealed record DecodedFrame(DateTime Utc, bool Ok, string Decoder, byte[] Bytes, string Text, double SnrDb);
+public sealed record DecodedFrame(DateTime Utc, bool Ok, string Decoder, byte[] Bytes, string Text, double SnrDb)
+{
+    /// <summary>FT4: ritardo (s) e frequenza audio (Hz); NaN per gli altri decoder.</summary>
+    public double Dt { get; init; } = double.NaN;
+    public double FreqHz { get; init; } = double.NaN;
+}
 
 /// <summary>Contatori del decoder (aggiornati dal thread dei campioni, letti dall'interfaccia).</summary>
 public sealed class DecoderStats
@@ -83,6 +88,7 @@ public static class DecoderCatalog
     public const string Bpsk1200 = "BPSK 1200";
     public const string Cw = "CW";
     public const string Sstv = "SSTV";
+    public const string Ft4 = "FT4";
     /// <summary>Nome usato nella 0.6.2 e 0.6.3, ancora valido nelle scelte salvate.</summary>
     private const string Bpsk1200Old = "AX.25 BPSK 1200";
 
@@ -90,7 +96,7 @@ public static class DecoderCatalog
     public static string Normalize(string name) => name == Bpsk1200Old ? Bpsk1200 : name;
 
     /// <summary>Decoder realizzati (in ordine di menu).</summary>
-    public static readonly string[] Available = [Ax25Afsk1200, Ax25G3ruh9600, Bpsk1200, Cw, Sstv];
+    public static readonly string[] Available = [Ax25Afsk1200, Ax25G3ruh9600, Bpsk1200, Cw, Sstv, Ft4];
 
     /// <summary>Crea il decoder per il nome (null se non esiste).</summary>
     public static IAudioDecoder? Create(string name, double sampleRate) => Normalize(name) switch
@@ -100,6 +106,7 @@ public static class DecoderCatalog
         Bpsk1200 => new Bpsk1200Decoder(sampleRate),
         Cw => new CwDecoder(sampleRate),
         Sstv => new SstvDecoder(sampleRate),
+        Ft4 => new Ft4Decoder(sampleRate),
         _ => null,
     };
 
@@ -128,6 +135,7 @@ public static class DecoderCatalog
         if (m.Contains("BPSK")) return ("", $"{mode} {baud} bd: decoder in arrivo");
         if (m == "CW") return (Cw, "");
         if (m == "SSTV") return (Sstv, "");
+        if (m == "FT4") return (Ft4, "");
         if (m is "FM" or "FMN" or "USB" or "LSB" or "SSB") return ("", $"{mode}: fonia, nessun decoder");
         return ("", $"{mode}: nessun decoder");
     }
