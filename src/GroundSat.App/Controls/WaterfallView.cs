@@ -41,7 +41,7 @@ public sealed class WaterfallView : Control
     private static readonly IPen Marker = new Pen(new SolidColorBrush(Color.Parse("#ff9500")), 1, new DashStyle([3, 3], 0));
     private static readonly Typeface Font = new("Bahnschrift, Segoe UI");
     private static readonly CultureInfo It = CultureInfo.GetCultureInfo("it-IT");
-    private static readonly uint[] Palette = MakePalette();
+    internal static readonly uint[] Palette = MakePalette();
 
     private readonly ConcurrentQueue<float[]> _queue = new();
     private readonly DispatcherTimer _timer;

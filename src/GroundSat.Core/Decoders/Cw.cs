@@ -32,7 +32,7 @@ public interface IScopeSource
 /// 1,5 s (almeno 14 punti, o 60 caratteri) chiude la riga del registro.</item>
 /// </list>
 /// </summary>
-public sealed class CwDecoder : IAudioDecoder, IIqDecoder, IScopeSource
+public sealed class CwDecoder : IAudioDecoder, IIqDecoder
 {
     private const double Fs2Target = 4000, EnvRate = 500, LpHz = 40;
     private const double AudioCenter = 900, AudioSearch = 500, TrackHz = 40;
@@ -81,8 +81,18 @@ public sealed class CwDecoder : IAudioDecoder, IIqDecoder, IScopeSource
     private double _lineSnr;
     private int _lineSnrN;
 
-    private readonly float[] _scope = new float[2048];
+    // per il pannello: inviluppo e spettrogramma sullo stesso segnale ritardato, una colonna ogni ScopePerColumn campioni
+    private const int MonitorFft = 256, MonitorKeep = 1024;
+    /// <summary>Campioni dell'inviluppo per ogni colonna dello spettrogramma (20 ms).</summary>
+    public const int ScopePerColumn = 10;
+    private readonly float[] _scope = new float[16384];
     private int _spos;
+    private readonly Fft _mfft = new(MonitorFft);
+    private readonly Complex[] _mring = new Complex[MonitorFft], _mbuf = new Complex[MonitorFft];
+    private readonly float[]?[] _cols = new float[]?[MonitorKeep];
+    private readonly Lock _msync = new();
+    private int _mpos, _colDiv, _colCount, _colSpos;
+    private double _mfloor = double.NaN;
 
     public string Name { get; }
     public double SampleRate => _fs;
@@ -119,6 +129,8 @@ public sealed class CwDecoder : IAudioDecoder, IIqDecoder, IScopeSource
         Array.Clear(_ring);
         Array.Clear(_avg);
         _rfill = 0;
+        lock (_msync) Array.Clear(_cols);                 // le colonne vecchie hanno un'altra scala
+        _mfloor = double.NaN;
     }
     /// <summary>
     /// Testo della riga in corso, non ancora nel registro, con in coda i punti e le linee della lettera che
@@ -212,16 +224,26 @@ public sealed class CwDecoder : IAudioDecoder, IIqDecoder, IScopeSource
                 _sinceFft = 0;
                 FindTone();
             }
-            if (double.IsNaN(_toneHz) || _rfill < FftN) continue;
-
-            _ph -= 2 * Math.PI * _toneHz / _fs2;
-            if (_ph < -Math.PI) _ph += 2 * Math.PI;
-            float c = (float)Math.Cos(_ph), s = (float)Math.Sin(_ph);
-            _hi[_lpos] = _hi[_lpos + n] = zi * c - zq * s;
-            _hq[_lpos] = _hq[_lpos + n] = zi * s + zq * c;
-            if (++_lpos == n) _lpos = 0;
+            bool full = _rfill >= FftN, tone = full && !double.IsNaN(_toneHz);
+            _mring[_mpos] = old;
+            _mpos = (_mpos + 1) & (MonitorFft - 1);
+            if (tone)
+            {
+                _ph -= 2 * Math.PI * _toneHz / _fs2;
+                if (_ph < -Math.PI) _ph += 2 * Math.PI;
+                float c = (float)Math.Cos(_ph), s = (float)Math.Sin(_ph);
+                _hi[_lpos] = _hi[_lpos + n] = zi * c - zq * s;
+                _hq[_lpos] = _hq[_lpos + n] = zi * s + zq * c;
+                if (++_lpos == n) _lpos = 0;
+            }
             if (++_envCount < _envDiv) continue;
             _envCount = 0;
+            if (full && ++_colDiv >= ScopePerColumn)
+            {
+                _colDiv = 0;
+                Column();
+            }
+            if (!tone) { Trace(-0.5); continue; }           // il tempo scorre anche senza nota
             float i = System.Numerics.Tensors.TensorPrimitives.Dot(taps, new ReadOnlySpan<float>(_hi, _lpos, n));
             float q = System.Numerics.Tensors.TensorPrimitives.Dot(taps, new ReadOnlySpan<float>(_hq, _lpos, n));
             Envelope(Math.Sqrt(i * i + q * q));
@@ -291,6 +313,7 @@ public sealed class CwDecoder : IAudioDecoder, IIqDecoder, IScopeSource
         {
             _warm++;
             _noise = double.IsNaN(_noise) || _warm < EnvHz * 0.05 ? e : _noise + (e - _noise) / _warm;
+            Trace(-0.5);
             return;
         }
         if (double.IsNaN(_sig))
@@ -299,8 +322,7 @@ public sealed class CwDecoder : IAudioDecoder, IIqDecoder, IScopeSource
             _noise += (e - _noise) * (e < _noise ? kFast * 0.2 : kSlow);
             if (e < 4 * _noise)
             {
-                _scope[_spos] = (float)(e / Math.Max(_noise, 1e-12) / 4 - 0.5);
-                _spos = (_spos + 1) & (_scope.Length - 1);
+                Trace(e / Math.Max(_noise, 1e-12) / 4 - 0.5);
                 return;
             }
             _sig = e;
@@ -316,8 +338,7 @@ public sealed class CwDecoder : IAudioDecoder, IIqDecoder, IScopeSource
             _noise += (e - _noise) * (e < _noise ? kFast * 0.2 : kSlow);
             _sig += (e - _sig) * kSlow * 0.1;
         }
-        _scope[_spos] = (float)((e - thr) / Math.Max(_sig - _noise, 1e-12));
-        _spos = (_spos + 1) & (_scope.Length - 1);
+        Trace((e - thr) / Math.Max(_sig - _noise, 1e-12));
 
         bool raw = _state ? e > thr - hyst : e > thr + hyst;
         if (Spread() < 2.5) raw = false;                          // tono troppo debole: si tace
@@ -483,12 +504,75 @@ public sealed class CwDecoder : IAudioDecoder, IIqDecoder, IScopeSource
         return sb.ToString();
     }
 
-    public float[] Scope()
+    // ---- pannello: inviluppo e spettrogramma
+
+    private void Trace(double v)
     {
-        int n = _scope.Length;
-        var o = new float[n];
-        for (int i = 0; i < n; i++) o[i] = _scope[(_spos + i) & (n - 1)];
-        return o;
+        _scope[_spos] = (float)v;
+        _spos = (_spos + 1) & (_scope.Length - 1);
+    }
+
+    /// <summary>
+    /// Una colonna: FFT degli ultimi 64 ms del segnale ritardato (righe di 15,6 Hz) nel campo di ricerca, in dB sopra
+    /// il rumore (mediana, seguita lentamente).
+    /// </summary>
+    private void Column()
+    {
+        for (int k = 0; k < MonitorFft; k++)
+            _mbuf[k] = _mring[(_mpos + k) & (MonitorFft - 1)] * (0.5 - 0.5 * Math.Cos(2 * Math.PI * (k + 0.5) / MonitorFft));
+        _mfft.Transform(_mbuf);
+        int half = (int)Math.Round((_audio ? AudioSearch : _iqSearch) / (_fs2 / MonitorFft));
+        var col = new float[2 * half + 1];
+        for (int k = -half; k <= half; k++)
+        {
+            var z = _mbuf[(k + MonitorFft) & (MonitorFft - 1)];
+            col[k + half] = (float)(10 * Math.Log10(z.Real * z.Real + z.Imaginary * z.Imaginary + 1e-20));
+        }
+        var sorted = (float[])col.Clone();
+        Array.Sort(sorted);
+        double med = sorted[half];
+        _mfloor = double.IsNaN(_mfloor) || Math.Abs(med - _mfloor) > 15 ? med : _mfloor + 0.04 * (med - _mfloor);
+        for (int k = 0; k < col.Length; k++) col[k] -= (float)_mfloor;
+        lock (_msync)
+        {
+            _cols[_colCount++ & (MonitorKeep - 1)] = col;
+            _colSpos = _spos;
+        }
+    }
+
+    /// <summary>Colonne prodotte finora: cambia quando c'è da ridisegnare.</summary>
+    public int MonitorCount => Volatile.Read(ref _colCount);
+
+    /// <summary>Campo di ricerca della nota (Hz), con lo stesso zero di <see cref="ToneHz"/>.</summary>
+    public (double Lo, double Hi) SearchRange => _audio ? (AudioCenter - AudioSearch, AudioCenter + AudioSearch)
+                                                        : (_iqCenter - _iqSearch, _iqCenter + _iqSearch);
+    /// <summary>
+    /// Nota che si sente per una frequenza di <see cref="ToneHz"/> o <see cref="SearchRange"/>: in CW lo scostamento dal
+    /// cursore più i 700 Hz del BFO, in USB lo scostamento, in LSB il suo opposto; dall'audio è già la nota.
+    /// </summary>
+    public double HeardHz(double hz) => _audio || _iqCenter > 0 ? hz : _iqCenter < 0 ? -hz : hz + Demodulator.CwPitchHz;
+
+    /// <summary>Ingresso audio (nota assoluta) invece dell'SDR (nota rispetto al cursore).</summary>
+    public bool AudioInput => _audio;
+
+    /// <summary>Tono sul rumore nel filtro del decoder, in questo momento (dB); NaN senza nota.</summary>
+    public double SnrDb => double.IsNaN(_toneHz) || double.IsNaN(_sig) ? double.NaN : 20 * Math.Log10(Math.Max(Spread(), 1e-3));
+
+    /// <summary>
+    /// Ultime <paramref name="n"/> colonne (dB sul rumore, dalla frequenza più bassa del campo alla più alta; null dove
+    /// non ce n'è) e i campioni dell'inviluppo negli stessi istanti, <see cref="ScopePerColumn"/> per colonna.
+    /// </summary>
+    public (float[]?[] Columns, float[] Scope) Monitor(int n)
+    {
+        n = Math.Clamp(n, 1, MonitorKeep);
+        var cols = new float[]?[n];
+        var sc = new float[n * ScopePerColumn];
+        lock (_msync)
+        {
+            for (int i = 0; i < n; i++) cols[i] = _colCount - n + i is >= 0 and var c ? _cols[c & (MonitorKeep - 1)] : null;
+            for (int i = 0; i < sc.Length; i++) sc[i] = _scope[(_colSpos - sc.Length + i) & (_scope.Length - 1)];
+        }
+        return (cols, sc);
     }
 }
 

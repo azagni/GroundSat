@@ -217,6 +217,32 @@ public class CwTests(ITestOutputHelper log)
         // a 10 dB la prima lettera può sbagliare (pochi casi su 100, in qualunque punto della banda)
         Assert.InRange(Levenshtein(Text(got), Beacon), 0, 1);
         Assert.InRange(dec.LastToneHz, df - 3, df + 3);
+        double heard = mode == DemodMode.Cw ? df + Demodulator.CwPitchHz : Math.Abs(df);     // come il demodulatore
+        Assert.InRange(dec.HeardHz(dec.LastToneHz), heard - 3, heard + 3);
+    }
+
+    /// <summary>Pannello: la cascata e l'onda quadra sono in fase, e la riga più forte sta alla frequenza della nota.</summary>
+    [Fact]
+    public void Monitor_AlignedWithScope()
+    {
+        var (_, dec) = Decode(Audio(Beacon, 12, 700, 25, 3)[..(48000 * 9)]);
+        var (cols, scope) = dec.Monitor(250);
+        var (lo, hi) = dec.SearchRange;
+        Assert.Equal((400, 1400), (lo, hi));
+        Assert.Equal(250 * CwDecoder.ScopePerColumn, scope.Length);
+        int agree = 0, on = 0;
+        for (int i = 0; i < cols.Length; i++)
+        {
+            var c = cols[i]!;
+            int peak = Array.IndexOf(c, c.Max());
+            bool tone = c[peak] > 18, key = scope[i * CwDecoder.ScopePerColumn + CwDecoder.ScopePerColumn - 1] > 0;
+            if (tone == key) agree++;
+            if (!key) continue;
+            on++;
+            Assert.InRange(lo + (hi - lo) * peak / (c.Length - 1), 680, 720);
+        }
+        Assert.InRange(on, 60, 190);
+        Assert.True(agree > 220, $"concordi {agree} su 250");
     }
 
     [Fact(Skip = "misura: si lancia a mano")]

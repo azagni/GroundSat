@@ -8,7 +8,7 @@
 
 <p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e decodifica dei pacchetti in un'unica finestra</p>
 
-<p class="cop-ver">Versione 0.8.2 · dicembre 2026</p>
+<p class="cop-ver">Versione 0.8.3 · dicembre 2026</p>
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
@@ -525,9 +525,8 @@ richiesta di risposta (P nei comandi, F nelle risposte); poi `SABM`, `UA`, `DISC
 altri tipi di AX.25. Il contenuto compare come testo se è quasi tutto stampabile, altrimenti in esadecimale.
 
 **Segnale.** Il diagramma a occhio mostra due periodi di bit con l'istante di decisione al centro:
-verde con il clock agganciato, grigio mentre cerca il sincronismo. Con il decoder CW al posto
-dell'occhio c'è un oscilloscopio: l'inviluppo della nota negli ultimi 4 s, con la soglia sulla linea
-orizzontale. Sotto: stato del sincronismo,
+verde con il clock agganciato, grigio mentre cerca il sincronismo. Con il decoder CW il
+riquadro è diverso (vedi *Pannello CW*). Sotto: stato del sincronismo,
 livello d'ingresso e SNR dell'ultimo pacchetto, misurato all'occhio del decisore. Con un segnale
 pulito l'SNR arriva a circa 20 dB in AFSK 1200 e in BPSK 1200, e a 13–15 dB in G3RUH 9600: è il limite del
 demodulatore, non del segnale. Sotto ancora è scomposto
@@ -651,6 +650,23 @@ Il decoder cerca i segnali nello spettro medio del periodo e con i quattro sincr
 ricomincia, fino a tre volte. A −16 dB legge 35 messaggi su 36, a −17 dB 31, a −18 dB 14 (jt9 di WSJT-X sugli stessi file:
 36, 32, 18).
 
+**Pannello CW.** A sinistra **tutto il testo di seguito**, senza ora, OK e dB, con in coda in verde quello che sta arrivando
+(punti e linee della lettera ancora incompleta compresi): scorre da solo finché si è in fondo, e si può selezionare e copiare.
+
+![Pannello del decoder CW](img/pannello-cw.png)
+
+A destra, sullo stesso asse dei tempi (circa 5 s, il più recente a destra), così ogni punto e ogni linea sta sotto la sua onda:
+
+- sopra, l'**onda quadra**: l'inviluppo della nota con la soglia tratteggiata; verde quando la nota è agganciata, grigia
+  mentre il decoder cerca;
+- sotto, la **cascata a scorrimento orizzontale** della banda in cui il decoder cerca la nota. La scala è la
+  **nota che si sente**: in CW 700 Hz con il segnale esattamente sul cursore (linea arancio tratteggiata), ±800 Hz attorno;
+  in USB e LSB da −300 a 2700 Hz, con il cursore a zero. Con la scheda audio da 400 a 1400 Hz. Il triangolo arancio a destra è la nota seguita. Un segnale che non si
+  vede qui è fuori dalla portata del decoder: spostare il cursore (con la rotella, §13).
+
+Di fianco **Velocità**, **Nota** (quella che si sente), **SNR** (tono sul rumore nel filtro di 80 Hz) e **Livello** d'ingresso, aggiornati di
+continuo; quando la nota manca restano gli ultimi valori, in grigio.
+
 **Come funziona il decoder CW.** Il segnale scende in banda base a circa 4000 campioni/s: dall'SDR il
 canale complesso, con la nota cercata **dove la si ascolta** secondo il modo scelto per l'SDR (USB: da
 300 Hz sotto a 2700 Hz sopra il cursore; LSB: il contrario; CW e FM: entro ±800 Hz), dalla scheda audio la nota della radio
@@ -665,13 +681,7 @@ in punti e linee, e il punto stimato si media con le pause dentro le lettere (il
 primi e allunga le seconde della stessa quantità); provato da 12 a 40 wpm e con tempi irregolari del
 ±20 %, come un tasto a mano. Una pausa di 1,5 s (o 60 caratteri) chiude la riga del registro, che si
 ridecodifica tutta con la velocità stimata alla fine: anche le prime lettere, lette quando la velocità
-non era ancora nota, escono giuste. Mentre la riga arriva, il riquadro a destra diventa **IN RICEZIONE**, con **Velocità** e
-**Nota** (la distanza dal cursore: in USB è la nota che si ascolta), e mostra
-il testo lettera per lettera (aggiornato ogni 0,1 s), con in coda i punti e le linee della lettera
-ancora incompleta (`CQ CQ DE GSSIM TLM 73 ·−−−−`); chiusa la riga diventa **ULTIMA RIGA**, con in più l'**SNR**. A
-sinistra, al posto del registro a righe, c'è **tutto il testo di seguito**, senza ora, OK e dB, con in coda in
-verde quello che sta arrivando: scorre da solo finché si è in fondo, e si può selezionare e copiare. Il
-registro su disco resta riga per riga, con ora, SNR e velocità (`[20 wpm]`);
+non era ancora nota, escono giuste. Il registro su disco resta riga per riga, con ora, SNR e velocità (`[20 wpm]`);
 `*` è un carattere non riconosciuto; i segnali di servizio senza carattere proprio compaiono come
 `<SK>`, `<HH>`, `<SN>` (AR è `+`, BT è `=`, KN è `(`). Sensibilità misurata a 20 wpm: 5 % di caratteri
 sbagliati con 4 dB di SNR in 500 Hz (circa −3 dB in 2,5 kHz), sotto l'1 % da 6 dB. Una riga si scarta
@@ -901,7 +911,7 @@ Al primo avvio senza copia propria dei trasmettitori, GroundSat usa quella di Sk
 | Decoder: «Auto · nessuno» | per il modo del trasmettitore non c'è ancora un decoder integrato: sceglierne uno a mano o usare un programma esterno |
 | G3RUH 9600 dalla scheda audio: nessun pacchetto | serve l'uscita dati 9600 della radio (discriminatore senza deenfasi), non quella dell'altoparlante; la radio in FM larga |
 | SSTV: nessuna immagine | in Auto serve il VIS all'inizio: per un'immagine presa a metà scegliere il modo a mano (Modo › PD120 per la ISS); dalla scheda audio la radio in FM con l'audio non filtrato (niente filtri stretti o deenfasi esagerata) |
-| CW dall'SDR: niente testo | nella cascata il segnale deve cadere nella zona ascoltata: in USB da 300 Hz sotto a 2700 Hz sopra il cursore, in CW entro 800 Hz. Finché non c'è una nota il riquadro SEGNALE resta piatto e «in cerca» |
+| CW dall'SDR: niente testo | nella cascata il segnale deve cadere nella zona ascoltata: in USB da 300 Hz sotto a 2700 Hz sopra il cursore, in CW entro 800 Hz. La cascata del pannello CW (§14) mostra proprio quella zona; finché non c'è una nota l'onda quadra resta piatta e grigia |
 | FT4: nessun messaggio | orologio del PC (entro mezzo secondo), modo USB con il cursore sotto i segnali, traccia visibile nella cascata a destra; dalla scheda audio la radio in USB con filtro largo |
 | FT4: ENABLE TX non resta acceso | sopra la cascata compare il motivo per 8 secondi (uscita audio non scelta, CAT spento, nessun uplink, satellite sotto l'orizzonte…) |
 | FT4: la porta del PTT è occupata | RTS e DTR vogliono una porta diversa da quella del CAT, non usata da altri programmi |

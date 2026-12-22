@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.3 — 22/12/2026
+
+- **Pannello CW**: sotto l'onda quadra una cascata a scorrimento orizzontale della banda in cui il decoder cerca la nota, sullo
+  stesso asse dei tempi, con la scala nella nota che si sente (in CW 700 Hz sul cursore). Velocità, nota, SNR e livello compatti a destra e aggiornati di continuo; tolti «sincronismo» e il
+  testo decodificato, già nel riquadro grande.
+- Primo CW vero letto dall'Airspy R2: il beacon IQ2MI/B a 144,414 MHz, con la telemetria.
+
 ## 0.8.2 — 22/12/2026
 
 - **Sintonia fine con la rotella** sulla cascata SDR o sulla frequenza: 10 Hz (FM 1 kHz), Maiusc ×10, Ctrl ×100. Con un

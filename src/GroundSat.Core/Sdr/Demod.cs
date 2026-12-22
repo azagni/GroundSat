@@ -31,6 +31,8 @@ public sealed class Demodulator
     private DemodMode _mode;
     private volatile int _pendingMode = -1;
 
+    /// <summary>CW: nota che si sente con il segnale esattamente sul cursore.</summary>
+    public const double CwPitchHz = 700;
     // BFO del CW
     private double _bfoPhase;
     // FM
@@ -69,7 +71,7 @@ public sealed class Demodulator
         {
             DemodMode.Usb => (1500.0, 1200.0),
             DemodMode.Lsb => (-1500.0, 1200.0),
-            DemodMode.Cw => (700.0, 250.0),
+            DemodMode.Cw => (CwPitchHz, 250.0),
             _ => (0.0, 8000.0),
         };
         var lp = Decimator.LowPass(Taps, half / _fsIn);

@@ -434,6 +434,30 @@
                                 IsCheckedChanged="OnFtCqOnly" ToolTip.Tip="Mostra solo i CQ e le chiamate al proprio nominativo" />
                 </UniformGrid>
               </Grid>
+              <!-- CW: onda quadra e cascata orizzontale sullo stesso asse dei tempi, a destra i parametri -->
+              <Grid x:Name="CwPanel" IsVisible="False" RowDefinitions="Auto,6,*" ColumnDefinitions="*,12,76">
+                <TextBlock Classes="title" Text="SEGNALE" />
+                <c:CwView x:Name="CwScope" Grid.Row="2"
+                          ToolTip.Tip="Sopra: l'inviluppo della nota, con la soglia tratteggiata (verde: nota agganciata). Sotto: la cascata della banda in cui il decoder cerca la nota, negli stessi istanti; la scala è la nota che si sente, la linea arancio il cursore dell'SDR. Il triangolo arancio è la nota seguita" />
+                <StackPanel Grid.Row="2" Grid.Column="2" Spacing="8">
+                  <StackPanel Spacing="1">
+                    <TextBlock Classes="label small" Text="Velocità" />
+                    <TextBlock x:Name="CwWpm" Classes="pk" />
+                  </StackPanel>
+                  <StackPanel Spacing="1" ToolTip.Tip="Frequenza della nota che si sente. In CW dall'SDR è 700 Hz con il segnale esattamente sul cursore">
+                    <TextBlock Classes="label small" Text="Nota" />
+                    <TextBlock x:Name="CwNote" Classes="pk" />
+                  </StackPanel>
+                  <StackPanel Spacing="1" ToolTip.Tip="Tono sul rumore nel filtro del decoder (80 Hz)">
+                    <TextBlock Classes="label small" Text="SNR" />
+                    <TextBlock x:Name="CwSnr" Classes="pk" />
+                  </StackPanel>
+                  <StackPanel Spacing="1" ToolTip.Tip="Livello all'ingresso del decoder">
+                    <TextBlock Classes="label small" Text="Livello" />
+                    <TextBlock x:Name="CwLevel" Classes="pk" />
+                  </StackPanel>
+                </StackPanel>
+              </Grid>
               <Grid x:Name="SignalPanel" RowDefinitions="Auto,6,92,10,1,8,Auto,6,*">
                 <TextBlock Classes="title" Text="SEGNALE" />
                 <Grid Grid.Row="2" ColumnDefinitions="*,12,124">

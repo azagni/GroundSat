@@ -43,7 +43,7 @@ public partial class MainWindow
     private int _decGood, _decBadBase;
     private double _decLastSnr = double.NaN;
     private DecodedFrame? _decLastFrame;
-    private bool _pkLive;                                   // il riquadro mostra il testo CW in arrivo
+    private bool _pkLive;                                   // il riquadro mostra l'immagine SSTV in arrivo
     // SSTV: immagine a video, versione già copiata, file salvati
     private Avalonia.Media.Imaging.WriteableBitmap? _sstvBmp;
     private SstvImage? _sstvShown;
@@ -56,7 +56,6 @@ public partial class MainWindow
     private readonly List<PacketRow> _allPackets = [];                     // tutti, di tutti i decoder di questa sessione
     private string _logDecoder = "";
     private List<string> _galleryFiles = [];
-    private readonly Dictionary<DecodedFrame, double> _cwTones = [];       // nota di ogni riga CW
 
     private static string PacketFolder => Path.Combine(AppSettings.Folder, "pacchetti");
 
@@ -70,7 +69,7 @@ public partial class MainWindow
         {
             FtTxTick();
             if (!DecoderBody.IsVisible) return;
-            if (_dec is CwDecoder cw) ShowLiveText(cw);
+            ShowCwSignal();
             ShowCwText();
             ShowSstv(_dec as SstvDecoder);
             FtTick();
@@ -338,36 +337,30 @@ public partial class MainWindow
         _decLastSnr = f.SnrDb;
         _decLastFrame = f;
         _pkLive = false;
-        if (_dec is CwDecoder { LastToneHz: var tone } && f.Decoder == DecoderCatalog.Cw) _cwTones[f] = tone;
         ShowLastPacket(f);
         SavePacket(f);
         ShowDecoderState();
     }
 
-    /// <summary>
-    /// CW: il testo della riga che sta arrivando, lettera per lettera, al posto dell'ultimo pacchetto
-    /// («IN RICEZIONE»); finita la riga torna l'ultimo pacchetto, cioè la riga appena chiusa.
-    /// </summary>
-    private void ShowLiveText(CwDecoder cw)
+    /// <summary>CW: velocità, nota, SNR e livello del momento; senza nota restano gli ultimi, in grigio.</summary>
+    private void ShowCwSignal()
     {
-        string t = cw.Pending;
-        if (t.Length == 0)
+        if (!CwPanel.IsVisible) return;
+        var cw = _dec as CwDecoder;
+        CwScope.Source = cw;
+        bool on = cw is { Stats.Locked: true };
+        foreach (var t in new[] { CwWpm, CwNote, CwSnr }) t.Foreground = on ? Palette.Green : Palette.Dim;
+        bool any = cw is not null && double.IsFinite(cw.LastToneHz);
+        CwNote.Text = !any ? "—" : $"{cw!.HeardHz(cw.LastToneHz):0} Hz";
+        if (!any) CwWpm.Text = CwSnr.Text = "—";
+        else if (on)
         {
-            if (!_pkLive) return;
-            _pkLive = false;
-            if (_decLastFrame is { } f) ShowLastPacket(f);
-            else ShowNoPacket(DecoderCatalog.Cw);
-            return;
+            CwWpm.Text = $"{cw!.Wpm:0} wpm";
+            CwSnr.Text = double.IsFinite(cw.SnrDb) ? $"{cw.SnrDb:0} dB" : "—";
         }
-        _pkLive = true;
-        PkTitle.Text = "IN RICEZIONE";
-        PkLabels(DecoderCatalog.Cw);
-        PkFrom.Text = $"{cw.Wpm:0} wpm";
-        PkTo.Text = CwTone(cw.LastToneHz);
-        PkTime.Text = (_set.UseLocalTime ? DateTime.Now : DateTime.UtcNow).ToString("HH:mm:ss");
-        PkLen.Text = "";
-        PkInfo.Text = t.Length > 120 ? "…" + t[^119..] : t;            // la coda, quella che sta arrivando
-        ToolTip.SetTip(PkInfo, null);
+        float lv = cw?.Stats.Level ?? 0;
+        CwLevel.Text = lv > 0 ? $"{20 * Math.Log10(lv):0} dB" : "—";
+        CwLevel.Foreground = lv > 0 ? Palette.Green : Palette.Dim;
     }
 
     /// <summary>
@@ -461,7 +454,7 @@ public partial class MainWindow
 
     /// <summary>
     /// CW: tutto il testo della sessione di seguito, senza ora, esito e SNR riga per riga (restano nel registro su
-    /// disco e, per l'ultima, nel riquadro a destra); in coda, in verde, quello che sta arrivando. Scorre da solo
+    /// disco); in coda, in verde, quello che sta arrivando. Scorre da solo
     /// finché si è in fondo: tornando indietro a leggere resta fermo.
     /// </summary>
     private void ShowCwText()
@@ -705,19 +698,15 @@ public partial class MainWindow
     /// <summary>Etichette del riquadro: AX.25 (Da, A · via, Byte) o SSTV (Modo, Righe, SNR video).</summary>
     private void PkLabels(string decoder)
     {
-        bool sstv = decoder == DecoderCatalog.Sstv, cw = decoder == DecoderCatalog.Cw;
-        PkFromLabel.Text = sstv ? "Modo" : cw ? "Velocità" : "Da";
-        PkToLabel.Text = sstv ? "Righe" : cw ? "Nota" : "A · via";
-        PkLenLabel.Text = sstv || cw ? "SNR" : "Byte";
-        ToolTip.SetTip(PkToLabel, cw ? "Dall'SDR: distanza della nota dal cursore (in USB è la nota che si ascolta). Dalla radio: frequenza audio della nota" : null);
-        ToolTip.SetTip(PkLenLabel, sstv ? "SNR video: escursione nero-bianco (800 Hz) sul rumore di frequenza nei sincronismi"
-                                 : cw ? "Tono sul rumore nel filtro del decoder (80 Hz)" : null);
+        bool sstv = decoder == DecoderCatalog.Sstv;
+        PkFromLabel.Text = sstv ? "Modo" : "Da";
+        PkToLabel.Text = sstv ? "Righe" : "A · via";
+        PkLenLabel.Text = sstv ? "SNR" : "Byte";
+        ToolTip.SetTip(PkLenLabel, sstv ? "SNR video: escursione nero-bianco (800 Hz) sul rumore di frequenza nei sincronismi" : null);
     }
 
-    private static string CwTone(double hz) => double.IsFinite(hz) ? $"{Signed(hz, 0)} Hz" : "—";
-
     private static string PkTitleFor(string decoder) =>
-        decoder == DecoderCatalog.Sstv ? "ULTIMA IMMAGINE" : decoder == DecoderCatalog.Cw ? "ULTIMA RIGA" : "ULTIMO PACCHETTO";
+        decoder == DecoderCatalog.Sstv ? "ULTIMA IMMAGINE" : "ULTIMO PACCHETTO";
 
     /// <summary>Riquadro senza ancora nulla di ricevuto dal decoder in uso.</summary>
     private void ShowNoPacket(string decoder)
@@ -755,15 +744,6 @@ public partial class MainWindow
             PkLen.Text = double.IsFinite(f.SnrDb) ? $"{f.SnrDb:0} dB" : "—";
             PkInfo.Text = e > 0 ? f.Text[(e + 1)..].Trim() : f.Text;
         }
-        else if (f.Decoder == DecoderCatalog.Cw)
-        {
-            // testo: "[20 wpm] CQ CQ DE …"
-            int e = f.Text.IndexOf(']');
-            PkFrom.Text = f.Text.StartsWith('[') && e > 1 ? f.Text[1..e] : "—";
-            PkTo.Text = CwTone(_cwTones.GetValueOrDefault(f, double.NaN));
-            PkLen.Text = double.IsFinite(f.SnrDb) ? $"{f.SnrDb:0} dB" : "—";
-            PkInfo.Text = e > 0 ? f.Text[(e + 1)..].Trim() : f.Text;
-        }
         else if (Ax25.TryParse(body, out var src, out var dst, out var path, out _, out _, out _))
         {
             PkFrom.Text = src;
@@ -778,7 +758,6 @@ public partial class MainWindow
         }
         ToolTip.SetTip(PkInfo, f.Decoder == DecoderCatalog.Sstv
             ? f.Text + (_sstvFiles.TryGetValue(f, out var file) ? "\n" + file : "")
-            : f.Decoder == DecoderCatalog.Cw ? f.Text
             : f.Text + "\n" + Ax25.Hex(f.Bytes));
     }
 
@@ -874,7 +853,8 @@ public partial class MainWindow
                   + $".\nPeriodi di 7,5 s: l'orologio del PC deve essere giusto entro mezzo secondo.\nI messaggi compaiono qui e si registrano in {PacketFolder}.";
         DecoderEmpty.Text = msg;
         FtPanel.IsVisible = ft4;
-        SignalPanel.IsVisible = !ft4;
+        CwPanel.IsVisible = name == DecoderCatalog.Cw && ext < 0;
+        SignalPanel.IsVisible = !ft4 && !CwPanel.IsVisible;
         FtBox.IsVisible = ft4 && _ftRows.Count > 0;
         bool wasUpdating = _decUpdating;
         _decUpdating = true;
@@ -916,8 +896,8 @@ public partial class MainWindow
             float lv = _dec.Stats.Level;
             DecLevel.Text = lv > 0 ? $"livello {20 * Math.Log10(lv):0} dB" : "nessun segnale";
             bool img = _dec is SstvDecoder;
-            DecSnr.Text = double.IsFinite(_decLastSnr) ? $"SNR {(img ? "ultima immagine" : _dec is CwDecoder ? "ultima riga" : "ultimo pacchetto")} {_decLastSnr:0} dB"
-                        : img ? "nessuna immagine" : _dec is CwDecoder ? "nessuna riga" : "nessun pacchetto";
+            DecSnr.Text = double.IsFinite(_decLastSnr) ? $"SNR {(img ? "ultima immagine" : "ultimo pacchetto")} {_decLastSnr:0} dB"
+                        : img ? "nessuna immagine" : "nessun pacchetto";
             if (_dec is IEyeSource a)
             {
                 var (v, p) = a.Eye();
