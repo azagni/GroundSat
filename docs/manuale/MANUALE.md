@@ -16,6 +16,8 @@
 
 </div>
 
+## Che cos'è GroundSat
+
 GroundSat è un programma di inseguimento satellitare per radioamatori che riunisce in
 un'unica finestra il tracking delle orbite, il calcolo dei passaggi, la correzione Doppler con il
 comando CAT della radio, il comando del rotore, la ricezione con un SDR e la
