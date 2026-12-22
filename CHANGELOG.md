@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8.5 — 22/12/2026
+
+- **DRIFT**, nella scheda Passaggi: a destra della tabella il grafico della curva Doppler del passaggio, con la frequenza nominale
+  tratteggiata al centro, i minuti in verticale, un pallino verde all'AOS e uno rosso al LOS. Durante il passaggio un pallino bianco
+  segna il punto attuale. CLOSE lo chiude.
+- Un clic su un passaggio della linea temporale sceglie quel passaggio, non solo il satellite.
+- Elenchi (passaggi, registro del decoder, satelliti): la barra di scorrimento resta sempre visibile.
+- Manuale: titolo alla descrizione iniziale, indice centrato con numeri di pagina e voci cliccabili, segnalibri dei capitoli.
+
 ## 0.8.4 — 22/12/2026
 
 - Cascata SDR: con un beacon, o un altro trasmettitore a frequenza singola, un triangolo giallo sul bordo superiore segna la

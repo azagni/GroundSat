@@ -55,7 +55,7 @@ public sealed class PassTimeline : Control
     private Point _last;
     private bool _dragging;
 
-    public event EventHandler<int>? PassClicked;
+    public event EventHandler<TimelinePass>? PassClicked;
 
     public PassTimeline()
     {
@@ -255,13 +255,13 @@ public sealed class PassTimeline : Control
     {
         if (_press is null) return;
         e.Pointer.Capture(null);
-        if (!_dragging && HitPass(e.GetPosition(this)) is int id) PassClicked?.Invoke(this, id);
+        if (!_dragging && HitPass(e.GetPosition(this)) is { } hit) PassClicked?.Invoke(this, hit);
         _press = null;
         _dragging = false;
     }
 
     /// <summary>Il passaggio sotto il punto: dentro la collina, o vicino all'etichetta, il più alto.</summary>
-    private int? HitPass(Point pos)
+    private TimelinePass? HitPass(Point pos)
     {
         DateTime t = Start + TimeSpan.FromSeconds((pos.X - ScaleW) / PlotW * _span.TotalSeconds);
         TimelinePass? best = null;
@@ -271,6 +271,6 @@ public sealed class PassTimeline : Control
             double el = p.Points.MinBy(q => Math.Abs((q.T - t).TotalSeconds)).El;
             if (pos.Y >= Y(el) - 18 && pos.Y <= Y(0) && (best is null || p.MaxElDeg > best.MaxElDeg)) best = p;
         }
-        return best?.Id;
+        return best;
     }
 }

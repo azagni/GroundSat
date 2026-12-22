@@ -96,7 +96,7 @@ public partial class MainWindow : Window
         Map.SetObserver(_set.Qth, QthLabel());
         Map.SetView(double.IsNaN(_set.MapCenterLon) ? _set.QthLon : _set.MapCenterLon, _set.MapCenterLat, _set.MapZoom, _set.MapFitWorld);
         Map.SatelliteClicked += (_, id) => Select(id);
-        Timeline.PassClicked += (_, id) => Select(id);
+        Timeline.PassClicked += (_, p) => OnTimelinePass(p);
         Map.UserPanned += (_, _) => { if (FollowToggle.IsChecked == true) { FollowToggle.IsChecked = false; _set.MapFollow = false; } };
 
         _catalog.LoadCache();
@@ -245,7 +245,9 @@ public partial class MainWindow : Window
     private void OnPassSelection(object? sender, SelectionChangedEventArgs e)
     {
         if (_updatingLists) return;
-        if (PassList.SelectedItem is PassRow p) Select(p.Pass.Satellite.NoradId);
+        if (PassList.SelectedItem is not PassRow p) return;
+        _driftChosen = p.Pass;
+        Select(p.Pass.Satellite.NoradId);
     }
 
     private void Select(int id)
@@ -321,6 +323,7 @@ public partial class MainWindow : Window
         UpdateRadar(t, selSat, radarObjs, sunLook, (moonLa.AzDeg, moonLa.ElDeg));
         UpdateData(t, selSat, selState);
         UpdatePasses(t);
+        UpdateDrift(t);
     }
 
     private void UpdateClock(DateTime t)

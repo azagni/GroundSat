@@ -227,9 +227,12 @@
               <RadioButton x:Name="TabDecoder" Classes="tab" GroupName="bottom" Content="Decoder" IsCheckedChanged="OnBottomTab" />
               <RadioButton x:Name="TabOther" Classes="tab" GroupName="bottom" Content="Altro" IsCheckedChanged="OnBottomTab" />
             </StackPanel>
-            <Grid x:Name="PassesHead" Grid.Column="2" ColumnDefinitions="*,Auto" VerticalAlignment="Center">
+            <Grid x:Name="PassesHead" Grid.Column="2" ColumnDefinitions="*,Auto,12,Auto" VerticalAlignment="Center">
               <TextBlock Classes="title" Text="PROSSIMI PASSAGGI · PREFERITI · 24 ORE" TextTrimming="CharacterEllipsis" />
-              <TextBlock x:Name="PassesCaption" Grid.Column="1" FontSize="12" Foreground="{StaticResource GsDim}" />
+              <TextBlock x:Name="PassesCaption" Grid.Column="1" FontSize="12" Foreground="{StaticResource GsDim}" VerticalAlignment="Center" />
+              <ToggleButton x:Name="DriftToggle" Grid.Column="3" Classes="pill small" Content="DRIFT" MinWidth="72"
+                            HorizontalContentAlignment="Center" IsCheckedChanged="OnDrift"
+                            ToolTip.Tip="Curva Doppler del passaggio in corso o del prossimo, sulla frequenza del trasmettitore scelto. Un clic nella tabella o sulla linea temporale sceglie un altro passaggio" />
             </Grid>
             <Grid x:Name="DecoderHead" Grid.Column="2" IsVisible="False" VerticalAlignment="Center"
                   ColumnDefinitions="Auto,8,190,14,Auto,8,130,12,Auto,12,*">
@@ -255,18 +258,35 @@
           </Grid>
 
           <!-- Passaggi -->
-          <Grid x:Name="PassesBody" Grid.Row="2" RowDefinitions="Auto,2,*,8,150">
-            <!-- intestazione: stesse colonne delle righe (margine 6 = padding delle righe) -->
-            <Grid Margin="6,0" ColumnDefinitions="176,64,76,76,64,64,120,*">
-              <TextBlock Classes="label small" Text="Satellite" />
-              <TextBlock Grid.Column="1" Classes="label small" Text="Data" />
-              <TextBlock Grid.Column="2" Classes="label small" Text="AOS" />
-              <TextBlock Grid.Column="3" Classes="label small" Text="LOS" />
-              <TextBlock Grid.Column="4" Classes="label small" Text="Durata" />
-              <TextBlock Grid.Column="5" Classes="label small" Text="Max el." />
-              <TextBlock Grid.Column="6" Classes="label small" Text="Az AOS → LOS" />
-              <TextBlock Grid.Column="7" Classes="label small" Text="Stato" />
-            </Grid>
+          <Grid x:Name="PassesBody" Grid.Row="2" RowDefinitions="Auto,2,*,8,150" ColumnDefinitions="*,0" SizeChanged="OnPassesSize">
+            <!-- curva Doppler del passaggio (tasto DRIFT): a destra, a tutta altezza -->
+            <Border x:Name="DriftBox" Grid.Column="1" Grid.RowSpan="5" Classes="well" Margin="12,0,0,0"
+                    Padding="10,6,10,8" IsVisible="False">
+              <Grid RowDefinitions="Auto,4,*,6,Auto">
+                <Grid ColumnDefinitions="*,8,Auto">
+                  <TextBlock x:Name="DriftTitle" Classes="title" TextTrimming="CharacterEllipsis" />
+                  <TextBlock x:Name="DriftInfo" Grid.Column="2" FontSize="12" Foreground="{StaticResource GsDim}" />
+                </Grid>
+                <c:DriftView x:Name="Drift" Grid.Row="2" />
+                <TextBlock x:Name="DriftNone" Grid.Row="2" Classes="label" IsVisible="False" TextAlignment="Center"
+                           HorizontalAlignment="Center" />
+                <Button Grid.Row="4" Classes="pill small" Content="CLOSE" MinWidth="72" HorizontalAlignment="Center"
+                        HorizontalContentAlignment="Center" Click="OnDriftClose" />
+              </Grid>
+            </Border>
+            <!-- intestazione: stesse colonne delle righe (6 px come le righe; con un margine la griglia chiederebbe 12 px in più) -->
+            <Border Padding="6,0" ClipToBounds="True">
+              <Grid ColumnDefinitions="176,64,76,76,64,64,120,*">
+                <TextBlock Classes="label small" Text="Satellite" />
+                <TextBlock Grid.Column="1" Classes="label small" Text="Data" />
+                <TextBlock Grid.Column="2" Classes="label small" Text="AOS" />
+                <TextBlock Grid.Column="3" Classes="label small" Text="LOS" />
+                <TextBlock Grid.Column="4" Classes="label small" Text="Durata" />
+                <TextBlock Grid.Column="5" Classes="label small" Text="Max el." />
+                <TextBlock Grid.Column="6" Classes="label small" Text="Az AOS → LOS" />
+                <TextBlock Grid.Column="7" Classes="label small" Text="Stato" />
+              </Grid>
+            </Border>
             <ListBox x:Name="PassList" Grid.Row="2" Classes="compact" SelectionChanged="OnPassSelection">
               <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="app:PassRow">

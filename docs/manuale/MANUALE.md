@@ -8,7 +8,7 @@
 
 <p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e decodifica dei pacchetti in un'unica finestra</p>
 
-<p class="cop-ver">Versione 0.8.4 · dicembre 2026</p>
+<p class="cop-ver">Versione 0.8.5 · dicembre 2026</p>
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
@@ -239,9 +239,28 @@ sinistra); la linea verticale verde è l'istante attuale (o simulato).
 | Rotella | allarga o stringe l'intervallo di tempo mostrato |
 | Trascinare | scorre nel tempo |
 | Doppio clic | torna ad adesso |
-| Clic su un passaggio | seleziona il satellite |
+| Clic su un passaggio | seleziona il satellite e quel passaggio (per il grafico DRIFT) |
 
 Sono considerati solo i passaggi sopra l'**elevazione minima** (*Impostazioni › Stazione*).
+
+### La curva Doppler: DRIFT
+
+![Curva Doppler di un passaggio](img/pannello-drift.png)
+
+Il tasto **DRIFT** apre a destra della tabella la curva Doppler del passaggio, disposta come una
+cascata: la frequenza in orizzontale, il tempo dall'alto in basso.
+
+| Elemento | Significato |
+|---|---|
+| Linea gialla tratteggiata | frequenza nominale del trasmettitore scelto (nei transponder quella sintonizzata nella banda, o il centro) |
+| Curva verde | frequenza a cui arriva il segnale; in basso lo scostamento in kHz, con una riga più tenue a metà fra due valori |
+| Numeri a sinistra | minuti dall'AOS |
+| Pallino verde, pallino rosso | AOS e LOS, con l'ora |
+| Pallino bianco | il punto attuale, durante il passaggio (anche in tempo simulato) |
+
+Il grafico mostra il passaggio in corso o il prossimo del satellite selezionato; un clic nella tabella
+o sulla linea temporale ne sceglie un altro. Cambiando trasmettitore la curva si aggiorna. Lo chiudono
+**CLOSE** o di nuovo DRIFT. Con la finestra stretta il grafico copre le ultime colonne della tabella.
 
 ---
 

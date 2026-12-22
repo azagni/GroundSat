@@ -342,6 +342,8 @@
     </Style>
 
     <Style Selector="ListBox">
+      <!-- barra di scorrimento sempre intera: di serie dopo qualche secondo si riduce a una lineetta -->
+      <Setter Property="ScrollViewer.AllowAutoHide" Value="False" />
       <Setter Property="Background" Value="Transparent" />
     </Style>
     <Style Selector="ListBoxItem">
