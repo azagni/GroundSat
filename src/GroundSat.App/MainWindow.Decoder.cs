@@ -85,7 +85,7 @@ public partial class MainWindow
         // 4,2 dB in più del nero automatico: la mediana del rumore sta a zero della scala, nel nero
         void FtFloor() => FtWaterfall.FloorOffsetDb = 0.12 * FtWaterfall.RangeDb + (_set.FtFloorDb = Math.Clamp(_set.FtFloorDb, -15, 15));
         FtFloor();
-        FtWaterfall.Wheel += d =>
+        FtWaterfall.Wheel += (d, _) =>
         {
             _set.FtFloorDb -= d;
             FtFloor();
@@ -139,10 +139,13 @@ public partial class MainWindow
 
     // ---- scelta del decoder e dell'ingresso
 
-    private Transmitter? CurrentTx => (TxCombo.SelectedItem as TxItem)?.Tx;
+    /// <summary>Quello che si ascolta: il trasmettitore scelto oppure, con TERRA, la frequenza libera.</summary>
+    private Transmitter? CurrentTx => _set.SdrTerra ? TerraTx : (TxCombo.SelectedItem as TxItem)?.Tx;
 
     private static (string Name, string Why) AutoDecoder(Transmitter? tx) =>
-        tx is null ? ("", "nessun trasmettitore selezionato") : DecoderCatalog.ForMode(tx.Mode, tx.Baud);
+        tx is null ? ("", "nessun trasmettitore selezionato")
+        : tx.Uuid == TerraUuid ? ("", "Con TERRA acceso il decoder si sceglie a mano")
+        : DecoderCatalog.ForMode(tx.Mode, tx.Baud);
 
     /// <summary>Scelta per il trasmettitore: "" automatico, il nome di un decoder, "ext:N" un programma esterno.</summary>
     private string DecoderTag(Transmitter? tx) =>
@@ -784,7 +787,7 @@ public partial class MainWindow
         try
         {
             Directory.CreateDirectory(PacketFolder);
-            string sat = Selected?.Name ?? "";
+            string sat = _set.SdrTerra ? TerraName : Selected?.Name ?? "";
             string data = Convert.ToHexString(f.Bytes);
             if (f.Decoder == DecoderCatalog.Sstv)
             {
@@ -934,7 +937,7 @@ public partial class MainWindow
     /// <summary>All'AOS del satellite seguito, con il decoder acceso, la scheda Decoder; dopo il LOS i Passaggi.</summary>
     private void DecoderAos(int noradId, bool inView)
     {
-        if (_decView is { } v && v.Id == noradId && v.InView != inView && _set.DecoderAutoTab && _decKey.Length > 0)
+        if (!_set.SdrTerra && _decView is { } v && v.Id == noradId && v.InView != inView && _set.DecoderAutoTab && _decKey.Length > 0)
         {
             if (inView) TabDecoder.IsChecked = true;
             else if (TabDecoder.IsChecked == true) TabPasses.IsChecked = true;

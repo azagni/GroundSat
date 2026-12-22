@@ -67,6 +67,7 @@ public partial class MainWindow
         if (Math.Abs(_offset.TotalSeconds) >= 1) return "tempo simulato: premi «Ora»";
         if (_set.FtTxAudio.Length == 0) return "scegli l'uscita audio verso la radio in Impostazioni › Radio";
         if (_set.FtPtt != "Cat") return null;
+        if (_set.SdrTerra) return "TERRA acceso: il CAT tiene la radio sul satellite, non sulla frequenza ascoltata. Spegni TERRA, o usa RTS, DTR o VOX";
         if (_cat is null) return "il PTT è via CAT ma la radio non è attiva: Impostazioni › Radio";
         if (CatToggle.IsChecked != true) return "accendi CAT: senza, la radio non è sulla frequenza del satellite";
         if (!_cat.Connected) return "radio non collegata";
@@ -251,9 +252,10 @@ public partial class MainWindow
         try
         {
             // satellite e frequenze solo se è davvero in vista: altrimenti il QSO è fatto altrove e la frequenza non si sa
-            bool sat = Selected is { } s && s.NoradId != TestSatellite.NoradId && SdrTargetNow() is { InView: true };
+            bool sat = !_set.SdrTerra && Selected is { } s && s.NoradId != TestSatellite.NoradId && SdrTargetNow() is { InView: true };
+            double terraRx = _set.SdrTerra && _set.DecoderInput == "SDR" ? _set.SdrTerraHz : 0;   // di sicuro si sa solo l'ascolto
             Adif.Append(QsoLog, new QsoRecord(q.DxCall, q.DxGrid, q.ReportSent, q.ReportReceived, q.StartUtc, DateTime.UtcNow, q.MyCall, q.MyGrid,
-                                              sat ? _netRig?.TxHz ?? 0 : 0, sat ? _netRig?.RxHz ?? 0 : 0, sat ? Adif.SatName(Selected!.Name) : ""));
+                                              sat ? _netRig?.TxHz ?? 0 : 0, sat ? _netRig?.RxHz ?? 0 : terraRx, sat ? Adif.SatName(Selected!.Name) : ""));
             q.MarkLogged();
             return ", a log";
         }

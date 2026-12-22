@@ -136,6 +136,9 @@ public sealed class AppSettings
     public Dictionary<string, string> SdrModeByTx { get; set; } = [];
     /// <summary>Trasmettitori (uuid) con la cascata senza Doppler: cursore fermo sulla frequenza nominale.</summary>
     public List<string> SdrNoDopplerTx { get; set; } = [];
+    /// <summary>TERRA: l'SDR ascolta <see cref="SdrTerraHz"/>, senza satellite e senza Doppler.</summary>
+    public bool SdrTerra { get; set; }
+    public double SdrTerraHz { get; set; } = 144_300_000;
 
     // vista della mappa, ritrovata alla riapertura
     public double MapCenterLon { get; set; } = double.NaN;

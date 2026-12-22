@@ -23,7 +23,8 @@ namespace GroundSat.App.Controls;
 /// </summary>
 public sealed class WaterfallView : Control
 {
-    private const int Cols = 2048, Rows = 400;
+    /// <summary>Righe FFT conservate e righe che si vogliono sullo schermo, quale che sia l'altezza.</summary>
+    private const int Keep = 1200, Shown = 400;
     private const double ScaleH = 18;
     /// <summary>Fascia sotto la scala per la banda passante del transponder (1 px di stacco sopra e sotto).</summary>
     private const double BandH = 7;
@@ -43,11 +44,20 @@ public sealed class WaterfallView : Control
     private static readonly uint[] Palette = MakePalette();
 
     private readonly ConcurrentQueue<float[]> _queue = new();
-    private readonly WriteableBitmap _bmp = new(new PixelSize(Cols, Rows), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Opaque);
-    private readonly uint[] _line = new uint[Cols];
     private readonly DispatcherTimer _timer;
-    private int _head;            // riga del bitmap con la riga più nuova
-    private int _filled;
+    // storia: livello dei colori 0…255 per colonna, ad anello; _count è il numero d'ordine della prossima riga
+    private readonly byte[][] _hist = new byte[Keep][];
+    private readonly bool[] _mark = new bool[Keep];
+    private long _count;
+    private bool _markNext;
+    // Immagine a pixel dello schermo. Una riga riunisce sempre le stesse _group righe FFT, intere: scritta una volta non
+    // cambia più e scende di un pixel per volta. (Riducendo l'immagine a ogni quadro una linea sottile appariva e spariva.)
+    private uint[] _img = [];
+    private int _pw, _ph, _group = 1;
+    private long _drawn;                         // gruppi già nell'immagine
+    // doppio buffer: si scrive sempre in quello che non è sullo schermo
+    private WriteableBitmap? _front, _back;
+    private bool _dirty;
     private float[] _last = [];
     private double _floor = double.NaN;
 
@@ -81,8 +91,8 @@ public sealed class WaterfallView : Control
     private static readonly IPen TxMarker = new Pen(new SolidColorBrush(Color.Parse("#ff1744")), 2);
 
     public event Action<double>? Tuned;
-    /// <summary>Rotella: +1 verso l'alto, −1 verso il basso.</summary>
-    public event Action<int>? Wheel;
+    /// <summary>Rotella: +1 verso l'alto, −1 verso il basso, con i tasti premuti.</summary>
+    public event Action<int, KeyModifiers>? Wheel;
     /// <summary>Clic con Maiusc o con il tasto destro: frequenza di trasmissione.</summary>
     public event Action<double>? TxTuned;
 
@@ -109,13 +119,10 @@ public sealed class WaterfallView : Control
     public void Clear()
     {
         while (_queue.TryDequeue(out _)) { }
-        using (var fb = _bmp.Lock())
-        {
-            Array.Fill(_line, Palette[0]);
-            for (int y = 0; y < Rows; y++)
-                Marshal.Copy((int[])(object)_line, 0, fb.Address + y * fb.RowBytes, Cols);
-        }
-        _filled = 0;
+        _count = _drawn = 0;
+        _markNext = false;
+        Array.Fill(_img, Palette[0]);
+        _dirty = true;
         _last = [];
         _floor = double.NaN;
         InvalidateVisual();
@@ -137,38 +144,97 @@ public sealed class WaterfallView : Control
         int n = row.Length;
         if (n == 0)
         {
-            Array.Fill(_line, 0xff39ff14u);
-            for (int r = 0; r < 3; r++) StoreLine();               // tre righe: sullo schermo una riga è meno di un pixel
+            _markNext = true;                                      // colora la riga seguente
             return;
         }
+        // una colonna per pixel; con più righe FFT per colonna si tiene il massimo, così le portanti strette non spariscono
+        int cols = _pw > 0 ? _pw : 1024;
+        var v = new float[cols];
+        for (int c = 0; c < cols; c++)
+        {
+            int a = (int)((long)c * n / cols), b = Math.Max(a + 1, (int)((long)(c + 1) * n / cols));
+            float m = row[a];
+            for (int i = a + 1; i < b; i++) if (row[i] > m) m = row[i];
+            v[c] = m;
+        }
         // rumore: 20° percentile della riga, media lenta (il livello non "respira" con i segnali)
-        var tmp = (float[])row.Clone();
+        var tmp = (float[])v.Clone();
         Array.Sort(tmp);
         // audio di una radio: il filtro SSB svuota i bordi e il 20° percentile cadrebbe sul suo fianco; si usa la mediana
-        double p = tmp[AudioScale ? n / 2 : n / 5];
+        double p = tmp[AudioScale ? cols / 2 : cols / 5];
         // salto grande (la radio muta mentre trasmette, volume cambiato): il livello segue subito
         bool jump = double.IsNaN(_floor) || AudioScale && Math.Abs(p - _floor) > 12;
         _floor = jump ? p : 0.97 * _floor + 0.03 * p;
         // il rumore sta sempre al 12% della scala, così con poco contrasto non diventa un tappeto chiaro
         double lo = _floor - 0.12 * RangeDb + FloorOffsetDb, k = (Palette.Length - 1) / RangeDb;
-        for (int c = 0; c < Cols; c++)
-        {
-            // più righe FFT per colonna: si tiene il massimo, così le portanti strette non spariscono
-            int a = (int)((long)c * n / Cols), b = Math.Max(a + 1, (int)((long)(c + 1) * n / Cols));
-            float m = row[a];
-            for (int i = a + 1; i < b; i++) if (row[i] > m) m = row[i];
-            _line[c] = Palette[Math.Clamp((int)((m - lo) * k), 0, Palette.Length - 1)];
-        }
-        StoreLine();
+        var line = new byte[cols];
+        for (int c = 0; c < cols; c++) line[c] = (byte)Math.Clamp((v[c] - lo) * k, 0, Palette.Length - 1);
+        int at = (int)(_count % Keep);
+        (_hist[at], _mark[at]) = (line, _markNext);
+        _markNext = false;
+        _count++;
         _last = row;
+        AddGroups();
     }
 
-    private void StoreLine()
+    /// <summary>Aggiunge in cima all'immagine i gruppi di righe completi, spostando in giù il resto di pixel interi.</summary>
+    private void AddGroups()
     {
-        _head = (_head + Rows - 1) % Rows;
-        using (var fb = _bmp.Lock())
-            Marshal.Copy((int[])(object)_line, 0, fb.Address + _head * fb.RowBytes, Cols);
-        _filled = Math.Min(Rows, _filled + 1);
+        if (_ph == 0) return;
+        long full = _count / _group;
+        int add = (int)Math.Min(full - _drawn, _ph);
+        if (add <= 0) return;
+        if (add < _ph) Array.Copy(_img, 0, _img, add * _pw, (_ph - add) * _pw);
+        for (int r = 0; r < add; r++) DrawGroup(full - 1 - r, r);
+        _drawn = full;
+        _dirty = true;
+    }
+
+    private void DrawGroup(long g, int y)
+    {
+        var dst = _img.AsSpan(y * _pw, _pw);
+        long first = g * _group;
+        if (first < 0 || first < _count - Keep) { dst.Fill(Palette[0]); return; }
+        Span<int> sum = stackalloc int[Math.Min(_pw, 8192)];
+        sum.Clear();
+        bool mark = false;
+        for (long i = first; i < first + _group; i++)
+        {
+            byte[] h = _hist[i % Keep];
+            mark |= _mark[i % Keep];
+            if (h.Length == _pw) for (int c = 0; c < sum.Length; c++) sum[c] += h[c];
+            else for (int c = 0; c < sum.Length; c++) sum[c] += h[(int)((long)c * h.Length / _pw)];
+        }
+        if (mark) { dst.Fill(0xff39ff14u); return; }
+        for (int c = 0; c < sum.Length; c++) dst[c] = Palette[sum[c] / _group];
+    }
+
+    /// <summary>Immagine della misura giusta in pixel dello schermo; se cambia si ricompone dalla storia.</summary>
+    private void SizeImage(int pw, int ph)
+    {
+        if (pw == _pw && ph == _ph) return;
+        (_pw, _ph) = (pw, ph);
+        _group = Math.Max(1, (int)Math.Round(Shown / (double)ph));
+        _img = new uint[pw * ph];
+        _drawn = _count / _group;
+        for (int r = 0; r < ph; r++) DrawGroup(_drawn - 1 - r, r);
+        _front?.Dispose();
+        _back?.Dispose();
+        _front = _back = null;
+        _dirty = true;
+    }
+
+    /// <summary>Copia l'immagine nel buffer nascosto e scambia i due.</summary>
+    private WriteableBitmap Present()
+    {
+        if (!_dirty && _front is not null) return _front;
+        var b = _back ?? new WriteableBitmap(new PixelSize(_pw, _ph), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Opaque);
+        using (var fb = b.Lock())
+            for (int y = 0; y < _ph; y++)
+                Marshal.Copy((int[])(object)_img, y * _pw, fb.Address + y * fb.RowBytes, _pw);
+        (_back, _front) = (_front, b);
+        _dirty = false;
+        return b;
     }
 
     private double XOf(double hz, double w) => (hz - (CenterHz - SpanHz / 2)) / SpanHz * w;
@@ -237,15 +303,12 @@ public sealed class WaterfallView : Control
             }
         }
 
-        // ---- cascata: dal bitmap ad anello, riga più nuova in alto
-        if (_filled > 0)
-        {
-            double rowH = wfH / Rows;
-            int top = Math.Min(Rows - _head, _filled);
-            ctx.DrawImage(_bmp, new Rect(0, _head, Cols, top), new Rect(0, wfY, w, top * rowH));
-            int rest = _filled - top;
-            if (rest > 0) ctx.DrawImage(_bmp, new Rect(0, 0, Cols, rest), new Rect(0, wfY + top * rowH, w, rest * rowH));
-        }
+        // ---- cascata: riga più nuova in alto, un pixel dell'immagine per ogni pixel dello schermo
+        double sc = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
+        int pw = Math.Clamp((int)Math.Round(w * sc), 1, 8192), ph = Math.Max(1, (int)Math.Floor(wfH * sc));
+        SizeImage(pw, ph);
+        using (ctx.PushRenderOptions(new RenderOptions { BitmapInterpolationMode = BitmapInterpolationMode.None }))
+            ctx.DrawImage(Present(), new Rect(0, 0, pw, ph), new Rect(0, wfY, pw / sc, ph / sc));
         ctx.DrawLine(Tick, new Point(0, wfY + 0.5), new Point(w, wfY + 0.5));
 
         // ---- banda passante del transponder: barra sotto la scala e bordi tenui sulla cascata
@@ -297,8 +360,9 @@ public sealed class WaterfallView : Control
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
     {
         base.OnPointerWheelChanged(e);
-        if (Wheel is not { } w || e.Delta.Y == 0) return;
-        w(Math.Sign(e.Delta.Y));
+        double d = e.Delta.Y != 0 ? e.Delta.Y : e.Delta.X;      // Maiusc+rotella: Avalonia la rende orizzontale
+        if (Wheel is not { } w || d == 0) return;
+        w(Math.Sign(d), e.KeyModifiers);
         e.Handled = true;
     }
 

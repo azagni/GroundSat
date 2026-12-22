@@ -8,7 +8,7 @@
 
 <p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e decodifica dei pacchetti in un'unica finestra</p>
 
-<p class="cop-ver">Versione 0.8.1 · dicembre 2026</p>
+<p class="cop-ver">Versione 0.8.2 · dicembre 2026</p>
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
@@ -420,10 +420,35 @@ hardware).
 | 12 | Barra verde | banda passante del transponder (sotto la scala) con i bordi riportati sulla cascata |
 | 13 | Zona ambra | banda passante del demodulatore (USB sopra il cursore, LSB sotto) |
 | 14 | Cursore | frequenza ascoltata, corretta per il Doppler se DOPPLER è acceso |
+| 15 | **TERRA** | ascolto terrestre: una frequenza qualsiasi, senza satellite e senza Doppler (vedi sotto) |
 
-**Sintonia con il mouse.** Un clic sulla cascata sintonizza in quel punto **come la manopola della
-radio**: nei transponder sceglie il punto del passabanda e l'uplink segue (con il CAT acceso anche la
-radio).
+**Sintonia con il mouse.** Un clic sulla cascata porta il cursore in quel punto; la **rotella**, sulla cascata o sulla
+frequenza, regola fine:
+
+| Rotella | USB, LSB, CW | FM |
+|---|---|---|
+| da sola | 10 Hz | 1 kHz |
+| con **Maiusc** | 100 Hz | 10 kHz |
+| con **Ctrl** | 1 kHz | 100 kHz |
+
+Con un satellite è **come la manopola della radio**: nei transponder si sceglie il punto del passabanda e l'uplink segue
+(con il CAT acceso anche la radio). La correzione Doppler continua a partire dalla frequenza nuova. Un **doppio clic sulla
+frequenza** torna alla nominale.
+
+### TERRA: ascolto terrestre
+
+![Ascolto terrestre](img/pannello-terra.png)
+
+Con **TERRA** acceso l'SDR lascia il satellite e ascolta una frequenza qualsiasi, senza correzione Doppler: ponti, beacon,
+APRS, FT4 in VHF e UHF. La frequenza diventa una casella: si scrive e si conferma con **Invio** (**Esc** annulla). Va bene in
+MHz, kHz o Hz: `144,8`, `144.800,00` e `144800` sono la stessa cosa. Il campo è 25–1700 MHz, quello dell'Airspy.
+
+- **Rotella** e clic sulla cascata sintonizzano come sopra; gli scatti cadono su multipli esatti del passo.
+- **Modo**: *Auto* vale USB. Il modo e il **decoder** scelti con TERRA si ricordano, come per un trasmettitore; il decoder
+  si sceglie a mano.
+- **Satellite, rotore e CAT proseguono come prima**: TERRA riguarda solo l'SDR e non manda nulla alla radio. Per questo la
+  trasmissione FT4 con il PTT via CAT è bloccata finché TERRA è acceso.
+- Spegnendo TERRA l'SDR torna sul satellite. Lo stato e la frequenza si ritrovano alla riapertura.
 
 **Riquadro fermo.** Come in SkyRoof, il riquadro delle frequenze resta fermo e si sposta a scatti
 solo quando il cursore si avvicina al bordo; così la cascata non si sfasa.
@@ -611,7 +636,7 @@ radio (di solito il suo codec USB); servono anche il nominativo e il QTH. I coma
 ENABLE TX si spegne da solo a QSO finito, dopo 5 minuti di CQ o 8 trasmissioni dello stesso messaggio senza risposta, e se
 la stazione chiamata risponde a un altro. Ogni trasmissione è limitata a 7 secondi. Con il PTT via CAT servono il tasto CAT
 acceso, un trasmettitore con uplink e il satellite sopra l'orizzonte; con RTS, DTR o VOX questi controlli non ci sono, e la
-frequenza è quella della radio. Se il PC si blocca con il PTT via CAT acceso la radio può restare in trasmissione: conviene
+frequenza è quella della radio. Con **TERRA** acceso il PTT via CAT è bloccato, perché la radio è sul satellite. Se il PC si blocca con il PTT via CAT acceso la radio può restare in trasmissione: conviene
 attivare anche il suo limite di tempo (TOT). La trasmissione va sempre sorvegliata dall'operatore.
 
 La prima volta: carico fittizio, TUNE, e il cursore al livello massimo a cui l'ALC non interviene. Su un transponder
@@ -722,6 +747,8 @@ virgolette se contiene spazi) seguito dagli argomenti. Vanno bene anche file `.b
 
 Il nome del satellite contiene spazi: scriverlo fra virgolette, per esempio
 `"C:\Decoder\dec.exe" --sat "{sat}" --freq {freq}`.
+
+Con TERRA acceso `{freq}` e `{modo}` sono quelli ascoltati, `{sat}` e `{norad}` restano vuoti.
 
 Al primo avvio GroundSat cerca da solo **WSJT-X** (FT4), **MMSSTV** (SSTV), **Direwolf** e
 **SoundModem** (AX.25) nelle cartelle d'installazione abituali. Una riga vuota non compare nel

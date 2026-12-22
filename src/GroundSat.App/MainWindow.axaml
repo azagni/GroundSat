@@ -83,10 +83,16 @@
       <!-- cascata SDR: una sola, ampiezza regolabile, segnale del satellite fermo al centro -->
       <Border x:Name="SdrPanel" Grid.Row="2" Classes="panel" Padding="12,8,12,10" IsVisible="False">
         <Grid RowDefinitions="30,6,*">
-          <Grid x:Name="SdrHeader" ColumnDefinitions="Auto,12,Auto,12,106,6,Auto,20,*,20,104,12,Auto">
+          <Grid x:Name="SdrHeader" ColumnDefinitions="Auto,12,Auto,12,106,6,Auto,6,Auto,20,*,20,104,12,Auto">
             <TextBlock x:Name="SdrTitle" Classes="title" Text="SDR" VerticalAlignment="Center" />
-            <TextBlock x:Name="SdrCaption" Grid.Column="2" MinWidth="96" FontSize="12" FontFeatures="+tnum" Foreground="{StaticResource GsDim}"
-                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            <!-- frequenza del cursore; con TERRA è una casella in cui scriverla -->
+            <Panel x:Name="SdrFreq" Grid.Column="2" MinWidth="96" Background="Transparent" PointerWheelChanged="OnSdrFreqWheel" DoubleTapped="OnSdrFreqReset">
+              <TextBlock x:Name="SdrCaption" FontSize="12" FontFeatures="+tnum" Foreground="{StaticResource GsDim}"
+                         VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              <TextBox x:Name="SdrFreqBox" IsVisible="False" Width="120" Height="24" MinHeight="24" Padding="8,2" FontSize="13" FontWeight="SemiBold"
+                       FontFeatures="+tnum" Foreground="{StaticResource GsGreen}" VerticalAlignment="Center" VerticalContentAlignment="Center"
+                       KeyDown="OnSdrFreqKey" LostFocus="OnSdrFreqLeft" GotFocus="OnSdrFreqEnter" />
+            </Panel>
             <ComboBox x:Name="SdrModeBox" Grid.Column="4" Height="24" MinHeight="24" FontSize="12" Padding="8,0"
                       HorizontalAlignment="Stretch" VerticalAlignment="Center" SelectionChanged="OnSdrMode"
                       ToolTip.Tip="Auto: il modo del trasmettitore SatNOGS. Una scelta a mano vale per questo trasmettitore e si ricorda">
@@ -96,11 +102,14 @@
               <ComboBoxItem Content="CW" Tag="Cw" />
               <ComboBoxItem Content="FM" Tag="Fm" />
             </ComboBox>
-            <ToggleButton x:Name="SdrDopplerToggle" Grid.Column="6" Classes="pill small" Content="DOPPLER"
+            <ToggleButton x:Name="SdrDopplerToggle" Grid.Column="8" Classes="pill small" Content="DOPPLER"
                           IsCheckedChanged="OnSdrDoppler"
                           ToolTip.Tip="Acceso: il cursore segue il Doppler (il segnale resta sotto il cursore). Spento: il cursore resta sulla frequenza nominale e la traccia scorre. Vale solo per la cascata, si ricorda per trasmettitore" />
+            <ToggleButton x:Name="SdrTerraToggle" Grid.Column="6" Classes="pill small" MinWidth="50" Content="TERRA"
+                          IsCheckedChanged="OnSdrTerra"
+                          ToolTip.Tip="Ascolto terrestre: l'SDR va su una frequenza qualsiasi, senza Doppler. Satellite, rotore e CAT continuano come prima. Modo e decoder scelti qui si ricordano" />
             <!-- cinque gruppi uguali: nome e valore attaccati, sopra il loro cursore -->
-            <UniformGrid x:Name="SdrGroups" Grid.Column="8" Rows="1" Columns="5" ColumnSpacing="18">
+            <UniformGrid x:Name="SdrGroups" Grid.Column="10" Rows="1" Columns="5" ColumnSpacing="18">
               <Grid RowDefinitions="14,16" ToolTip.Tip="Span: larghezza della cascata">
                 <StackPanel Orientation="Horizontal" Spacing="6">
                   <TextBlock Classes="label sdrlbl" Text="Span" />
@@ -137,7 +146,7 @@
                 <Slider Grid.Row="1" x:Name="SdrFloorSlider" Minimum="-10" Maximum="20" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="OnSdrFloor" DoubleTapped="OnSdrFloorReset" Height="16" Theme="{StaticResource GsSlider}" />
               </Grid>
             </UniformGrid>
-            <Border Grid.Column="10" Height="22" ToolTip.Tip="Clock: correzione dell'errore dell'oscillatore dell'SDR in ppm (positivo = oscillatore veloce). Rotella: ±0,1 (con Maiusc ±1); doppio clic: zero" CornerRadius="11" Background="{StaticResource GsPanel2}"
+            <Border Grid.Column="12" Height="22" ToolTip.Tip="Clock: correzione dell'errore dell'oscillatore dell'SDR in ppm (positivo = oscillatore veloce). Rotella: ±0,1 (con Maiusc ±1); doppio clic: zero" CornerRadius="11" Background="{StaticResource GsPanel2}"
                     BorderBrush="{StaticResource GsLine}" BorderThickness="1.5" VerticalAlignment="Center"
                     PointerWheelChanged="OnSdrPpmWheel" DoubleTapped="OnSdrPpmReset">
               <Grid ColumnDefinitions="22,*,22">
@@ -147,7 +156,7 @@
                 <Button Grid.Column="2" Classes="step" Content="+" Tag="1" Click="OnSdrPpmStep" />
               </Grid>
             </Border>
-            <Button x:Name="SdrStartButton" Grid.Column="12" Classes="pill small" Content="START" MinWidth="64"
+            <Button x:Name="SdrStartButton" Grid.Column="14" Classes="pill small" Content="START" MinWidth="64"
                     Click="OnSdrStartStop" />
           </Grid>
           <c:WaterfallView x:Name="Waterfall" Grid.Row="2" RangeDb="45" ShowSpectrum="False" />

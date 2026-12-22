@@ -66,19 +66,19 @@ public partial class MainWindow
         }
     }
 
-    /// <summary>Valori dei segnaposto: satellite e trasmettitore selezionati (frequenza nominale di downlink).</summary>
+    /// <summary>Valori dei segnaposto: satellite e trasmettitore selezionati (frequenza nominale di downlink); con TERRA solo frequenza e modo.</summary>
     private Dictionary<string, string> AppValues()
     {
         var v = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
             ["sat"] = "", ["norad"] = "", ["freq"] = "", ["modo"] = "",
         };
-        if (Selected is { } sat)
+        if (!_set.SdrTerra && Selected is { } sat)
         {
             v["sat"] = sat.Name;
             v["norad"] = sat.NoradId.ToString(CultureInfo.InvariantCulture);
         }
-        if ((TxCombo.SelectedItem as TxItem)?.Tx is { } tx)
+        if (CurrentTx is { } tx)
         {
             if (tx.DownlinkHz is double hz) v["freq"] = Math.Round(hz).ToString("0", CultureInfo.InvariantCulture);
             v["modo"] = tx.Mode ?? "";

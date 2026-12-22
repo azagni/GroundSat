@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.8.2 — 22/12/2026
+
+- **Sintonia fine con la rotella** sulla cascata SDR o sulla frequenza: 10 Hz (FM 1 kHz), Maiusc ×10, Ctrl ×100. Con un
+  satellite è come la manopola della radio; doppio clic sulla frequenza: di nuovo la nominale.
+- **TERRA**: l'SDR ascolta una frequenza qualsiasi fra 25 e 1700 MHz, scritta a mano, senza satellite e senza Doppler, con
+  tutti i decoder. Satellite, rotore e CAT proseguono come prima.
+- Il clic sulla cascata porta il cursore esattamente lì anche con DOPPLER spento o con la strategia RX; il modo *Auto* mostra
+  subito quello del nuovo trasmettitore.
+- Cascate (SDR e FT4) senza sfarfallio: ogni riga occupa un pixel intero dello schermo e, una volta scritta, scende senza
+  più cambiare; prima una linea sottile appariva e spariva a ogni scatto. Disegno con doppio buffer.
+
 ## 0.8.1 — 22/12/2026
 
 - Cascata FT4: fondo più scuro con l'audio della radio (il livello si prendeva sul fianco del filtro SSB). La rotella sulla

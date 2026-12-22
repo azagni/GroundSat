@@ -272,7 +272,7 @@ public partial class MainWindow : Window
         DateTime t = Now;
         var qth = _set.Qth;
         UpdateClock(t);
-        SyncSdrMode((TxCombo.SelectedItem as TxItem)?.Tx.Uuid);   // anche a SDR fermo
+        SyncSdrMode(CurrentTx?.Uuid);   // anche a SDR fermo
         DecoderTick();
 
         var (jd, fr) = JulianDate.FromDateTime(t);
@@ -1022,6 +1022,7 @@ public partial class MainWindow : Window
     /// </summary>
     private SdrTarget? SdrTargetNow()
     {
+        if (_set.SdrTerra) return TerraTarget();
         if (Selected is not { } sat || (TxCombo.SelectedItem as TxItem)?.Tx is not { DownlinkHz: double nominal } tx) return null;
         var st = sat.Compute(Now, _set.Qth);
         if (st is null) return null;
@@ -1043,11 +1044,8 @@ public partial class MainWindow : Window
         if (tx.IsTransponder && tx.DownlinkLow is double dl && tx.DownlinkHigh is double dh && dh > dl)
             (bandLo, bandHi) = dop ? (Doppler.Downlink(dl, rr), Doppler.Downlink(dh, rr)) : (dl, dh);
         return new SdrTarget($"{sat.Name} · {tx.Label}", nominal, dop ? Doppler.Downlink(r.SatDownHz, rr) : r.SatDownHz, pb, shift,
-                             st.Look.ElDeg > _set.MinElevationDeg, tx.Uuid, modeText, autoName, modeWhy, mode, bandLo, bandHi);
+                             st.Look.ElDeg > _set.MinElevationDeg, tx.Uuid, modeText, autoName, modeWhy, mode, bandLo, bandHi, Doppler.Downlink(nominal, rr));
     }
-
-    /// <summary>Clic sulla cascata: come la manopola della radio (la frequenza è a terra).</summary>
-    private void SdrTune(double hz) => ExternalTune((long)Math.Round(hz / 10) * 10);
 
     protected override void OnClosed(EventArgs e)
     {

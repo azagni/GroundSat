@@ -22,11 +22,13 @@ namespace GroundSat.App;
 /// <paramref name="PassbandShiftHz"/> è il centro della banda passante rispetto a RxHz (USB +1500, LSB −1500).
 /// </summary>
 /// <paramref name="TxUuid"/> identifica il trasmettitore (per il modo scelto a mano), <paramref name="ModeText"/> è
-/// il modo con la sua banda e da dove viene, per la didascalia.
+/// il modo con la sua banda e da dove viene, per la didascalia. <paramref name="SignalHz"/>: dove arriva a terra il
+/// segnale nominale, comunque sia messa la sintonia (serve alla sorgente simulata).
 public sealed record SdrTarget(string Label, double NominalHz, double RxHz, double PassbandHz, double PassbandShiftHz, bool InView,
                                string TxUuid = "", string ModeText = "", string AutoMode = "", string ModeWhy = "",
                                GroundSat.Core.Cat.CatMode Mode = GroundSat.Core.Cat.CatMode.Usb,
-                               double BandLowHz = double.NaN, double BandHighHz = double.NaN);
+                               double BandLowHz = double.NaN, double BandHighHz = double.NaN,
+                               double SignalHz = double.NaN);
 
 /// <summary>
 /// Cascata SDR sotto la mappa: una sola, con l'ampiezza scelta dallo slider. Fino a 40 kHz usa lo zoom
@@ -70,20 +72,23 @@ public partial class MainWindow
     private void CompactSdrHeader(double width)
     {
         var cols = SdrHeader.ColumnDefinitions;
-        SdrCaption.Measure(Size.Infinity);
+        SdrFreq.Measure(Size.Infinity);
         SdrDopplerToggle.Measure(Size.Infinity);
+        SdrTerraToggle.Measure(Size.Infinity);
+        double pills = SdrTerraToggle.DesiredSize.Width + (SdrDopplerToggle.IsVisible ? 6 + SdrDopplerToggle.DesiredSize.Width : 0);
         const double title = 26, start = 64;
-        double used = title + 12 + SdrCaption.DesiredSize.Width + 12 + 106 + 6 + SdrDopplerToggle.DesiredSize.Width + 20 + 20 + 104 + 12 + start;
+        double used = title + 12 + SdrFreq.DesiredSize.Width + 12 + 106 + 6 + pills + 20 + 20 + 104 + 12 + start;
         bool compact = (width - used - 4 * 18) / 5 < SdrGroupMinWidth;
-        double tight = SdrCaption.DesiredSize.Width + 8 + 106 + 6 + SdrDopplerToggle.DesiredSize.Width + 10 + 10 + 88 + 8 + start;
-        bool names = !compact || (width - tight - 4 * 8) / 5 >= SdrGroupMinWidth;
+        double tight = SdrFreq.DesiredSize.Width + 6 + 106 + 6 + pills + 7 + 7 + 88 + 6 + start;
+        bool names = !compact || (width - tight - 4 * 6) / 5 >= SdrGroupMinWidth;
         SdrTitle.IsVisible = !compact;
         cols[1].Width = new GridLength(compact ? 0 : 12);
-        cols[3].Width = new GridLength(compact ? 8 : 12);
-        cols[7].Width = cols[9].Width = new GridLength(compact ? 10 : 20);
-        cols[10].Width = new GridLength(compact ? 88 : 104);
-        cols[11].Width = new GridLength(compact ? 8 : 12);
-        SdrGroups.ColumnSpacing = compact ? 8 : 18;
+        cols[3].Width = new GridLength(compact ? 6 : 12);
+        cols[7].Width = new GridLength(SdrDopplerToggle.IsVisible ? 6 : 0);
+        cols[9].Width = cols[11].Width = new GridLength(compact ? 7 : 20);
+        cols[12].Width = new GridLength(compact ? 88 : 104);
+        cols[13].Width = new GridLength(compact ? 6 : 12);
+        SdrGroups.ColumnSpacing = compact ? 6 : 18;
         foreach (var g in SdrGroups.Children.OfType<Grid>())
             foreach (var tb in g.Children.OfType<StackPanel>().SelectMany(s => s.Children.OfType<TextBlock>()))
                 if (tb.Classes.Contains("sdrlbl")) tb.IsVisible = names;
@@ -107,7 +112,9 @@ public partial class MainWindow
         SdrSpanText.Text = SpanLabel(SdrSpans[(int)SdrSpanSlider.Value], _set.SdrSampleRate);
         ShowPpm();
         _sdrUpdating = false;
-        Waterfall.Tuned += hz => ExternalTune((long)Math.Round(hz / 10) * 10);
+        Waterfall.Tuned += SdrTune;
+        Waterfall.Wheel += SdrWheel;
+        InitTerra();
         SdrToggle.IsChecked = _set.SdrPanel;
     }
 
@@ -159,8 +166,8 @@ public partial class MainWindow
         string tag = txUuid is not null && _set.SdrModeByTx.TryGetValue(txUuid, out var m) ? m : "";
         SdrModeBox.SelectedItem = SdrModeBox.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (i.Tag as string) == tag);
         SdrModeBox.IsEnabled = txUuid is not null;
-        SdrDopplerToggle.IsChecked = txUuid is null || !_set.SdrNoDopplerTx.Contains(txUuid);
-        SdrDopplerToggle.IsEnabled = txUuid is not null;
+        SdrDopplerToggle.IsChecked = txUuid is null || txUuid != TerraUuid && !_set.SdrNoDopplerTx.Contains(txUuid);
+        SdrDopplerToggle.IsEnabled = txUuid is not null && txUuid != TerraUuid;
         _sdrUpdating = false;
     }
 
@@ -367,7 +374,7 @@ public partial class MainWindow
         SdrStartButton.Content = "STOP";
         SdrStartButton.Classes.Add("stop");
         SdrSpanText.Text = SpanLabel(SdrSpans[_set.SdrSpanIndex], src.SampleRate);
-        ToolTip.SetTip(SdrCaption, _sdrInfo);
+        ToolTip.SetTip(SdrFreq, _sdrInfo);
         ShowPpm();
         StatusText.Text = "SDR: " + _sdrInfo + (_audio is { } ao ? " · audio su " + ao.DeviceName : audioErr);
     }
@@ -386,7 +393,7 @@ public partial class MainWindow
         SdrStartButton.Content = "START";
         SdrStartButton.Classes.Remove("stop");
         SdrCaption.Text = "fermo";
-        ToolTip.SetTip(SdrCaption, "SDR fermo: START per avviarlo; sorgente e preset in Impostazioni › SDR");
+        ToolTip.SetTip(SdrFreq, _set.SdrTerra ? TerraTip : "SDR fermo: START per avviarlo; sorgente e preset in Impostazioni › SDR");
         PlainCaption();
     }
 
@@ -426,7 +433,7 @@ public partial class MainWindow
                 }
                 if (_sim is { } sim)
                 {
-                    sim.SetSignal("sat", t.RxHz, 0.02);                          // il satellite, con il suo Doppler
+                    sim.SetSignal("sat", t.SignalHz, 0.02);                      // il satellite, con il suo Doppler
                     // con un decoder AX.25 sull'SDR la portante porta in FM (deviazione 3 kHz) i suoi pacchetti di prova
                     // (con il BPSK 1200 la portante è modulata in fase dalle sue trame, con il CW manipolata)
                     var (sa, baseband) = SimDecoderAudio();
@@ -434,7 +441,7 @@ public partial class MainWindow
                     sim.SetBasebandIq("sat", ft4);
                     if (baseband) sim.SetBaseband("sat", sa, 48000);
                     else sim.SetFmAudio("sat", sa, 48000, 3000);
-                    sim.SetSignal("nota", t.RxHz + 1000, sa is null && ft4 is null ? 0.004 : 0);  // una nota a 1 kHz in USB
+                    sim.SetSignal("nota", t.SignalHz + 1000, sa is null && ft4 is null ? 0.004 : 0);  // una nota a 1 kHz in USB
                     sim.SetSignal("qrm", t.NominalHz + 12_000, 0.005);           // un disturbo terrestre fisso
                     sim.SetSignal("beacon", rx.Source.CenterHz - 0.25 * fs, 0.05);
                 }
@@ -483,12 +490,22 @@ public partial class MainWindow
         if (t is not null)
         {
             double dop = t.RxHz - t.NominalHz;
-            ToolTip.SetTip(SdrCaption, $"Frequenza del cursore (RX), Doppler {Signed(dop / 1000, 3)} kHz"
-                                       + (t.InView ? "" : " · sotto l'orizzonte")
+            ToolTip.SetTip(SdrFreq, (_set.SdrTerra ? TerraTip : $"Frequenza del cursore (RX), {Signed(dop / 1000, 3)} kHz dalla nominale"
+                                       + (t.InView ? "" : " · sotto l'orizzonte") + "\nRotella: 10 Hz (FM 1 kHz), Maiusc ×10, Ctrl ×100; doppio clic: torna alla nominale")
                                        + (rx.DroppedSamples > 0 ? $" · campioni persi {rx.DroppedSamples:N0}" : "")
                                        + "\n" + t.Label + "\nModo " + t.ModeText + " · " + t.ModeWhy + "\n" + _sdrInfo);
             string auto = $"Auto ({t.AutoMode})";
-            if (SdrModeAuto.Content as string != auto) SdrModeAuto.Content = auto;
+            if (SdrModeAuto.Content as string != auto)
+            {
+                SdrModeAuto.Content = auto;
+                if (SdrModeBox.SelectedItem == SdrModeAuto)      // la casella chiusa rilegge il testo solo a una nuova scelta
+                {
+                    _sdrUpdating = true;
+                    SdrModeBox.SelectedItem = null;
+                    SdrModeBox.SelectedItem = SdrModeAuto;
+                    _sdrUpdating = false;
+                }
+            }
             Waterfall.BandLowHz = t.BandLowHz;
             Waterfall.BandHighHz = t.BandHighHz;
             Waterfall.MarkerHz = t.RxHz;
@@ -503,7 +520,7 @@ public partial class MainWindow
         {
             Waterfall.MarkerHz = Waterfall.BandLowHz = Waterfall.BandHighHz = double.NaN;
             SdrCaption.Text = "nessun downlink";
-            ToolTip.SetTip(SdrCaption, "Scegli un satellite e un trasmettitore");
+            ToolTip.SetTip(SdrFreq, "Scegli un satellite e un trasmettitore, o accendi TERRA");
             PlainCaption();
         }
     }
