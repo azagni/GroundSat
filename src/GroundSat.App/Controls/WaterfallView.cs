@@ -81,6 +81,8 @@ public sealed class WaterfallView : Control
     private static readonly IPen TxMarker = new Pen(new SolidColorBrush(Color.Parse("#ff1744")), 2);
 
     public event Action<double>? Tuned;
+    /// <summary>Rotella: +1 verso l'alto, −1 verso il basso.</summary>
+    public event Action<int>? Wheel;
     /// <summary>Clic con Maiusc o con il tasto destro: frequenza di trasmissione.</summary>
     public event Action<double>? TxTuned;
 
@@ -142,8 +144,11 @@ public sealed class WaterfallView : Control
         // rumore: 20° percentile della riga, media lenta (il livello non "respira" con i segnali)
         var tmp = (float[])row.Clone();
         Array.Sort(tmp);
-        double p20 = tmp[n / 5];
-        _floor = double.IsNaN(_floor) ? p20 : 0.97 * _floor + 0.03 * p20;
+        // audio di una radio: il filtro SSB svuota i bordi e il 20° percentile cadrebbe sul suo fianco; si usa la mediana
+        double p = tmp[AudioScale ? n / 2 : n / 5];
+        // salto grande (la radio muta mentre trasmette, volume cambiato): il livello segue subito
+        bool jump = double.IsNaN(_floor) || AudioScale && Math.Abs(p - _floor) > 12;
+        _floor = jump ? p : 0.97 * _floor + 0.03 * p;
         // il rumore sta sempre al 12% della scala, così con poco contrasto non diventa un tappeto chiaro
         double lo = _floor - 0.12 * RangeDb + FloorOffsetDb, k = (Palette.Length - 1) / RangeDb;
         for (int c = 0; c < Cols; c++)
@@ -287,6 +292,14 @@ public sealed class WaterfallView : Control
         bool shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
         if (TxTuned is { } tx && (b.IsRightButtonPressed || b.IsLeftButtonPressed && shift)) tx(hz);
         else if (b.IsLeftButtonPressed) Tuned?.Invoke(hz);
+    }
+
+    protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
+    {
+        base.OnPointerWheelChanged(e);
+        if (Wheel is not { } w || e.Delta.Y == 0) return;
+        w(Math.Sign(e.Delta.Y));
+        e.Handled = true;
     }
 
     private static double NiceStep(double raw)

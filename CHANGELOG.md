@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.1 — 22/12/2026
+
+- Cascata FT4: fondo più scuro con l'audio della radio (il livello si prendeva sul fianco del filtro SSB). La rotella sulla
+  cascata lo regola ancora; dopo una trasmissione i colori tornano subito giusti.
+
 ## 0.8.0 — 22/12/2026
 
 - **Trasmissione FT4**: messaggi, sequenza automatica del QSO e tasti come in WSJT-X (ENABLE TX, HALT TX, TUNE, LOG QSO).

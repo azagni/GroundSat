@@ -82,6 +82,15 @@ public partial class MainWindow
         FtLog.ItemsSource = _ftRows;
         FtWaterfall.MarkerHz = 1500;
         FtWaterfall.TxTuned += FtSetTxHz;
+        // 4,2 dB in più del nero automatico: la mediana del rumore sta a zero della scala, nel nero
+        void FtFloor() => FtWaterfall.FloorOffsetDb = 0.12 * FtWaterfall.RangeDb + (_set.FtFloorDb = Math.Clamp(_set.FtFloorDb, -15, 15));
+        FtFloor();
+        FtWaterfall.Wheel += d =>
+        {
+            _set.FtFloorDb -= d;
+            FtFloor();
+            FtNote($"fondo della cascata {(_set.FtFloorDb > 0 ? "+" : "")}{_set.FtFloorDb} dB");
+        };
         InitFtTx();
         FtWaterfall.Tuned += hz => FtWaterfall.MarkerHz = Math.Clamp(Math.Round(hz), 100, 2900);
         DecoderLog.DoubleTapped += (_, _) =>

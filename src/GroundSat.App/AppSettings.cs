@@ -78,6 +78,8 @@ public sealed class AppSettings
     public string FtTxAudio { get; set; } = "";
     public double FtTxLevelDb { get; set; } = -12;
     public double FtTxHz { get; set; } = 1500;
+    /// <summary>Livello del nero della cascata FT4 rispetto al rumore (dB): positivo = fondo più scuro.</summary>
+    public int FtFloorDb { get; set; }
     /// <summary>Trasmette nei periodi pari (primo), altrimenti nei dispari.</summary>
     public bool FtTxEven { get; set; } = true;
 

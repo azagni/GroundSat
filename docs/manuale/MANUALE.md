@@ -8,7 +8,7 @@
 
 <p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e decodifica dei pacchetti in un'unica finestra</p>
 
-<p class="cop-ver">Versione 0.8.0 · dicembre 2026</p>
+<p class="cop-ver">Versione 0.8.1 · dicembre 2026</p>
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
@@ -580,6 +580,9 @@ da 0 a 3000 Hz (le linee verdi segnano l'inizio dei periodi), l'avanzamento del 
 | **ERASE** | cancella i messaggi dallo schermo; il registro su disco resta |
 | **DECODE** | ridecodifica l'ultimo periodo con più passate: escono solo i messaggi nuovi (tutti, dopo ERASE) |
 | **SOLO CQ** | mostra solo i CQ e le chiamate al proprio nominativo |
+
+I colori seguono da soli il rumore, quindi non cambiano con il volume in ingresso: il livello vero è il numero in dB sopra la
+cascata. La **rotella** sulla cascata rende il fondo più scuro (indietro) o più chiaro (avanti); la scelta si ricorda.
 
 Un clic sulla cascata, o su un messaggio, sposta il segno **Rx** su quella frequenza (è solo un riferimento: si decodifica
 sempre tutta la banda). Dall'SDR mettere il modo **USB** e il cursore sulla frequenza di chiamata: l'audio è quello sopra

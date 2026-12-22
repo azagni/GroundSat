@@ -386,7 +386,7 @@
                 </Grid>
                 <c:WaterfallView x:Name="FtWaterfall" Grid.Row="2" AudioScale="True" ShowSpectrum="False" RangeDb="35"
                                  CenterHz="1500" SpanHz="3000" MarkerWidthHz="83" MarkerShiftHz="31"
-                                 ToolTip.Tip="Frequenze audio: dall'SDR sono Hz sopra il cursore (USB) o sotto (LSB). Le linee verdi separano i periodi di 7,5 s. Clic: sposta il segno Rx. Maiusc+clic o tasto destro: sposta la staffa rossa, la frequenza di trasmissione" />
+                                 ToolTip.Tip="Frequenze audio: dall'SDR sono Hz sopra il cursore (USB) o sotto (LSB). Le linee verdi separano i periodi di 7,5 s. Clic: sposta il segno Rx. Maiusc+clic o tasto destro: sposta la staffa rossa, la frequenza di trasmissione. Rotella: fondo più chiaro o più scuro" />
                 <Border Grid.Row="4" Background="{StaticResource GsLine}" CornerRadius="1.5" ClipToBounds="True">
                   <Border x:Name="FtProgress" HorizontalAlignment="Left" Width="0" Background="{StaticResource GsGreen}" />
                 </Border>
