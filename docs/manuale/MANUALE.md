@@ -8,7 +8,7 @@
 
 <p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e decodifica dei pacchetti in un'unica finestra</p>
 
-<p class="cop-ver">Versione 0.8.3 · dicembre 2026</p>
+<p class="cop-ver">Versione 0.8.4 · dicembre 2026</p>
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
@@ -420,6 +420,7 @@ hardware).
 | 12 | Barra verde | banda passante del transponder (sotto la scala) con i bordi riportati sulla cascata |
 | 13 | Zona ambra | banda passante del demodulatore (USB sopra il cursore, LSB sotto) |
 | 14 | Cursore | frequenza ascoltata, corretta per il Doppler se DOPPLER è acceso |
+| — | Triangolo giallo | con un beacon, o un altro trasmettitore a frequenza singola, indica sul bordo superiore della cascata la **frequenza nominale**, senza Doppler: la distanza dal cursore è il Doppler del momento. Con un transponder c'è la barra verde |
 | 15 | **TERRA** | ascolto terrestre: una frequenza qualsiasi, senza satellite e senza Doppler (vedi sotto) |
 
 **Sintonia con il mouse.** Un clic sulla cascata porta il cursore in quel punto; la **rotella**, sulla cascata o sulla

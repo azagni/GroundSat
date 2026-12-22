@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.4 — 22/12/2026
+
+- Cascata SDR: con un beacon, o un altro trasmettitore a frequenza singola, un triangolo giallo sul bordo superiore segna la
+  frequenza nominale; il cursore, corretto per il Doppler, gli si muove attorno.
+
 ## 0.8.3 — 22/12/2026
 
 - **Pannello CW**: sotto l'onda quadra una cascata a scorrimento orizzontale della banda in cui il decoder cerca la nota, sullo

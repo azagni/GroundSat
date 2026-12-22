@@ -86,6 +86,10 @@ public sealed class WaterfallView : Control
     public double BandLowHz { get; set; } = double.NaN;
     public double BandHighHz { get; set; } = double.NaN;
 
+    /// <summary>Frequenza nominale di un beacon: triangolo giallo con il vertice sul bordo della cascata (NaN = nessuno).</summary>
+    public double NominalHz { get; set; } = double.NaN;
+    private static readonly IBrush Nominal = new SolidColorBrush(Color.Parse("#ffd600"));
+
     /// <summary>Segno di trasmissione, rosso (NaN = nessuno).</summary>
     public double TxMarkerHz { get; set; } = double.NaN;
     private static readonly IPen TxMarker = new Pen(new SolidColorBrush(Color.Parse("#ff1744")), 2);
@@ -321,6 +325,20 @@ public sealed class WaterfallView : Control
             foreach (double x in new[] { x0, x1 })
                 if (x >= 0 && x <= w)
                     ctx.DrawLine(BandEdge, new Point(Math.Round(x) + 0.5, ScaleH + BandH), new Point(Math.Round(x) + 0.5, h));
+        }
+
+        if (!double.IsNaN(NominalHz) && XOf(NominalHz, w) is var nx && nx >= 0 && nx <= w)
+        {
+            nx = Math.Round(nx) + 0.5;
+            var tri = new StreamGeometry();
+            using (var g = tri.Open())
+            {
+                g.BeginFigure(new Point(nx, wfY), true);
+                g.LineTo(new Point(nx - 6, wfY - 9));
+                g.LineTo(new Point(nx + 6, wfY - 9));
+                g.EndFigure(true);
+            }
+            ctx.DrawGeometry(Nominal, null, tri);
         }
 
         if (!double.IsNaN(TxMarkerHz))

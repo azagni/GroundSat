@@ -508,6 +508,8 @@ public partial class MainWindow
             }
             Waterfall.BandLowHz = t.BandLowHz;
             Waterfall.BandHighHz = t.BandHighHz;
+            // una sola frequenza (beacon, FM, telemetria), non un transponder: il triangolo resta sulla nominale
+            Waterfall.NominalHz = _set.SdrTerra || !double.IsNaN(t.BandLowHz) ? double.NaN : t.NominalHz;
             Waterfall.MarkerHz = t.RxHz;
             Waterfall.MarkerWidthHz = t.PassbandHz;
             Waterfall.MarkerShiftHz = t.PassbandShiftHz;
@@ -518,7 +520,7 @@ public partial class MainWindow
         }
         else
         {
-            Waterfall.MarkerHz = Waterfall.BandLowHz = Waterfall.BandHighHz = double.NaN;
+            Waterfall.NominalHz = Waterfall.MarkerHz = Waterfall.BandLowHz = Waterfall.BandHighHz = double.NaN;
             SdrCaption.Text = "nessun downlink";
             ToolTip.SetTip(SdrFreq, "Scegli un satellite e un trasmettitore, o accendi TERRA");
             PlainCaption();
