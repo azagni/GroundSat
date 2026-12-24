@@ -8,7 +8,7 @@
 
 <p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e decodifica dei pacchetti in un'unica finestra</p>
 
-<p class="cop-ver">Versione 0.8.11 · dicembre 2026</p>
+<p class="cop-ver">Versione 0.8.12 · dicembre 2026</p>
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
@@ -1026,6 +1026,8 @@ Al primo avvio senza copia propria dei trasmettitori, GroundSat usa quella di Sk
 | Tasto **CAT** rosso | la radio non risponde: controllare porta, velocità, indirizzo CI-V, che nessun altro programma tenga aperta la porta |
 | La radio salta fra VFO durante la trasmissione (IC-7000) | normale in split: il VFO B si riscrive solo a passi di *Passo TX*; non si tocca mentre si trasmette |
 | Hamlib: «rigctld non trovato» | installare Hamlib o indicare `rigctld.exe` con *Sfoglia* (va bene anche quello di WSJT-X) |
+| Hamlib: «rigctld non risponde» | `rigctld` è partito ma non riesce a parlare con la radio: controllare che radio e interfaccia siano accese e che porta COM, velocità e modello siano giusti |
+| Hamlib: «rigctld non apre la porta» | `rigctld` non ha aperto la sua porta TCP entro 6 secondi; non dipende dalla radio. Fino alla 0.8.11 poteva comparire anche solo perché il PC era molto occupato: aggiornare GroundSat |
 | Hamlib Main/Sub rifiutato | la radio non ha il modo satellite in Hamlib: usare *Split VFO A/B* |
 | Rotore fermo con TRACK acceso | il satellite è sotto l'orizzonte e manca più dell'*Anticipo* all'AOS, oppure l'errore è sotto la *Tolleranza* |
 | SDR: «airspy.dll non trovata» | copiare `airspy.dll` accanto a `GroundSat.exe` |

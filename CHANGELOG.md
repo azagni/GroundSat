@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.12 — 24/12/2026
+
+- **Hamlib, avvio di rigctld**: con il PC molto occupato GroundSat poteva dire «rigctld non apre la porta» o «rigctld non risponde»
+  anche se rigctld era pronto. Il collegamento ora non dipende più dal carico del PC.
+- Hamlib, elenco delle radio nelle Impostazioni: per lo stesso motivo poteva restare vuoto.
+- Hamlib: con l'indirizzo `localhost` il collegamento è immediato (prima circa 2 secondi).
+
 ## 0.8.11 — 24/12/2026
 
 - **Identifica, ricerca dalla sola orbita**: se nessuna frequenza in catalogo spiega la curva Doppler misurata, GroundSat la confronta

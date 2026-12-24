@@ -4,6 +4,7 @@
 
 using System.Diagnostics;
 using System.Globalization;
+using System.Net;
 using System.Net.Sockets;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -19,6 +20,56 @@ public enum HamlibVfoMode
     MainSub,
 }
 
+/// <summary>
+/// Collegamento TCP con attesa massima, fatto tutto nel thread chiamante. ConnectAsync().Wait() ha bisogno di un thread
+/// libero del pool per accorgersi che il collegamento è riuscito: col PC molto occupato scade anche se il server è pronto.
+/// </summary>
+public static class TcpConnector
+{
+    /// <summary>Collega provando prima gli indirizzi IPv4 (rigctld ascolta di solito solo lì, anche con "localhost").</summary>
+    /// <exception cref="TimeoutException">nessuna risposta entro <paramref name="timeoutMs"/></exception>
+    /// <exception cref="SocketException">collegamento rifiutato o nome sconosciuto</exception>
+    public static TcpClient Connect(string host, int port, int timeoutMs)
+    {
+        var sw = Stopwatch.StartNew();
+        IPAddress[] all = IPAddress.TryParse(host, out var ip) ? [ip] : Dns.GetHostAddresses(host);
+        SocketException? last = null;
+        foreach (var a in all.OrderBy(x => x.AddressFamily == AddressFamily.InterNetwork ? 0 : 1))
+        {
+            int left = timeoutMs - (int)sw.ElapsedMilliseconds;
+            if (left <= 0) break;
+            try
+            {
+                if (TryConnect(new IPEndPoint(a, port), left) is Socket s) return new TcpClient { Client = s };
+            }
+            catch (SocketException ex) { last = ex; }
+        }
+        throw last ?? (Exception)new TimeoutException($"{host}:{port} non risponde");
+    }
+
+    /// <summary>Socket collegato, null se il tempo scade; un rifiuto lancia SocketException.</summary>
+    private static Socket? TryConnect(IPEndPoint ep, int timeoutMs)
+    {
+        var s = new Socket(ep.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
+        try
+        {
+            s.Blocking = false;
+            try { s.Connect(ep); }
+            catch (SocketException ex) when (ex.SocketErrorCode is SocketError.WouldBlock or SocketError.InProgress) { }
+            var write = new List<Socket> { s };
+            var error = new List<Socket> { s };       // Windows segnala qui il rifiuto, Linux come "scrivibile"
+            Socket.Select(null, write, error, TimeSpan.FromMilliseconds(timeoutMs));
+            if (write.Count == 0 && error.Count == 0) { s.Dispose(); return null; }
+            int err = (int)s.GetSocketOption(SocketOptionLevel.Socket, SocketOptionName.Error)!;
+            if (err != 0) throw new SocketException(err);
+            if (write.Count == 0) throw new SocketException((int)SocketError.ConnectionRefused);
+            s.Blocking = true;
+            return s;
+        }
+        catch { s.Dispose(); throw; }
+    }
+}
+
 /// <summary>Collegamento testuale a un rigctld via TCP (righe chiuse da '\n').</summary>
 public sealed class TcpCatPort : ICatPort
 {
@@ -27,17 +78,14 @@ public sealed class TcpCatPort : ICatPort
 
     public TcpCatPort(string host, int port, int timeoutMs = 3000)
     {
-        _client = new TcpClient { NoDelay = true, ReceiveTimeout = timeoutMs, SendTimeout = timeoutMs };
-        try
+        try { _client = TcpConnector.Connect(host, port, timeoutMs); }
+        catch (TimeoutException ex) { throw new TimeoutException($"rigctld non risponde su {host}:{port}", ex); }
+        catch (SocketException ex)
         {
-            if (!_client.ConnectAsync(host, port).Wait(timeoutMs))
-                throw new TimeoutException($"rigctld non risponde su {host}:{port}");
+            throw new IOException($"rigctld non raggiungibile su {host}:{port} ({ex.SocketErrorCode})", ex);
         }
-        catch (AggregateException ex) when (ex.InnerException is SocketException se)
-        {
-            _client.Dispose();
-            throw new IOException($"rigctld non raggiungibile su {host}:{port} ({se.SocketErrorCode})", se);
-        }
+        _client.NoDelay = true;
+        _client.ReceiveTimeout = _client.SendTimeout = timeoutMs;
         _stream = _client.GetStream();
     }
 
@@ -300,10 +348,10 @@ public sealed class Rigctld : IDisposable
     {
         try
         {
-            using var c = new TcpClient();
-            return c.ConnectAsync("127.0.0.1", port).Wait(300) && c.Connected;
+            using var c = TcpConnector.Connect("127.0.0.1", port, 300);
+            return true;
         }
-        catch (AggregateException) { return false; }
+        catch (Exception ex) when (ex is SocketException or TimeoutException) { return false; }
     }
 
     public void Dispose()
@@ -360,6 +408,17 @@ public sealed class Rigctld : IDisposable
         return list.GroupBy(r => r.Id).Select(g => g.First()).ToList();
     }
 
+    private static Thread Drain(StreamReader r, Action<string> done)
+    {
+        var t = new Thread(() =>
+        {
+            try { done(r.ReadToEnd()); }
+            catch (Exception ex) when (ex is IOException or ObjectDisposedException) { }
+        }) { IsBackground = true };
+        t.Start();
+        return t;
+    }
+
     /// <summary>Elenco delle radio di questo Hamlib (vuoto se non si riesce a leggerlo).</summary>
     public static List<HamlibRig> ListRigs(string exe)
     {
@@ -374,10 +433,13 @@ public sealed class Rigctld : IDisposable
             };
             using var p = Process.Start(psi);
             if (p is null) return [];
-            var outTask = p.StandardOutput.ReadToEndAsync();
-            p.StandardError.ReadToEndAsync();
+            // lettura in thread propri: con ReadToEndAsync e il pool occupato nessuno svuota l'uscita e rigctld si blocca
+            string text = "";
+            var tOut = Drain(p.StandardOutput, t => text = t);
+            var tErr = Drain(p.StandardError, _ => { });
             if (!p.WaitForExit(8000)) { p.Kill(); return []; }
-            return ParseList(outTask.Result);
+            if (!tOut.Join(2000) || !tErr.Join(2000)) return [];
+            return ParseList(text);
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IOException or InvalidOperationException)
         {
