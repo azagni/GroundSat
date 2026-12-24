@@ -52,7 +52,7 @@ public partial class MainWindow
         if (t is { InView: true } && time && !_set.SdrTerra && tx is { IsTransponder: false })
         {
             double baud = tx.Baud ?? 0;
-            half = t.Mode == CatMode.Cw || (tx.Mode ?? "").Contains("CW", StringComparison.OrdinalIgnoreCase) ? 0
+            half = t.Mode == CatMode.Cw || tx.IsCarrier ? 0
                  : baud >= 4800 ? 0.8 * baud
                  : t.Mode == CatMode.Fm ? 6000
                  : baud > 0 ? Math.Max(1000, baud) : double.NaN;      // voce SSB: niente portante da misurare

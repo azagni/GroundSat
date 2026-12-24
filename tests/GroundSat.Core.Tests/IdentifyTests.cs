@@ -90,6 +90,15 @@ public class IdentifyTests
     }
 
     [Theory]
+    [InlineData("CW", "Beacon", true)]
+    [InlineData("BPSK", "BPSK CW carrier", true)]
+    [InlineData("USB", "carrier wave", true)]
+    [InlineData("FM", "CW Beacon (F2A)", false)]
+    [InlineData("BPSK", "BPSK with residual carrier", false)]
+    public void Carrier_IsRecognized(string mode, string description, bool expected) =>
+        Assert.Equal(expected, new Transmitter { Mode = mode, Description = description }.IsCarrier);
+
+    [Theory]
     [InlineData("21:34", "2026-12-23 21:34:00")]            // passato più vicino: ieri sera
     [InlineData("8.05.10", "2026-12-24 08:05:10")]
     [InlineData("23/12 21:34", "2026-12-23 21:34:00")]

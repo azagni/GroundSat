@@ -292,10 +292,10 @@
                 <TextBlock x:Name="DriftNone" Grid.Row="2" Classes="label" IsVisible="False" TextAlignment="Center"
                            HorizontalAlignment="Center" />
                 <Grid Grid.Row="4" ColumnDefinitions="*,Auto,*">
-                  <TextBlock x:Name="DriftOffset" FontSize="11" Foreground="#00d8ff" VerticalAlignment="Center" Background="Transparent" />
+                  <TextBlock x:Name="DriftOffset" FontSize="11" Foreground="#ff3b4e" VerticalAlignment="Center" Background="Transparent" />
                   <Button Grid.Column="1" Classes="pill small" Content="CLOSE" MinWidth="72"
                           HorizontalContentAlignment="Center" Click="OnDriftClose" />
-                  <TextBlock x:Name="DriftDelay" Grid.Column="2" FontSize="11" Foreground="#00d8ff" VerticalAlignment="Center"
+                  <TextBlock x:Name="DriftDelay" Grid.Column="2" FontSize="11" Foreground="#ff3b4e" VerticalAlignment="Center"
                              HorizontalAlignment="Right" Background="Transparent"
                              ToolTip.Tip="Di quanto il satellite passa dopo (o prima) rispetto ai TLE: serve di solito a capire se sono vecchi" />
                 </Grid>

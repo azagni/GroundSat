@@ -37,6 +37,14 @@ public sealed class Transmitter
     [JsonIgnore] public bool IsActive => Alive && Status == "active";
     [JsonIgnore] public bool IsTransponder => Type == "Transponder" || DownlinkHigh is double h && DownlinkLow is double l && h - l > 1000;
 
+    /// <summary>
+    /// CW o portante non modulata, da misurare come riga. SatNOGS indica alcune portanti solo nella descrizione (ITAMSAT:
+    /// modo BPSK, «BPSK CW carrier»); «CW» da solo non basta, può essere una nota in FM.
+    /// </summary>
+    [JsonIgnore] public bool IsCarrier => (Mode ?? "").Contains("CW", StringComparison.OrdinalIgnoreCase)
+        || Description.StartsWith("carrier", StringComparison.OrdinalIgnoreCase)
+        || Description.Contains("CW carrier", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>Frequenza di discesa di riferimento: il centro della banda per i transponder.</summary>
     [JsonIgnore] public double? DownlinkHz => Center(DownlinkLow, DownlinkHigh);
 

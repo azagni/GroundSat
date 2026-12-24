@@ -56,6 +56,44 @@ public class CarrierAndRecordingTests
     }
 
     [Fact]
+    public void WeakCarrier_IsFollowedOnceLockedAndNoiseIsNot()
+    {
+        // canale fermo (TERRA), deriva 25 Hz/s: 8 s forte, 20 s debole, poi sparisce
+        static double Hz(double t) => 435_773_000 - 25 * t;
+        const double weak = 0.0005;                    // 17,8 dBHz: meno del tratto più debole di ITAMSAT (19,5)
+        double phase = 0;
+        List<CarrierReading> Go(Func<double, double> amp)
+        {
+            var m = new CarrierMeter(Fs);
+            var rnd = new Random(3);
+            for (long n = 0; n < 50 * Fs;)
+            {
+                var b = new float[1920];
+                for (int k = 0; k < 960; k++, n++)
+                {
+                    phase += 2 * Math.PI * (Hz(n / Fs) - 435_772_000) / Fs;
+                    double a = amp(n / Fs);
+                    double G() => 0.01 * (rnd.NextDouble() + rnd.NextDouble() + rnd.NextDouble() - 1.5) * 2;
+                    b[2 * k] = (float)(a * Math.Cos(phase) + G());
+                    b[2 * k + 1] = (float)(a * Math.Sin(phase) + G());
+                }
+                m.Process(b, 435_772_000, T0.AddSeconds(n / Fs));
+            }
+            return m.Readings.ToList();
+        }
+        var r = Go(t => t < 8 ? 0.002 : t < 28 ? weak : 0);
+        double At(CarrierReading x) => (x.Utc - T0).TotalSeconds;
+        Assert.InRange(r.Count(x => At(x) is > 9 and < 27), 14, 18);
+        Assert.All(r, x => Assert.Equal(Hz(At(x)), x.Hz, 25.0));
+        Assert.DoesNotContain(r, x => At(x) > 29);
+        // agganciato un disturbo fermo, un segnale nettamente più forte altrove lo sostituisce
+        var m2 = new CarrierMeter(Fs);
+        var s = Run(m2, 20, t => t < 6 ? 435_770_000 : 435_773_000, _ => 435_772_000, 0.002);
+        Assert.Equal(435_770_000, s[2].Hz, 5.0);
+        Assert.Equal(435_773_000, s[^1].Hz, 5.0);
+    }
+
+    [Fact]
     public void FmAndBpsk_CentroidIsTheCarrier()
     {
         var fm = Run(new CarrierMeter(Fs) { HalfBandHz = 6000 }, 8, _ => 145_900_800, _ => 145_900_000, 0.02,

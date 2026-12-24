@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8.9 — 24/12/2026
+
+- **Misura della portante più sensibile** (Identifica e DRIFT, segnali CW): agganciato il segnale, GroundSat lo segue anche quando si
+  indebolisce, cercandolo dove lo porta la sua deriva. Su un passaggio vero di ITAMSAT a 10° di elevazione le letture passano dal 65%
+  al 95% dei secondi, senza letture false quando il segnale sparisce. Se aveva agganciato un disturbo, passa da solo a un segnale
+  nettamente più forte.
+- La portante non modulata di ITAMSAT, che SatNOGS elenca come BPSK, nel DRIFT si misura ora come una riga stretta.
+- **DRIFT**: punti misurati, TCA, scarto e ritardo in rosso, più leggibili sulla curva verde.
+
 ## 0.8.8 — 24/12/2026
 
 - **Identifica**, nuova scheda in basso: quale satellite si sta ascoltando, o si è ascoltato. Con l'ora e la frequenza elenca i

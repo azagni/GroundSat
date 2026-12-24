@@ -8,7 +8,7 @@
 
 <p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e decodifica dei pacchetti in un'unica finestra</p>
 
-<p class="cop-ver">Versione 0.8.8 · dicembre 2026</p>
+<p class="cop-ver">Versione 0.8.9 · dicembre 2026</p>
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
@@ -255,10 +255,10 @@ cascata: la frequenza in orizzontale, il tempo dall'alto in basso.
 | Linea gialla tratteggiata | frequenza nominale del trasmettitore scelto (nei transponder quella sintonizzata nella banda, o il centro) |
 | Curva verde | frequenza a cui arriva il segnale; in basso lo scostamento in kHz, con una riga più tenue a metà fra due valori |
 | Numeri a sinistra | minuti dall'AOS |
-| Pallino verde, pallino rosso | AOS e LOS, con l'ora |
+| Pallino verde «AOS», pallino rosso «LOS» | inizio e fine del passaggio, con l'ora |
 | Pallino bianco | il punto attuale, durante il passaggio (anche in tempo simulato) |
-| Punti azzurri | frequenza **misurata** con l'SDR, circa una al secondo |
-| Pallino azzurro «TCA» | massimo avvicinamento (*Time of Closest Approach*) **misurato**: ora in cui il segnale ricevuto passa per il Doppler zero e frequenza in quel momento. Compare con misure prima e dopo il TCA; il suggerimento sul grafico lo confronta con quello calcolato dai TLE e dà la distanza minima |
+| Punti rossi | frequenza **misurata** con l'SDR, circa una al secondo |
+| Pallino rosso «TCA» | massimo avvicinamento (*Time of Closest Approach*) **misurato**: ora in cui il segnale ricevuto passa per il Doppler zero e frequenza in quel momento. Compare con misure prima e dopo il TCA; il suggerimento sul grafico lo confronta con quello calcolato dai TLE e dà la distanza minima |
 | «scarto» in basso a sinistra | differenza costante fra misura e curva, in kHz |
 | «ritardo» o «anticipo» in basso a destra | secondi di differenza fra il satellite vero e i TLE |
 
@@ -570,7 +570,8 @@ Doppler**. Procedimento: accendere **TERRA**, portare il cursore sul segnale, pr
 lavorare. Il momento migliore è il massimo avvicinamento, quando la frequenza cambia più in fretta: con la
 portante di un beacon CW, che si misura a pochi hertz, lì bastano di solito 90 secondi; all'inizio o alla fine
 del passaggio ne servono 3–5 minuti. FM, FSK e SSB si misurano molto peggio: 5 minuti, e non sempre bastano.
-Funziona anche con una registrazione, durante RIASCOLTA.
+Funziona anche con una registrazione, durante RIASCOLTA. Agganciata una portante, la misura la segue anche
+quando si indebolisce; «segnale perso» compare dopo 5 secondi senza letture e la misura riprende da sola.
 
 | Giudizio | Significato |
 |---|---|
