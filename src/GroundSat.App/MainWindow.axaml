@@ -217,13 +217,15 @@
 
     <!-- ===================== passaggi + dati ===================== -->
     <Grid Grid.Row="4" ColumnDefinitions="*,12,380">
-      <!-- schede: Passaggi · Decoder · Registrazioni · Identifica (i comandi di ognuna sono nella riga sotto) -->
+      <!-- schede: Passaggi · Multi RX · Decoder · Registrazioni · Identifica (i comandi di ognuna sono nella riga sotto) -->
       <Border Classes="panel" Padding="12,4,12,12">
         <Grid RowDefinitions="34,10,*">
           <Border Height="1" VerticalAlignment="Bottom" Background="{StaticResource GsLine}" Margin="-12,0" />
           <Grid>
             <StackPanel Orientation="Horizontal" Spacing="20">
               <RadioButton x:Name="TabPasses" Classes="tab" GroupName="bottom" Content="Passaggi" IsChecked="True" IsCheckedChanged="OnBottomTab" />
+              <RadioButton x:Name="TabMulti" Classes="tab" GroupName="bottom" Content="Multi RX" IsCheckedChanged="OnBottomTab"
+                           ToolTip.Tip="Tutti i satelliti del catalogo in vista o in arrivo entro un'ora, ognuno sulla sua frequenza sotto la cascata" />
               <RadioButton x:Name="TabDecoder" Classes="tab" GroupName="bottom" Content="Decoder" IsCheckedChanged="OnBottomTab" />
               <RadioButton x:Name="TabOther" Classes="tab" GroupName="bottom" Content="Registrazioni" IsCheckedChanged="OnBottomTab" />
               <RadioButton x:Name="TabIdentify" Classes="tab" GroupName="bottom" Content="Identifica" IsCheckedChanged="OnBottomTab"
@@ -264,7 +266,7 @@
                     <StackPanel Width="284" Spacing="8">
                       <TextBlock Classes="title" Text="BANDE DI DOWNLINK" />
                       <StackPanel x:Name="BandRows" Spacing="6" />
-                      <TextBlock Classes="label" TextWrapping="Wrap"
+                      <TextBlock x:Name="FilterNote" Classes="label" TextWrapping="Wrap"
                                  Text="Preferiti con almeno un trasmettitore attivo in una delle bande scelte. Nessuna banda: tutti." />
                       <Grid ColumnDefinitions="*,8,*">
                         <Button Classes="pill small" Content="TUTTI" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="OnFilterAll" />
@@ -279,7 +281,7 @@
                             ToolTip.Tip="Curva Doppler del passaggio in corso o del prossimo, sulla frequenza del trasmettitore scelto. Un clic nella tabella o sulla linea temporale sceglie un altro passaggio" />
             </Grid>
             <!-- intestazione: stesse colonne delle righe (6 px come le righe; con un margine la griglia chiederebbe 12 px in più) -->
-            <Border Padding="6,0" ClipToBounds="True">
+            <Border x:Name="PassHeader" Padding="6,0" ClipToBounds="True">
               <DockPanel>
                 <TextBlock Classes="label small c0" Text="Satellite" />
                 <TextBlock Classes="label small c1" Text="Data" />
@@ -291,9 +293,13 @@
                 <TextBlock Classes="label small c7" Text="Stato" />
               </DockPanel>
             </Border>
-            <TextBlock x:Name="PassesEmpty" Grid.Row="2" Classes="label" IsVisible="False" HorizontalAlignment="Center"
+            <!-- Multi RX: al posto della tabella, con lo stesso asse di frequenza della cascata qui sopra -->
+            <TextBlock x:Name="MultiLegend" FontSize="12" VerticalAlignment="Center" IsVisible="False" />
+            <c:BandWatchView x:Name="Multi" Grid.Row="2" IsVisible="False" />
+            <Panel x:Name="PassTable" Grid.Row="2">
+            <TextBlock x:Name="PassesEmpty" Classes="label" IsVisible="False" HorizontalAlignment="Center"
                        Text="Nessun passaggio nelle 24 ore dei preferiti che trasmettono nelle bande scelte." />
-            <ListBox x:Name="PassList" Grid.Row="2" Classes="compact" SelectionChanged="OnPassSelection">
+            <ListBox x:Name="PassList" Classes="compact" SelectionChanged="OnPassSelection">
               <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="app:PassRow">
                   <DockPanel>
@@ -309,6 +315,7 @@
                 </DataTemplate>
               </ListBox.ItemTemplate>
             </ListBox>
+            </Panel>
             <Border Grid.Row="4" CornerRadius="6" ClipToBounds="True" BorderBrush="{StaticResource GsLine}" BorderThickness="1">
               <c:PassTimeline x:Name="Timeline"
                               ToolTip.Tip="Rotella: intervallo · trascina: scorri nel tempo · doppio clic: adesso · clic: seleziona" />

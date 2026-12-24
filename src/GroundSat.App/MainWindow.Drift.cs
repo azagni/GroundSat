@@ -24,7 +24,7 @@ public partial class MainWindow
     private void OnDrift(object? sender, RoutedEventArgs e)
     {
         if (DriftBox is null) return;
-        DriftBox.IsVisible = DriftToggle.IsChecked == true;
+        DriftBox.IsVisible = DriftToggle.IsChecked == true && !_multi;
         DriftColumn();
         if (_ready) UpdateDrift(Now);
     }

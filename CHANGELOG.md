@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.16 — 24/12/2026
+
+- **Nuova scheda Multi RX**: al posto della tabella dei passaggi, una linea verticale per ogni downlink dei satelliti dell'intero catalogo
+  in vista (verde), in arrivo entro 10 minuti (giallo) o entro un'ora (blu), nelle bande scelte con FILTRA. L'asse di frequenza è quello
+  della cascata SDR che sta sopra e le frequenze hanno il Doppler; un clic seleziona il satellite.
+
 ## 0.8.15 — 24/12/2026
 
 - **Passaggi, tasto FILTRA**: mostra solo i preferiti che trasmettono nelle bande di downlink scelte: HF (sotto 30 MHz), VHF (136–146 MHz),

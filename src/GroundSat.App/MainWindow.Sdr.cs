@@ -544,6 +544,7 @@ public partial class MainWindow
             ToolTip.SetTip(SdrFreq, "Scegli un satellite e un trasmettitore, o accendi TERRA");
             PlainCaption();
         }
+        MultiAxis();
     }
 
     /// <summary>

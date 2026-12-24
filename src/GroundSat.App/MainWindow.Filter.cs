@@ -42,10 +42,12 @@ public partial class MainWindow
 
     private void OnFilterOpened(object? sender, EventArgs e)
     {
+        FilterNote.Text = _multi ? "Satelliti del catalogo in vista o in arrivo entro un'ora con un trasmettitore attivo nella banda. Nessuna banda: tutti."
+            : "Preferiti con almeno un trasmettitore attivo in una delle bande scelte. Nessuna banda: tutti.";
         var fav = _set.Favorites.Where(id => _catalog.Find(id) is not null).Distinct().ToList();
         foreach (var (band, _, count) in _bandRows)
         {
-            int n = fav.Count(id => DownlinkBand.Passes([band.Code], _tx.ForSatellite(id)));
+            int n = _multi ? WatchCount(band.Code) : fav.Count(id => DownlinkBand.Passes([band.Code], _tx.ForSatellite(id)));
             count.Text = n == 1 ? "1 satellite" : $"{n} satelliti";
         }
     }
@@ -71,6 +73,7 @@ public partial class MainWindow
         ShowPassFilter();
         _passesDirty = true;
         UpdatePasses(Now);
+        UpdateMulti(Now);
     }
 
     private void ShowPassFilter()
@@ -87,6 +90,7 @@ public partial class MainWindow
     /// </summary>
     private void FitPassesCaption()
     {
+        if (_multi) return;
         const double buttons = 72 + 8 + 72 + 12;
         double free = DriftBox.IsVisible ? _driftWidth - buttons
             : PassesBody.Bounds.Width - buttons - (PassesTight ? 520 : 646) - 44;

@@ -97,6 +97,7 @@ public partial class MainWindow : Window
         Map.SetObserver(_set.Qth, QthLabel());
         Map.SetView(double.IsNaN(_set.MapCenterLon) ? _set.QthLon : _set.MapCenterLon, _set.MapCenterLat, _set.MapZoom, _set.MapFitWorld);
         Map.SatelliteClicked += (_, id) => Select(id);
+        Multi.Picked += OnMultiPick;
         Timeline.PassClicked += (_, p) => OnTimelinePass(p);
         Map.UserPanned += (_, _) => { if (FollowToggle.IsChecked == true) { FollowToggle.IsChecked = false; _set.MapFollow = false; } };
 
@@ -178,7 +179,7 @@ public partial class MainWindow : Window
             int m = await _tx.DownloadAsync(_http);
             StatusText.Text = tleMsg;
             _txShownFor = -1;
-            _passesDirty |= PassFiltered;                    // le bande vengono dai trasmettitori
+            _passesDirty = true;                    // le bande vengono dai trasmettitori
             StatusText.Text += $" Trasmettitori: {m} da SatNOGS" + (_tx.UserCount > 0 ? $", {_tx.UserCount} dal file dell'utente." : ".");
         }
         catch (Exception ex)
@@ -325,6 +326,7 @@ public partial class MainWindow : Window
         UpdateRadar(t, selSat, radarObjs, sunLook, (moonLa.AzDeg, moonLa.ElDeg));
         UpdateData(t, selSat, selState);
         UpdatePasses(t);
+        UpdateMulti(t);
         RecordTick(selState is not null && selState.Look.ElDeg > _set.MinElevationDeg);
         UpdateDrift(t);
     }
@@ -913,7 +915,7 @@ public partial class MainWindow : Window
                 .Where(s => DownlinkBand.Passes(_set.PassBands, _tx.ForSatellite(s.NoradId))).ToList();
             var qth = _set.Qth;
             double minEl = _set.MinElevationDeg;
-            PassesCaption.Text = "calcolo…";
+            if (!_multi) PassesCaption.Text = "calcolo…";
             PassesEmpty.IsVisible = false;
             Task.Run(() =>
             {

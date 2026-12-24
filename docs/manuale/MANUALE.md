@@ -8,7 +8,7 @@
 
 <p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e decodifica dei pacchetti in un'unica finestra</p>
 
-<p class="cop-ver">Versione 0.8.15 · dicembre 2026</p>
+<p class="cop-ver">Versione 0.8.16 · dicembre 2026</p>
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
@@ -131,12 +131,13 @@ I passi 3, 4 e 5 sono facoltativi: senza radio, rotore e SDR GroundSat funziona 
 | 11 | Strategia Doppler e tasto CAT | [§10](#10-strategie-doppler-full-rx-tx-iso), [§11](#11-comando-della-radio-cat) |
 | 12 | Satellite selezionato, stato e trasmettitore | [§9](#9-dati-del-satellite-trasmettitori-e-doppler) |
 | 13 | Frequenze RX/TX con il Doppler e dati di posizione | [§9](#9-dati-del-satellite-trasmettitori-e-doppler) |
-| 14 | Schede Passaggi · Decoder · Registrazioni · Identifica | [§8](#8-passaggi-e-linea-temporale), [§13](#13-ricevitore-sdr-e-cascata), [§14](#14-decoder-e-programmi-esterni) |
+| 14 | Schede Passaggi · Multi RX · Decoder · Registrazioni · Identifica | [§8](#8-passaggi-e-linea-temporale), [§13](#13-ricevitore-sdr-e-cascata), [§14](#14-decoder-e-programmi-esterni) |
 
 La finestra si apre larga 1440 pixel e si può stringere fino a 1180; quando manca spazio le etichette dei
 comandi SDR e del decoder diventano suggerimenti, ma i comandi restano tutti visibili.
 
-Il riquadro in basso a sinistra ha quattro **schede**: **Passaggi** (tabella e linea temporale, §8),
+Il riquadro in basso a sinistra ha cinque **schede**: **Passaggi** (tabella e linea temporale, §8),
+**Multi RX** (tutti i satelliti di una banda sotto la cascata, §13),
 **Decoder** (pacchetti ricevuti e qualità del segnale, §14), **Registrazioni** (canale dell'SDR e riascolto, §13)
 e **Identifica** (quale satellite si sta ascoltando, §13). Un clic sul nome cambia scheda; la scelta si ricorda alla riapertura.
 I comandi di ogni scheda sono nella riga sotto i nomi delle schede.
@@ -575,6 +576,32 @@ disco si ferma da sola.
 Nel riascolto l'orologio torna all'ora della registrazione (ambra, come nel tempo simulato) e la sorgente
 SDR è il file: cascata, audio, decoder e DRIFT lavorano come durante il passaggio, e si può cambiare modo o
 decoder. **Rotore, CAT e trasmissione restano fermi.** Alla fine tornano satellite, trasmettitore e SDR di prima.
+
+### Multi RX: chi c'è sulla banda
+
+![Cascata e scheda Multi RX](img/pannello-multirx.png)
+
+La scheda **Multi RX** mostra tutti i satelliti del catalogo, non solo i preferiti, in vista o in arrivo entro
+un'ora. Ognuno ha una linea verticale alla sua frequenza, sulla stessa colonna della cascata SDR che sta sopra: un
+segnale nella cascata ha sotto il nome di chi può averlo prodotto.
+
+| Colore | Satellite |
+|---|---|
+| Verde | in vista |
+| Giallo | arriva entro 10 minuti |
+| Blu | arriva entro un'ora |
+
+- **Frequenza.** È quella che si riceve, Doppler compreso. Chi non è ancora sorto sta dove comparirà all'AOS. Un transponder ha
+  la linea al centro e una fascia tenue larga quanto la banda passante.
+- **FILTRA** sceglie le bande, le stesse del filtro dei Passaggi (§8). Contano i soli trasmettitori attivi.
+- **Nomi.** Se le linee sono fitte non ci stanno tutti: hanno la precedenza i satelliti in vista e poi i primi in arrivo. Con il mouse su
+  una linea si leggono nome, orari, elevazione, frequenza e modo. Lo **Span** della cascata allarga il disegno.
+- **Clic** su una linea o su un nome: seleziona quel satellite e quel trasmettitore, e spegne TERRA.
+- **Bordi.** I numeri con la freccia contano i satelliti fuori dalla finestra, sotto e sopra.
+
+Per tenere ferma la cascata su un tratto di banda conviene **TERRA** con la frequenza centrale e lo Span al massimo. A SDR
+fermo, o con la cascata chiusa, la scheda mostra per intero la prima banda scelta (UHF se non ce n'è). Sotto resta la linea
+temporale dei preferiti.
 
 ### Identifica: che satellite è?
 

@@ -178,7 +178,7 @@ public sealed class AppSettings
     public bool RecordAuto { get; set; }
     /// <summary>Filtro dei passaggi: bande di downlink (HF, VHF, UHF, SHF, X); vuoto = tutti i satelliti.</summary>
     public List<string> PassBands { get; set; } = [];
-    /// <summary>Scheda della fascia bassa alla chiusura: 0 Passaggi, 1 Decoder, 2 Registrazioni, 3 Identifica.</summary>
+    /// <summary>Scheda della fascia bassa alla chiusura: 0 Passaggi, 1 Decoder, 2 Registrazioni, 3 Identifica, 4 Multi RX.</summary>
     public int BottomTab { get; set; }
 
     // ---- programmi esterni (nel selettore del decoder come «Esterno · nome») ----

@@ -266,7 +266,7 @@ public sealed class WaterfallView : Control
                 double rel = Math.Round((f - CenterHz) / step) * step;
                 string s = AudioScale ? f.ToString("0", It) : RelativeScale
                     ? (rel / 1000).ToString("+0.#;−0.#;0", It)
-                    : (f / 1e6).ToString(step % 100_000 == 0 ? "0.0" : step % 10_000 == 0 ? "0.00" : step % 1_000 == 0 ? "0.000" : "0.0000", It);
+                    : ScaleText(f, step);
                 var ft = new FormattedText(s, It, FlowDirection.LeftToRight, Font, 10, Dim);
                 double tx = Math.Clamp(x - ft.Width / 2, 1, w - ft.Width - 1);
                 ctx.DrawText(ft, new Point(tx, (ScaleH - 4 - ft.Height) / 2));
@@ -384,7 +384,11 @@ public sealed class WaterfallView : Control
         e.Handled = true;
     }
 
-    private static double NiceStep(double raw)
+    /// <summary>Frequenza in MHz con i decimali che servono al passo della scala.</summary>
+    internal static string ScaleText(double f, double step) =>
+        (f / 1e6).ToString(step % 100_000 == 0 ? "0.0" : step % 10_000 == 0 ? "0.00" : step % 1_000 == 0 ? "0.000" : "0.0000", It);
+
+    internal static double NiceStep(double raw)
     {
         double p = Math.Pow(10, Math.Floor(Math.Log10(raw)));
         foreach (double m in new[] { 1, 2, 2.5, 5, 10 }) if (m * p >= raw) return m * p;

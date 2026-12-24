@@ -215,16 +215,22 @@ public partial class MainWindow
     private void OnIdDouble(object? sender, TappedEventArgs e) => ChooseIdentified();
     private void OnIdSelect(object? sender, RoutedEventArgs e) => ChooseIdentified();
 
+    /// <summary>Seleziona un satellite, anche non preferito, con il trasmettitore ascoltato; TERRA si spegne.</summary>
+    private void SelectHeard(TrackedSatellite sat, Transmitter? tx)
+    {
+        if (tx is not null) _set.SelectedTransmitter[sat.NoradId] = tx.Uuid;
+        _txShownFor = -1;
+        SetTerra(false);
+        Select(sat.NoradId);
+    }
+
     /// <summary>Passa al satellite scelto, con quel trasmettitore; TERRA si spegne.</summary>
     private void ChooseIdentified()
     {
         if (IdList.SelectedItem is not IdRow { Candidate: var c }) return;
         if (_replay is not null) { StatusText.Text = "Durante il riascolto il satellite non si cambia: prima STOP in Registrazioni"; return; }
         StopIdTrack();
-        if (!c.OrbitOnly) _set.SelectedTransmitter[c.Satellite.NoradId] = c.Tx.Uuid;
-        _txShownFor = -1;
-        SetTerra(false);
-        Select(c.Satellite.NoradId);
+        SelectHeard(c.Satellite, c.OrbitOnly ? null : c.Tx);
         StatusText.Text = c.OrbitOnly
             ? $"Selezionato {c.Satellite.Name}: la frequenza {(c.Tx.DownlinkLow!.Value / 1e6).ToString("0.0000", It)} MHz non è fra le sue in catalogo"
             : $"Selezionato {c.Satellite.Name}: {c.Tx.Label}";
