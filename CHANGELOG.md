@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.14 — 24/12/2026
+
+- Decoder e Identifica: i comandi sono ora nella riga sotto le schede, come nelle Registrazioni.
+
 ## 0.8.13 — 24/12/2026
 
 - **Registrazioni, cestino su ogni riga**: manda la registrazione (`.wav` e `.json`) nel Cestino di Windows, da cui si può ripristinare.

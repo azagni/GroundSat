@@ -217,7 +217,7 @@
 
     <!-- ===================== passaggi + dati ===================== -->
     <Grid Grid.Row="4" ColumnDefinitions="*,12,380">
-      <!-- schede: Passaggi · Decoder · Registrazioni · Identifica (la testata a destra cambia con la scheda) -->
+      <!-- schede: Passaggi · Decoder · Registrazioni · Identifica (i comandi di ognuna sono nella riga sotto) -->
       <Border Classes="panel" Padding="12,4,12,12">
         <Grid RowDefinitions="34,10,*">
           <Border Height="1" VerticalAlignment="Bottom" Background="{StaticResource GsLine}" Margin="-12,0" />
@@ -234,33 +234,6 @@
               <ToggleButton x:Name="DriftToggle" Grid.Column="3" Classes="pill small" Content="DRIFT" MinWidth="72"
                             HorizontalContentAlignment="Center" IsCheckedChanged="OnDrift"
                             ToolTip.Tip="Curva Doppler del passaggio in corso o del prossimo, sulla frequenza del trasmettitore scelto. Un clic nella tabella o sulla linea temporale sceglie un altro passaggio" />
-            </Grid>
-            <Grid x:Name="IdHead" Grid.Column="2" IsVisible="False" VerticalAlignment="Center" ColumnDefinitions="*,12,Auto">
-              <TextBlock x:Name="IdStatus" Classes="label" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-              <Button x:Name="IdSelectButton" Grid.Column="2" Classes="pill small" Content="SELEZIONA" MinWidth="88" HorizontalContentAlignment="Center"
-                      Click="OnIdSelect" IsEnabled="False"
-                      ToolTip.Tip="Passa al satellite scelto nell'elenco, con quel trasmettitore (o doppio clic sulla riga)" />
-            </Grid>
-            <Grid x:Name="DecoderHead" Grid.Column="2" IsVisible="False" VerticalAlignment="Center"
-                  ColumnDefinitions="Auto,8,190,14,Auto,8,130,12,Auto,12,*">
-              <TextBlock x:Name="DecLabel" Classes="label" Text="Decoder" />
-              <ComboBox x:Name="DecoderBox" Grid.Column="2" Height="26" MinHeight="26" FontSize="12" Padding="8,0"
-                        HorizontalAlignment="Stretch" VerticalAlignment="Center" SelectionChanged="OnDecoderChoice"
-                        MaxDropDownHeight="320"
-                        ToolTip.Tip="Auto: dal modo del trasmettitore SatNOGS. Una scelta a mano vale per questo trasmettitore e si ricorda. «Esterno»: apre il programma configurato in Impostazioni › App" />
-              <TextBlock x:Name="DecInLabel" Grid.Column="4" Classes="label" Text="Ingresso" />
-              <ComboBox x:Name="DecoderInputBox" Grid.Column="6" Height="26" MinHeight="26" FontSize="12" Padding="8,0"
-                        HorizontalAlignment="Stretch" VerticalAlignment="Center" SelectionChanged="OnDecoderInput"
-                        ToolTip.Tip="SDR: il canale sintonizzato sul downlink con il Doppler corretto. Oppure un ingresso audio (l'uscita della radio)" />
-              <Panel Grid.Column="8" VerticalAlignment="Center">
-                <ToggleButton x:Name="DecoderToggle" Classes="pill small" Content="ATTIVO" MinWidth="72"
-                              HorizontalContentAlignment="Center" IsCheckedChanged="OnDecoderToggle"
-                              ToolTip.Tip="Acceso: il decoder ascolta e registra i pacchetti (anche con la scheda chiusa)" />
-                <Button x:Name="DecoderOpenButton" Classes="pill small" Content="APRI" MinWidth="72" IsVisible="False"
-                        HorizontalContentAlignment="Center" Click="OnDecoderOpen" />
-              </Panel>
-              <TextBlock x:Name="DecoderCount" Grid.Column="10" FontSize="12" Foreground="{StaticResource GsDim}"
-                         HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
             </Grid>
           </Grid>
 
@@ -322,9 +295,30 @@
             </Border>
           </Grid>
 
-          <!-- Decoder: registro dei pacchetti a sinistra, segnale e ultimo pacchetto a destra -->
-          <Grid x:Name="DecoderBody" Grid.Row="2" ColumnDefinitions="*,12,372" IsVisible="False">
-            <Border Classes="well" Padding="2,4">
+          <!-- Decoder: comandi e registro dei pacchetti a sinistra, segnale e ultimo pacchetto a destra (a tutta altezza) -->
+          <Grid x:Name="DecoderBody" Grid.Row="2" ColumnDefinitions="*,12,372" RowDefinitions="Auto,8,*" IsVisible="False">
+            <Grid x:Name="DecoderHead" VerticalAlignment="Center"
+                  ColumnDefinitions="Auto,8,190,14,Auto,8,130,12,Auto,12,*">
+              <TextBlock x:Name="DecLabel" Classes="label" Text="Decoder" />
+              <ComboBox x:Name="DecoderBox" Grid.Column="2" Height="26" MinHeight="26" FontSize="12" Padding="8,0"
+                        HorizontalAlignment="Stretch" VerticalAlignment="Center" SelectionChanged="OnDecoderChoice"
+                        MaxDropDownHeight="320"
+                        ToolTip.Tip="Auto: dal modo del trasmettitore SatNOGS. Una scelta a mano vale per questo trasmettitore e si ricorda. «Esterno»: apre il programma configurato in Impostazioni › App" />
+              <TextBlock x:Name="DecInLabel" Grid.Column="4" Classes="label" Text="Ingresso" />
+              <ComboBox x:Name="DecoderInputBox" Grid.Column="6" Height="26" MinHeight="26" FontSize="12" Padding="8,0"
+                        HorizontalAlignment="Stretch" VerticalAlignment="Center" SelectionChanged="OnDecoderInput"
+                        ToolTip.Tip="SDR: il canale sintonizzato sul downlink con il Doppler corretto. Oppure un ingresso audio (l'uscita della radio)" />
+              <Panel Grid.Column="8" VerticalAlignment="Center">
+                <ToggleButton x:Name="DecoderToggle" Classes="pill small" Content="ATTIVO" MinWidth="72"
+                              HorizontalContentAlignment="Center" IsCheckedChanged="OnDecoderToggle"
+                              ToolTip.Tip="Acceso: il decoder ascolta e registra i pacchetti (anche con la scheda chiusa)" />
+                <Button x:Name="DecoderOpenButton" Classes="pill small" Content="APRI" MinWidth="72" IsVisible="False"
+                        HorizontalContentAlignment="Center" Click="OnDecoderOpen" />
+              </Panel>
+              <TextBlock x:Name="DecoderCount" Grid.Column="10" FontSize="12" Foreground="{StaticResource GsDim}"
+                         HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            </Grid>
+            <Border Grid.Row="2" Classes="well" Padding="2,4">
               <Grid RowDefinitions="Auto,*">
               <!-- SSTV: parametri di ricezione (come in MMSSTV), solo con il decoder SSTV -->
               <WrapPanel x:Name="SstvBar" IsVisible="False" Margin="4,2,4,6" ItemSpacing="16" LineSpacing="6">
@@ -417,7 +411,7 @@
               </Grid>
               </Grid>
             </Border>
-            <Border Grid.Column="2" Classes="well" Padding="10,8">
+            <Border Grid.Column="2" Grid.RowSpan="3" Classes="well" Padding="10,8">
               <Panel>
               <!-- FT4: cascata audio 0–3000 Hz, avanzamento del periodo, tasti come WSJT-X -->
               <Grid x:Name="FtPanel" IsVisible="False" RowDefinitions="Auto,6,*,6,3,8,Auto,6,Auto,6,Auto">
@@ -553,8 +547,14 @@
                 <TextBlock x:Name="IdTrackInfo" Grid.Row="12" FontSize="12" Foreground="{StaticResource GsDim}" FontFeatures="+tnum" />
               </Grid>
             </Border>
-            <Grid Grid.Column="2" RowDefinitions="Auto,2,*">
-              <Border Padding="6,0" ClipToBounds="True">
+            <Grid Grid.Column="2" RowDefinitions="Auto,8,Auto,2,*">
+              <Grid x:Name="IdHead" VerticalAlignment="Center" ColumnDefinitions="*,12,Auto">
+                <TextBlock x:Name="IdStatus" Classes="label" Margin="6,0,0,0" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                <Button x:Name="IdSelectButton" Grid.Column="2" Classes="pill small" Content="SELEZIONA" MinWidth="88" HorizontalContentAlignment="Center"
+                        Click="OnIdSelect" IsEnabled="False"
+                        ToolTip.Tip="Passa al satellite scelto nell'elenco, con quel trasmettitore (o doppio clic sulla riga)" />
+              </Grid>
+              <Border Grid.Row="2" Padding="6,0" ClipToBounds="True">
                 <DockPanel>
                   <TextBlock Classes="label small i0" Text="Satellite" />
                   <TextBlock Classes="label small i1" Text="Giudizio" />
@@ -564,7 +564,7 @@
                   <TextBlock Classes="label small" Text="Trasmettitore" TextTrimming="CharacterEllipsis" />
                 </DockPanel>
               </Border>
-              <ListBox x:Name="IdList" Grid.Row="2" Classes="compact" SelectionChanged="OnIdSelected" DoubleTapped="OnIdDouble">
+              <ListBox x:Name="IdList" Grid.Row="4" Classes="compact" SelectionChanged="OnIdSelected" DoubleTapped="OnIdDouble">
                 <ListBox.ItemTemplate>
                   <DataTemplate x:DataType="app:IdRow">
                     <DockPanel Background="Transparent" ToolTip.Tip="{Binding Tip}">
@@ -578,7 +578,7 @@
                   </DataTemplate>
                 </ListBox.ItemTemplate>
               </ListBox>
-              <TextBlock x:Name="IdEmpty" Grid.Row="2" Classes="label" HorizontalAlignment="Center" TextAlignment="Center"
+              <TextBlock x:Name="IdEmpty" Grid.Row="4" Classes="label" HorizontalAlignment="Center" TextAlignment="Center"
                          Text="Scrivere ora e frequenza dell'ascolto e premere CERCA,&#10;oppure ADESSO per quello che si sente con l'SDR." />
             </Grid>
           </Grid>

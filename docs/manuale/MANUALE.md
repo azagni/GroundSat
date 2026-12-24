@@ -8,7 +8,7 @@
 
 <p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e decodifica dei pacchetti in un'unica finestra</p>
 
-<p class="cop-ver">Versione 0.8.13 · dicembre 2026</p>
+<p class="cop-ver">Versione 0.8.14 · dicembre 2026</p>
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
@@ -139,6 +139,7 @@ comandi SDR e del decoder diventano suggerimenti, ma i comandi restano tutti vis
 Il riquadro in basso a sinistra ha quattro **schede**: **Passaggi** (tabella e linea temporale, §8),
 **Decoder** (pacchetti ricevuti e qualità del segnale, §14), **Registrazioni** (canale dell'SDR e riascolto, §13)
 e **Identifica** (quale satellite si sta ascoltando, §13). Un clic sul nome cambia scheda; la scelta si ricorda alla riapertura.
+I comandi di Decoder, Registrazioni e Identifica sono nella riga sotto i nomi delle schede.
 
 Con la cascata SDR chiusa la mappa occupa tutta la colonna sinistra:
 
@@ -632,7 +633,7 @@ packet AX.25 in BPSK e la telemetria FUNcube (AO-40 FEC), **CW** per i beacon in
 **SSTV** per le immagini (la ISS, i CubeSat con fotocamera),
 **FT4** per i QSO digitali sui transponder lineari, in ricezione e in trasmissione.
 
-**Intestazione della scheda.**
+**Comandi, nella riga sotto le schede.**
 
 | Comando | Funzione |
 |---|---|
@@ -856,7 +857,7 @@ MMSSTV; le scelte si ricordano.
 
 Il registro a video mostra solo le righe del decoder in uso: passando ad SSTV il registro lascia il
 posto alle miniature, e le righe APRS tornano ripassando ad AX.25 (il registro su disco le ha tutte); il
-contatore in alto a destra conta le immagini.
+contatore a destra di ATTIVO conta le immagini.
 
 **Satellite di prova APRS 144.800.** Nell'elenco dei satelliti c'è **APRS 144.800 (prova)**, NORAD
 330144: un satellite geostazionario fittizio, rifatto a ogni avvio sopra la longitudine del QTH (circa

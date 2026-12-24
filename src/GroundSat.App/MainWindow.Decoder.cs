@@ -125,9 +125,9 @@ public partial class MainWindow
         // la scheda da chi accende: quella spenta lo segnala dopo, quindi rileggere le tre darebbe la vecchia
         int i = rb == TabDecoder ? 1 : rb == TabOther ? 2 : rb == TabIdentify ? 3 : 0;
         PassesHead.IsVisible = PassesBody.IsVisible = i == 0;
-        DecoderHead.IsVisible = DecoderBody.IsVisible = i == 1;
+        DecoderBody.IsVisible = i == 1;
         OtherBody.IsVisible = i == 2;
-        IdHead.IsVisible = IdBody.IsVisible = i == 3;
+        IdBody.IsVisible = i == 3;
         if (_ready) _set.BottomTab = i;
         if (i == 1) DecoderTick();
     }
@@ -136,13 +136,17 @@ public partial class MainWindow
     private void CompactDecoderHead(double width)
     {
         DecLabel.IsVisible = DecInLabel.IsVisible = width >= 700;
-        DecoderCount.IsVisible = width >= 600;
+        DecoderCount.IsVisible = width >= 560;
         // al minimo della finestra anche i due selettori si stringono
         bool tight = width < 460;
         var c = DecoderHead.ColumnDefinitions;
-        c[1].Width = c[5].Width = new GridLength(tight ? 0 : 8);
-        c[2].Width = new GridLength(tight ? 160 : 190);
-        c[6].Width = new GridLength(tight ? 110 : 130);
+        c[1].Width = c[5].Width = new GridLength(width >= 700 ? 8 : 0);         // spazio delle etichette, se ci sono
+        bool min = width < 385;
+        c[3].Width = new GridLength(min ? 8 : 14);
+        c[7].Width = new GridLength(min ? 8 : 12);
+        c[9].Width = new GridLength(min ? 0 : 12);
+        c[2].Width = new GridLength(min ? 150 : tight ? 160 : 190);
+        c[6].Width = new GridLength(min ? 104 : tight ? 110 : 130);
     }
 
     // ---- scelta del decoder e dell'ingresso
