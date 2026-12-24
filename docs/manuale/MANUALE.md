@@ -8,7 +8,7 @@
 
 <p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e decodifica dei pacchetti in un'unica finestra</p>
 
-<p class="cop-ver">Versione 0.8.17 · dicembre 2026</p>
+<p class="cop-ver">Versione 0.8.18 · dicembre 2026</p>
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
@@ -317,6 +317,10 @@ il transponder è invertente (`inv.`), il modo e il nome. La scelta si ricorda p
 **Riquadri RX e TX.** Sono le frequenze **da impostare a terra** in questo istante:
 
 - **RX ↓ downlink** — la frequenza di ricezione, con sotto lo spostamento Doppler;
+- **Δ +1,78 kHz**, in ambra nella casella RX — la sintonia è spostata di tanto rispetto alla nominale, con un clic o la rotella
+  sulla cascata o con la manopola della radio, per esempio per centrare un satellite il cui oscillatore è fuori frequenza. Il
+  Doppler si corregge a partire da lì. Un doppio clic torna alla nominale, e lo stesso fa il cambio di satellite o di
+  trasmettitore. Nei transponder, dove si sceglie un punto della banda, non compare;
 - **TX ↑ uplink** — la frequenza di trasmissione (solo per i transponder e i trasmettitori con
   uplink), con il suo Doppler.
 

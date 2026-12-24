@@ -130,7 +130,13 @@ public partial class MainWindow
     /// <summary>Doppio clic sulla frequenza del satellite: di nuovo la nominale.</summary>
     private void OnSdrFreqReset(object? sender, TappedEventArgs e)
     {
-        if (_set.SdrTerra || _satDownHz is null && _isoRxHz is null) return;
+        if (!_set.SdrTerra) OnTuningReset(sender, e);
+    }
+
+    /// <summary>Doppio clic sullo scostamento nella casella RX (anche con TERRA, che è un'altra frequenza).</summary>
+    private void OnTuningReset(object? sender, TappedEventArgs e)
+    {
+        if (_satDownHz is null && _isoRxHz is null) return;
         _satDownHz = _isoRxHz = null;
         Tick();
         SdrFollow();

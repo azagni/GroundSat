@@ -55,6 +55,17 @@ public static class DopplerPlan
     }
 
     /// <summary>
+    /// Di quanto la sintonia è stata spostata a mano dalla nominale (Hz); null se è al suo posto o se si sta scegliendo
+    /// un punto dentro la banda di un transponder, dove una nominale non c'è.
+    /// </summary>
+    public static double? TuningOffset(Transmitter tx, double satDownHz)
+    {
+        if (tx.DownlinkHz is not double nominal || tx.DownlinkHigh - tx.DownlinkLow > 1000) return null;
+        double off = satDownHz - nominal;
+        return Math.Abs(off) < 5 ? null : off;             // il pannello mostra i 10 Hz
+    }
+
+    /// <summary>
     /// Calcola le frequenze da impostare.
     /// </summary>
     /// <param name="tx">Trasmettitore (beacon o transponder).</param>

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.18 — 24/12/2026
+
+- Dati del satellite, casella RX: se la sintonia è stata spostata a mano dalla nominale lo scostamento compare in ambra, per esempio
+  «Δ +1,78 kHz»; un doppio clic lo azzera.
+
 ## 0.8.17 — 24/12/2026
 
 - Multi RX: sulla cascata un **triangolo verde** indica ogni satellite in vista, sulla sua frequenza con il Doppler, come quello giallo

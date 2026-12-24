@@ -388,6 +388,7 @@ public partial class MainWindow : Window
                 tb.Text = "—";
             VLoc.Text = "—";
             VRxDop.Text = VTxDop.Text = "";
+            ShowTuningOffset(null);
             _aos.Reset();
             SatStatus.Text = sat is null ? "NESSUN TLE" : "NON PROPAGABILE";
             Rotator.SetState(double.NaN, double.NaN, false, _rot?.Position?.AzDeg, _rot?.Position?.ElDeg);
@@ -507,7 +508,8 @@ public partial class MainWindow : Window
             var r = DopplerPlan.Compute(tx, rangeRateKmS, _dopMode, _satDownHz, _isoRxHz);
             UpdateCat(tx, r);
             PublishRig(tx, r);
-            LDopA.Text = r.RxCorrected ? "RX ↓ downlink" : "RX ↓ downlink · fisso";
+            ShowTuningOffset(DopplerPlan.TuningOffset(tx, r.SatDownHz));
+            LDopA.Text = r.RxCorrected ? "RX ↓ downlink" : VRxOffset.IsVisible ? "RX ↓ fisso" : "RX ↓ downlink · fisso";
             VDop2.Text = K(r.RxHz);
             LDopB.Text = r.TxHz is null ? "TX ↑ uplink" : r.TxCorrected ? "TX ↑ uplink" : "TX ↑ uplink · fisso";
             VDop70.Text = r.TxHz is double t ? K(t) : "—";
@@ -519,6 +521,7 @@ public partial class MainWindow : Window
         {
             UpdateCat(null, null);
             _netRig = null;
+            ShowTuningOffset(null);
             LDopA.Text = "Doppler a 145,9 MHz";
             VDop2.Text = Signed(-145.9e6 * rangeRateKmS / Doppler.C / 1000, 3);
             LDopB.Text = "Doppler a 435,0 MHz";
@@ -526,6 +529,12 @@ public partial class MainWindow : Window
             VRxDop.Text = "nessun trasmettitore";
             VTxDop.Text = "";
         }
+    }
+
+    private void ShowTuningOffset(double? hz)
+    {
+        VRxOffset.IsVisible = hz is not null;
+        if (hz is double h) VRxOffset.Text = $"Δ {Signed(h / 1000, 2)} kHz";
     }
 
     /// <summary>

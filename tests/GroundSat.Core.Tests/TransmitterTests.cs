@@ -170,4 +170,14 @@ public class DopplerPlanTests
         Assert.True(DopplerPlan.SupportsIso(Linear(false)));
         Assert.Equal(DopplerMode.RxFixed, DopplerPlan.Effective(Fm(), DopplerMode.Iso));
     }
+
+    [Fact]
+    public void TuningOffset_OnlyForASingleFrequencyMovedByHand()
+    {
+        var fm = Fm();
+        Assert.Null(DopplerPlan.TuningOffset(fm, DopplerPlan.Compute(fm, 4.8, DopplerMode.Full).SatDownHz));
+        Assert.Equal(1780, DopplerPlan.TuningOffset(fm, DopplerPlan.Compute(fm, 4.8, DopplerMode.Full, 436_796_780).SatDownHz)!.Value, 3);
+        Assert.Null(DopplerPlan.TuningOffset(fm, 436_795_003));
+        Assert.Null(DopplerPlan.TuningOffset(Linear(true), 145_935_000));
+    }
 }

@@ -691,7 +691,12 @@
           <Grid Grid.Row="4" ColumnDefinitions="*,8,*">
             <Border Classes="readout">
               <StackPanel Spacing="1">
-                <TextBlock x:Name="LDopA" Classes="label small" Text="Doppler 145,9 MHz" />
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock x:Name="LDopA" Classes="label small" Text="Doppler 145,9 MHz" />
+                  <TextBlock x:Name="VRxOffset" Grid.Column="1" Margin="0,1.5,0,-1.5" Classes="label small" FontFeatures="+tnum" Foreground="#ff9500"
+                             Background="Transparent" Cursor="Hand" IsVisible="False" DoubleTapped="OnTuningReset"
+                             ToolTip.Tip="Sintonia spostata a mano rispetto alla nominale (clic o rotella sulla cascata, manopola della radio). La correzione Doppler continua da qui. Doppio clic: torna alla nominale" />
+                </Grid>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="4">
                   <TextBlock x:Name="VDop2" Classes="big" Text="—" />
                   <TextBlock Classes="unit" Text="kHz" />
