@@ -37,8 +37,16 @@ public partial class MainWindow
         Dispatcher.UIThread.Post(DriftColumn);   // non durante l'impaginazione in corso
     }
 
-    private void DriftColumn() =>
-        PassesBody.ColumnDefinitions[1].Width = new GridLength(DriftBox.IsVisible ? _driftWidth + 12 : 0);
+    private void DriftColumn()
+    {
+        double w = DriftBox.IsVisible ? _driftWidth + 12 : 0;
+        PassesBody.ColumnDefinitions[1].Width = new GridLength(w);
+        PassesBody.Classes.Set("tight", PassesTight = PassesBody.Bounds.Width - w < PassTableW);
+        PassesBody.Classes.Set("narrow", PassesBody.Bounds.Width - w < 600);      // restano nome, AOS, LOS, durata, elevazione
+    }
+
+    /// <summary>Poco posto: colonne strette e stato abbreviato.</summary>
+    private bool PassesTight { get; set; }
 
     /// <summary>Clic sulla linea temporale: seleziona il satellite e proprio quel passaggio.</summary>
     private void OnTimelinePass(TimelinePass p)
@@ -77,7 +85,7 @@ public partial class MainWindow
         if (pass is null || hz is null)
         {
             DriftNone.Text = pass is null ? "nessun passaggio nelle 24 h" : "scegliere un trasmettitore\ncon una frequenza di downlink";
-            DriftInfo.Text = "";
+            DriftInfo.Text = DriftOffset.Text = DriftDelay.Text = "";
             return;
         }
         if (_driftKey != (pass, _set.Qth))
@@ -87,6 +95,12 @@ public partial class MainWindow
         }
         var aos = _set.UseLocalTime ? pass.Aos.ToLocalTime() : pass.Aos;
         DriftInfo.Text = $"{aos:dd/MM} · max {pass.MaxElDeg:0}°";
-        Drift.SetData(_driftPoints, hz.Value, t, _set.UseLocalTime);
+        var seen = _measured.Where(m => m.Sat == pass.Satellite.NoradId && m.Tx == tx!.Uuid && m.T >= pass.Aos && m.T <= pass.Los).ToList();
+        Drift.SetData(_driftPoints, hz.Value, t, _set.UseLocalTime, seen.Select(m => (m.T, m.ShiftHz)).ToArray());
+        var fit = DriftFit.Solve(seen.Select(m => (m.DiffHz, m.SlopeHzS)).ToList());
+        DriftOffset.Text = fit is { } f ? $"scarto {Signed(f.OffsetHz / 1000, 2)} kHz" : "";
+        DriftDelay.Text = fit is { } g && !double.IsNaN(g.DelayS) ? $"{(g.DelayS < -0.05 ? "anticipo" : "ritardo")} {Math.Abs(g.DelayS).ToString("0.0", It)} s" : "";
+        ToolTip.SetTip(DriftOffset, fit is { } h ? $"Differenza media fra segnale misurato e curva: {h.OffsetHz.ToString("+0;−0;0", It)} Hz = "
+            + $"{(h.OffsetHz / hz.Value * 1e6).ToString("+0.0;−0.0;0", It)} ppm, errore dell'oscillatore di bordo più quello del Clock dell'SDR.\n{h.Count} misure, dispersione {h.RmsHz:0} Hz" : null);
     }
 }

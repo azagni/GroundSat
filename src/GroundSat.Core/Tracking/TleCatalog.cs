@@ -84,6 +84,15 @@ public sealed class TleCatalog
         return n;
     }
 
+    /// <summary>Mette <paramref name="sat"/> al posto del satellite (null: lo toglie) e restituisce quello che c'era.</summary>
+    public TrackedSatellite? Swap(int noradId, TrackedSatellite? sat)
+    {
+        var old = Find(noradId);
+        if (sat is null) _byId.Remove(noradId);
+        else _byId[noradId] = sat;
+        return old;
+    }
+
     /// <summary>Carica la copia locale, se c'è.</summary>
     public bool LoadCache()
     {

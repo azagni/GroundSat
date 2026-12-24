@@ -170,7 +170,13 @@ public sealed class AppSettings
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "GroundSat SSTV");
     /// <summary>SSTV: correzione automatica dell'inclinazione.</summary>
     public bool SstvSlant { get; set; } = true;
-    /// <summary>Scheda della fascia bassa alla chiusura: 0 Passaggi, 1 Decoder, 2 Altro.</summary>
+    /// <summary>Registrazioni del canale SDR: cartella ("" = Documenti\GroundSat Registrazioni).</summary>
+    public string RecordFolder { get; set; } = "";
+    public string RecordFolderPath => RecordFolder.Trim().Length > 0 ? RecordFolder.Trim()
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "GroundSat Registrazioni");
+    /// <summary>Registra da sola il satellite selezionato dall'AOS al LOS, con l'SDR acceso.</summary>
+    public bool RecordAuto { get; set; }
+    /// <summary>Scheda della fascia bassa alla chiusura: 0 Passaggi, 1 Decoder, 2 Registrazioni.</summary>
     public int BottomTab { get; set; }
 
     // ---- programmi esterni (nel selettore del decoder come «Esterno · nome») ----

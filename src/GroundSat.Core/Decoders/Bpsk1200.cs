@@ -152,9 +152,13 @@ public sealed class Bpsk1200Decoder : IAudioDecoder, IIqDecoder, IEyeSource
         ao40.Bad += () => _pub.Publish([], false, _carrier, 0);
     }
 
-    /// <summary>Riga del registro per una trama AO-40 FEC: correzioni del Reed-Solomon e i 256 byte in esadecimale.</summary>
-    public static string FuncubeText(byte[] data, int corrected) =>
-        $"[FUNcube AO-40 FEC · {data.Length} byte · RS {corrected} corr.] " + Ax25.Hex(data);
+    /// <summary>
+    /// Riga del registro per una trama AO-40 FEC: correzioni del Reed-Solomon e telemetria in chiaro se è del FUNcube-1,
+    /// altrimenti i 256 byte in esadecimale.
+    /// </summary>
+    public static string FuncubeText(byte[] data, int corrected) => FuncubeTlm.Parse(data) is { } t
+        ? $"[{t.Satellite} · {t.FrameType} · RS {corrected} corr.] " + t.Summary()
+        : $"[FUNcube AO-40 FEC · {data.Length} byte · RS {corrected} corr.] " + Ax25.Hex(data);
 
     /// <summary>Audio reale (USB): la portante è attesa attorno a 1500 Hz.</summary>
     public void Process(ReadOnlySpan<float> audio)

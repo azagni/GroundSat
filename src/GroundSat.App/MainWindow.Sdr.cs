@@ -305,7 +305,12 @@ public partial class MainWindow
         ISdrSource src;
         try
         {
-            if (_set.SdrSource == "Sim")
+            if (_replay is { } file)
+            {
+                src = file;
+                _sdrInfo = $"Riascolto · {Path.GetFileName(_replayInfo!.WavPath)}";
+            }
+            else if (_set.SdrSource == "Sim")
             {
                 src = _sim = new SimSource(_set.SdrSampleRate);
                 _sdrInfo = $"Simulazione · {Rate(src.SampleRate)}";
@@ -381,8 +386,10 @@ public partial class MainWindow
 
     private void StopSdr()
     {
+        StopRecording("SDR fermo");
         _sdrTimer?.Stop();
         var rx = _sdr;
+        _meter = null;
         _sdr = null;
         _sim = null;
         _sdrView = null;
@@ -392,6 +399,7 @@ public partial class MainWindow
         _audio = null;
         SdrStartButton.Content = "START";
         SdrStartButton.Classes.Remove("stop");
+        if (_replay is not null) Dispatcher.UIThread.Post(() => EndReplay("fermato"));
         SdrCaption.Text = "fermo";
         ToolTip.SetTip(SdrFreq, _set.SdrTerra ? TerraTip : "SDR fermo: START per avviarlo; sorgente e preset in Impostazioni › SDR");
         PlainCaption();
@@ -482,6 +490,7 @@ public partial class MainWindow
             }
             dm.Volume = t is null ? 0 : SdrVolume;
         }
+        MeterSync(rx, t);
         _sdrView = new SdrView(frame, center, shown, zoom);
 
         Waterfall.CenterHz = frame;

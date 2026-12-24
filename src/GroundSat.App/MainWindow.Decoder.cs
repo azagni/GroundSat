@@ -91,6 +91,7 @@ public partial class MainWindow
             FtNote($"fondo della cascata {(_set.FtFloorDb > 0 ? "+" : "")}{_set.FtFloorDb} dB");
         };
         InitFtTx();
+        InitRecord();
         FtWaterfall.Tuned += hz => FtWaterfall.MarkerHz = Math.Clamp(Math.Round(hz), 100, 2900);
         DecoderLog.DoubleTapped += (_, _) =>
         {
@@ -124,7 +125,7 @@ public partial class MainWindow
         int i = rb == TabDecoder ? 1 : rb == TabOther ? 2 : 0;
         PassesHead.IsVisible = PassesBody.IsVisible = i == 0;
         DecoderHead.IsVisible = DecoderBody.IsVisible = i == 1;
-        OtherBody.IsVisible = i == 2;
+        RecordHead.IsVisible = OtherBody.IsVisible = i == 2;
         if (_ready) _set.BottomTab = i;
         if (i == 1) DecoderTick();
     }
@@ -727,6 +728,7 @@ public partial class MainWindow
     private void ShowLastPacket(DecodedFrame f)
     {
         bool sstv = f.Decoder == DecoderCatalog.Sstv;
+        string tlm = "";
         PkTitle.Text = PkTitleFor(f.Decoder);
         PkLabels(f.Decoder);
         var body = f.Bytes.AsSpan(0, Math.Max(0, f.Bytes.Length - 2));
@@ -751,6 +753,13 @@ public partial class MainWindow
             int colon = f.Text.IndexOf(':');
             PkInfo.Text = colon >= 0 ? f.Text[(colon + 1)..] : f.Text;
         }
+        else if (FuncubeTlm.Parse(f.Bytes) is { } t)
+        {
+            PkFrom.Text = t.Satellite;
+            PkTo.Text = t.FrameType + (t.FrameType[0] switch { 'W' => " · orbita", 'H' => " · alta ris.", _ => " · messaggio" });
+            PkInfo.Text = t.Panel();
+            tlm = t.Details() + "\n";
+        }
         else
         {
             PkFrom.Text = PkTo.Text = "—";
@@ -758,7 +767,7 @@ public partial class MainWindow
         }
         ToolTip.SetTip(PkInfo, f.Decoder == DecoderCatalog.Sstv
             ? f.Text + (_sstvFiles.TryGetValue(f, out var file) ? "\n" + file : "")
-            : f.Text + "\n" + Ax25.Hex(f.Bytes));
+            : (tlm.Length > 0 ? tlm : f.Text + "\n") + Ax25.Hex(f.Bytes));
     }
 
     private void SavePacket(DecodedFrame f)
@@ -952,11 +961,17 @@ public partial class MainWindow
         for (int i = 0; i < 600; i++) bits.Add((byte)rnd.Next(2));
         for (int f = 0; f < 3; f++)
         {
-            var d = new byte[Ao40Fec.DataBytes];
-            rnd.NextBytes(d);
-            d[0] = (byte)(0x80 | f);
-            System.Text.Encoding.ASCII.GetBytes($"GROUNDSAT FUNCUBE SIM {f + 1}/3").CopyTo(d, 1);
-            bits.AddRange(Ao40Fec.Encode(d));
+            // valori inventati ma plausibili; l'ultima delle tre è una trama con messaggio (FM1)
+            var v = new Dictionary<string, int>
+            {
+                ["pv1"] = 4820 + 10 * f, ["pv2"] = 4790, ["pv3"] = 1210, ["ipv"] = 312 + 6 * f, ["vbat"] = 8140 + 5 * f, ["isys"] = 208 + f,
+                ["reboot"] = 11, ["tb1"] = 12, ["tb2"] = 13, ["tb3"] = 12, ["tbat"] = 9, ["ppt"] = 1,
+                ["txp"] = 700, ["txm"] = 812, ["typ"] = 735, ["tym"] = 790, ["v3"] = 826, ["i3"] = 58, ["v5"] = 836,
+                ["dopp"] = 163, ["rssi"] = 182, ["trf"] = 212, ["irx"] = 60, ["itx3"] = 85, ["itx5"] = 90,
+                ["prev"] = 14, ["pfwd"] = 205, ["tpa"] = 189, ["ipa"] = 210, ["dep0"] = 1, ["dep1"] = 1, ["dep2"] = 1, ["dep3"] = 1,
+                ["seq"] = 731455 + f, ["cmdok"] = 1, ["okasib"] = 1, ["okeps"] = 1, ["okpa"] = 1, ["okrf"] = 1, ["okmse"] = 1, ["okantb"] = 1, ["okanta"] = 1,
+            };
+            bits.AddRange(Ao40Fec.Encode(FuncubeTlm.Build(f == 2 ? 13 : 11 + f, v, f == 2 ? "GROUNDSAT SIM - TELEMETRIA SIMULATA" : "")));
         }
         env.AddRange(mod.Baseband(BpskModulator.Differential(bits)));
         env.AddRange(new float[48000 * 15 - env.Count]);

@@ -69,7 +69,7 @@ public sealed class PacketRow(GroundSat.Core.Decoders.DecodedFrame f, bool local
     public string Tip { get; } = f.Decoder == GroundSat.Core.Decoders.DecoderCatalog.Sstv
         ? f.Text + $"\nimmagine PNG, {f.Bytes.Length / 1024} kB · clic: apri l'immagine"
           + "\ndB: SNR video, escursione nero-bianco (800 Hz) sul rumore di frequenza nei sincronismi"
-        : f.Text + "\n" + GroundSat.Core.Decoders.Ax25.Hex(f.Bytes) + $"\n{f.Bytes.Length} byte{(f.Text.StartsWith('[') ? " di dati" : " con la FCS")} · {f.Decoder}"
+        : (GroundSat.Core.Decoders.FuncubeTlm.Parse(f.Bytes)?.Details() ?? f.Text) + "\n" + GroundSat.Core.Decoders.Ax25.Hex(f.Bytes) + $"\n{f.Bytes.Length} byte{(f.Text.StartsWith('[') ? " di dati" : " con la FCS")} · {f.Decoder}"
           + "\ndB: SNR all'occhio del decisore (con segnale pulito: circa 20 dB in AFSK 1200 e BPSK 1200, 13–15 dB in G3RUH 9600)";
     public GroundSat.Core.Decoders.DecodedFrame Frame { get; } = f;
 }
@@ -152,7 +152,7 @@ public sealed class PassRow : Notifier
     }
 
     /// <summary>Aggiorna lo stato rispetto all'istante corrente.</summary>
-    public void Update(DateTime utc, int selectedId)
+    public void Update(DateTime utc, int selectedId, bool tight = false)
     {
         bool sel = Pass.Satellite.NoradId == selectedId;
         NameBrush = sel ? Palette.Green : Palette.Text;
@@ -161,7 +161,7 @@ public sealed class PassRow : Notifier
         if (Pass.IsActive(utc))
         {
             var left = Pass.Los - utc;
-            Status = $"IN CORSO · LOS fra {(int)left.TotalMinutes}:{left.Seconds:00}";
+            Status = (tight ? "" : "IN CORSO · ") + $"LOS fra {(int)left.TotalMinutes}:{left.Seconds:00}";
             Brush = Palette.Green;
         }
         else

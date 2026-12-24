@@ -13,7 +13,7 @@ namespace GroundSat.App.Controls;
 /// <summary>
 /// Curva Doppler di un passaggio, disposta come una cascata: frequenza in orizzontale con la nominale al
 /// centro (linea tratteggiata), minuti dall'AOS in verticale, dall'alto in basso. Pallino verde all'AOS,
-/// rosso al LOS; durante il passaggio un pallino bianco segna il punto attuale.
+/// rosso al LOS, punti azzurri le frequenze misurate con l'SDR; durante il passaggio un pallino bianco segna il punto attuale.
 /// </summary>
 public sealed class DriftView : Control
 {
@@ -29,6 +29,7 @@ public sealed class DriftView : Control
     private static readonly IBrush Green = new SolidColorBrush(Color.Parse("#39ff14"));
     private static readonly IBrush Red = new SolidColorBrush(Color.Parse("#ff3b4e"));
     private static readonly IBrush Nominal = new SolidColorBrush(Color.Parse("#ffd600"));   // come il triangolo della cascata SDR
+    private static readonly IBrush Seen = new SolidColorBrush(Color.Parse("#00d8ff"));
     private static readonly IBrush PlotBg = new SolidColorBrush(Color.Parse("#05070a"));
     private static readonly IPen GridPen = new Pen(new SolidColorBrush(Color.Parse("#1d2932")), 1);
     private static readonly IPen MajorPen = new Pen(new SolidColorBrush(Color.Parse("#2f424f")), 1);   // righe con il numero
@@ -38,15 +39,17 @@ public sealed class DriftView : Control
     private static readonly Typeface Face = new("Bahnschrift, Segoe UI, sans-serif");
 
     private DriftPoint[] _pts = [];
+    private (DateTime T, double ShiftHz)[] _seen = [];
     private double _hz;
     private DateTime _now;
     private bool _local;
 
     public DriftView() => ClipToBounds = true;
 
-    public void SetData(DriftPoint[] points, double nominalHz, DateTime nowUtc, bool localTime)
+    public void SetData(DriftPoint[] points, double nominalHz, DateTime nowUtc, bool localTime, (DateTime T, double ShiftHz)[]? measured = null)
     {
         _pts = points;
+        _seen = measured ?? [];
         _hz = nominalHz;
         _now = nowUtc;
         _local = localTime;
@@ -115,6 +118,10 @@ public sealed class DriftView : Control
             gc.EndFigure(false);
         }
         ctx.DrawGeometry(null, CurvePen, g);
+
+        // Doppler misurato sulla portante
+        using (ctx.PushClip(plot))
+            foreach (var (t, s) in _seen) ctx.FillRectangle(Seen, new Rect(X(s) - 1, Y(t) - 1, 2, 2));
 
         DrawEnd(ctx, _pts[0], "AOS", Green, X, Y, cx);
         DrawEnd(ctx, _pts[^1], "LOS", Red, X, Y, cx);

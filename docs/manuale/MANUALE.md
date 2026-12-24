@@ -8,7 +8,7 @@
 
 <p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e decodifica dei pacchetti in un'unica finestra</p>
 
-<p class="cop-ver">Versione 0.8.5 · dicembre 2026</p>
+<p class="cop-ver">Versione 0.8.6 · dicembre 2026</p>
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
@@ -131,13 +131,13 @@ I passi 3, 4 e 5 sono facoltativi: senza radio, rotore e SDR GroundSat funziona 
 | 11 | Strategia Doppler e tasto CAT | [§10](#10-strategie-doppler-full-rx-tx-iso), [§11](#11-comando-della-radio-cat) |
 | 12 | Satellite selezionato, stato e trasmettitore | [§9](#9-dati-del-satellite-trasmettitori-e-doppler) |
 | 13 | Frequenze RX/TX con il Doppler e dati di posizione | [§9](#9-dati-del-satellite-trasmettitori-e-doppler) |
-| 14 | Schede Passaggi · Decoder · Altro | [§8](#8-passaggi-e-linea-temporale), [§14](#14-decoder-e-programmi-esterni) |
+| 14 | Schede Passaggi · Decoder · Registrazioni | [§8](#8-passaggi-e-linea-temporale), [§14](#14-decoder-e-programmi-esterni) |
 
 La finestra si apre larga 1440 pixel e si può stringere fino a 1180; quando manca spazio le etichette dei
 comandi SDR e del decoder diventano suggerimenti, ma i comandi restano tutti visibili.
 
 Il riquadro in basso a sinistra ha tre **schede**: **Passaggi** (tabella e linea temporale, §8),
-**Decoder** (pacchetti ricevuti e qualità del segnale, §14) e **Altro**, per ora vuota. Un clic sul
+**Decoder** (pacchetti ricevuti e qualità del segnale, §14) e **Registrazioni** (canale dell'SDR e riascolto, §13). Un clic sul
 nome cambia scheda; la scelta si ricorda alla riapertura.
 
 Con la cascata SDR chiusa la mappa occupa tutta la colonna sinistra:
@@ -257,10 +257,22 @@ cascata: la frequenza in orizzontale, il tempo dall'alto in basso.
 | Numeri a sinistra | minuti dall'AOS |
 | Pallino verde, pallino rosso | AOS e LOS, con l'ora |
 | Pallino bianco | il punto attuale, durante il passaggio (anche in tempo simulato) |
+| Punti azzurri | frequenza **misurata** con l'SDR, circa una al secondo |
+| «scarto» in basso a sinistra | differenza costante fra misura e curva, in kHz |
+| «ritardo» o «anticipo» in basso a destra | secondi di differenza fra il satellite vero e i TLE |
 
 Il grafico mostra il passaggio in corso o il prossimo del satellite selezionato; un clic nella tabella
 o sulla linea temporale ne sceglie un altro. Cambiando trasmettitore la curva si aggiorna. Lo chiudono
-**CLOSE** o di nuovo DRIFT. Con la finestra stretta il grafico copre le ultime colonne della tabella.
+**CLOSE** o di nuovo DRIFT. Quando lo spazio è poco le colonne della
+tabella si stringono, e con la finestra al minimo restano nome, AOS, LOS, durata ed elevazione.
+
+**Doppler misurato.** Con l'SDR acceso e un trasmettitore a frequenza singola in vista GroundSat misura
+dove arriva davvero il segnale: per il CW la riga della portante, per FM, FSK e PSK il baricentro dello
+spettro. La voce in SSB e i transponder non danno una portante da misurare. Lo **scarto** è l'errore
+dell'oscillatore di bordo sommato a quello del *Clock* dell'SDR: se il clock è tarato (§13) resta quello
+del satellite; il suggerimento sulla scritta lo dà anche in ppm. Il **ritardo** si ricava dalla pendenza
+della curva e compare solo se il tratto visto basta a distinguerlo dallo scarto; un valore di qualche
+secondo indica TLE da aggiornare. La FM con voce sposta il baricentro di qualche centinaio di hertz.
 
 ---
 
@@ -509,6 +521,28 @@ già centrato sul cursore corretto per il Doppler, alimenta il demodulatore USB/
 essere il codec USB della radio. Per mandare l'audio a un programma di decodifica (§14) scegliere un
 **cavo audio virtuale** (es. VB-Cable) e indicarlo come ingresso nel programma di decodifica.
 
+### Registrazioni e riascolto
+
+La scheda **Registrazioni** della fascia bassa conserva i passaggi per rivederli e decodificarli con calma.
+
+| Comando | Azione |
+|---|---|
+| **REC** | avvia e ferma la registrazione del canale sintonizzato; mentre registra la scheda è rossa |
+| **AUTO** | con l'SDR acceso registra da solo il satellite selezionato, dall'AOS al LOS |
+| **RIASCOLTA** (o doppio clic sulla riga) | rifà il passaggio dalla registrazione; **STOP**, *Ora* o la fine del file riportano al presente |
+| **CARTELLA** | apre la cartella dei file, `Documenti\GroundSat Registrazioni` |
+
+Si registra il canale largo circa ±24 kHz attorno al cursore, in I/Q, già corretto per il Doppler: circa
+11,5 MB al minuto, 120 MB per un passaggio di 10 minuti. Ogni registrazione è un WAV stereo a 16 bit
+(I a sinistra, Q a destra), leggibile da altri programmi SDR, con accanto un `.json` che contiene satellite,
+trasmettitore, TLE e la frequenza sintonizzata istante per istante: senza il `.json` il riascolto in GroundSat
+non è possibile. Cambiando satellite o trasmettitore la registrazione si chiude; sotto 1 GB libero sul
+disco si ferma da sola.
+
+Nel riascolto l'orologio torna all'ora della registrazione (ambra, come nel tempo simulato) e la sorgente
+SDR è il file: cascata, audio, decoder e DRIFT lavorano come durante il passaggio, e si può cambiare modo o
+decoder. **Rotore, CAT e trasmissione restano fermi.** Alla fine tornano satellite, trasmettitore e SDR di prima.
+
 ### Segnale acustico di AOS
 
 Con *Audio AOS* attivo (*Impostazioni › Stazione*) GroundSat suona un breve «plin plon» quando il
@@ -606,9 +640,14 @@ Reed-Solomon (160,128) intercalate, uno scrambler CCSDS, un codice convoluzional
 bit ogni 80 simboli. A ogni simbolo il decoder controlla il sincronismo sugli ultimi 5200: con almeno
 57 bit su 65 giusti (in una delle due polarità) toglie l'interleaver, decodifica con un Viterbi a
 decisioni soffici, toglie lo scrambler e corregge con il Reed-Solomon fino a 16 byte errati per
-parola. Nel registro la riga comincia con `[FUNcube AO-40 FEC · 256 byte · RS n corr.]` (n: byte
-corretti dal Reed-Solomon) e segue la trama in esadecimale; la lettura dei campi della telemetria
-arriverà più avanti. Sensibilità misurata: metà delle trame a circa 2 dB di Es/N0 per simbolo di
+parola. Per il FUNcube-1 (AO-73) la riga del registro comincia con `[FUNcube-1 · WO3 · RS n corr.]` (tipo
+di trama e byte corretti dal Reed-Solomon) e segue la telemetria in chiaro: tensione e temperatura della
+batteria, corrente dei pannelli e consumo, potenza e temperatura del PA, eclisse e *safe mode*. Il suggerimento
+sulla riga dà tutti i valori: tensioni dei pannelli, temperature delle facce, bus, correnti di RX e TX,
+riavvii e comandi. WO sono le trame con i dati dell'orbita intera, HR quelle ad alta risoluzione, FM i messaggi di
+testo; di WO e HR si legge per ora la sola parte in tempo reale. Formato e calibrazioni sono quelli pubblicati da
+AMSAT-UK. Gli altri satelliti della famiglia hanno campi diversi: la riga comincia con
+`[FUNcube AO-40 FEC · 256 byte · RS n corr.]` e segue la trama in esadecimale. Sensibilità misurata: metà delle trame a circa 2 dB di Es/N0 per simbolo di
 canale (circa 6 dB di Eb/N0 per bit d'informazione), 19 su 20 a 4 dB: il codice correttore guadagna
 circa 2 dB sull'AX.25. Durante la telemetria FUNcube i dati casuali formano ogni tanto dei falsi flag
 HDLC: quelle non sono contate fra le trame AX.25 scartate.
@@ -910,6 +949,7 @@ Versione, autore, licenza e crediti dei dati e delle librerie usate.
 | `%APPDATA%\GroundSat\tle.txt`, `transmitters.json` | copie locali di TLE e trasmettitori SatNOGS, usate anche senza rete |
 | `%APPDATA%\GroundSat\pacchetti\AAAA-MM-GG.txt` | pacchetti ricevuti dai decoder, un file al giorno (§14) |
 | `%APPDATA%\GroundSat\groundsat_ft4.adi` | log ADIF dei QSO in FT4, da importare nel proprio programma di log. Satellite e frequenze ci sono solo se il satellite scelto era in vista |
+| `Documenti\GroundSat Registrazioni\*.wav`, `*.json` | registrazioni del canale SDR (§13); la cartella si cambia con `RecordFolder` in `settings.json`, a programma chiuso |
 | `%APPDATA%\GroundSat\save-error.txt` | compare solo se le impostazioni non si sono potute salvare |
 
 Al primo avvio senza copia propria dei trasmettitori, GroundSat usa quella di SkyRoof se presente.

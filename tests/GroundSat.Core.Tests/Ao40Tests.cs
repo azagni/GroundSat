@@ -126,7 +126,7 @@ public class Ao40Tests(ITestOutputHelper log)
         for (int i = 0; i < data.Count; i++)
         {
             Assert.Equal(data[i], got[i].Bytes);
-            Assert.StartsWith("[FUNcube AO-40 FEC · 256 byte · RS 0 corr.] 81 ", got[i].Text);
+            Assert.StartsWith("[FUNcube-1 · WO2 · RS 0 corr.] ", got[i].Text);
         }
     }
 
@@ -167,4 +167,53 @@ public class Ao40Tests(ITestOutputHelper log)
     }
 
     internal static double Gauss(Random r) => Math.Sqrt(-2 * Math.Log(1 - r.NextDouble())) * Math.Cos(2 * Math.PI * r.NextDouble());
+
+    [Fact]
+    public void FuncubeTelemetry_FieldsAreWhereTheSpecificationPutsThem()
+    {
+        // campi scritti a mano nelle posizioni della specifica «as flown» (bit contati dopo il byte di intestazione)
+        var d = new byte[256];
+        void Put(int bit, int bits, int v)
+        {
+            for (int k = 0; k < bits; k++)
+                if ((v >> (bits - 1 - k) & 1) != 0) d[1 + (bit + k) / 8] |= (byte)(0x80 >> (bit + k) % 8);
+        }
+        d[0] = 0x8D;                                    // modello di volo, tipo 13 = FM1
+        Put(48, 16, 321); Put(64, 16, 8123); Put(80, 16, 210); Put(152, 8, 0xF9);
+        Put(222, 10, 700); Put(262, 10, 826); Put(308, 8, 212); Put(340, 8, 14); Put(348, 8, 205); Put(356, 8, 176);
+        Put(392, 24, 731455); Put(429, 1, 1); Put(430, 1, 1); Put(435, 1, 1);
+        System.Text.Encoding.ASCII.GetBytes("CIAO DA AO-73").CopyTo(d, 56);
+        var t = FuncubeTlm.Parse(d)!;
+        Assert.Equal("FUNcube-1", t.Satellite);
+        Assert.Equal("FM1", t.FrameType);
+        Assert.Equal("CIAO DA AO-73", t.Message);
+        Assert.Equal(8.123, t.BatteryV, 3);
+        Assert.Equal(321, t.SolarMa);
+        Assert.Equal(210, t.SystemMa);
+        Assert.Equal(-7, t.Celsius("tbat"));
+        Assert.Equal(13.13, t.PanelC("txp"), 2);
+        Assert.Equal(11.99, t.RfC, 2);
+        Assert.Equal(20, t.PaC, 6);
+        Assert.InRange(t.ForwardMw, 280, 300);
+        Assert.Equal(731455, t.Raw("seq"));
+        Assert.True(t.Flag("okeps") && t.Flag("okpa") && t.Flag("eclipse") && !t.Flag("safe") && !t.Flag("okrf"));
+        Assert.Contains("8,12 V −7 °C", t.Summary());
+        Assert.Contains("eclisse", t.Summary());
+        Assert.DoesNotContain("SAFE", t.Summary());
+        // altri satelliti della famiglia: altri campi, resta l'esadecimale
+        d[0] = 0xC0;
+        Assert.Null(FuncubeTlm.Parse(d));
+        Assert.StartsWith("[FUNcube AO-40 FEC · 256 byte · RS 2 corr.] C0 ", Bpsk1200Decoder.FuncubeText(d, 2));
+    }
+
+    [Fact]
+    public void FuncubeTelemetry_BuildAndParseAgree()
+    {
+        var v = new Dictionary<string, int> { ["pv1"] = 4820, ["tbat"] = 9, ["tym"] = 790, ["v5"] = 836, ["seq"] = 16777215, ["wait"] = 1 };
+        var t = FuncubeTlm.Parse(FuncubeTlm.Build(20, v))!;
+        Assert.Equal("HR3", t.FrameType);
+        foreach (var (k, x) in v) Assert.Equal(x, t.Raw(k));
+        Assert.Equal(0, t.Raw("swabf"));
+        Assert.Equal("", t.Message);
+    }
 }

@@ -25,6 +25,7 @@ public sealed class PassTimeline : Control
     private const double ScaleW = 30;  // scala delle elevazioni a sinistra
     private const double TopPad = 1;   // i 90° sul bordo superiore
     private static readonly TimeSpan DefaultSpan = TimeSpan.FromHours(2);
+    private static readonly TimeSpan LongPass = TimeSpan.FromHours(3);
 
     private static readonly IBrush SkyTop = new SolidColorBrush(Color.Parse("#16263a"));
     private static readonly IBrush SkyBottom = new SolidColorBrush(Color.Parse("#0d1016"));
@@ -111,11 +112,11 @@ public sealed class PassTimeline : Control
 
         DrawTimeAxis(ctx, w, h);
 
-        // colline: prima le altre, il selezionato sopra
+        // colline: sotto a tutte le fasce lunghe (geostazionari), poi le altre, il selezionato sopra
         var labels = new List<Rect>();
         using (ctx.PushClip(plot))
         {
-            foreach (var p in _passes.OrderBy(p => p.Id == _selectedId).ThenBy(p => p.Aos))
+            foreach (var p in _passes.OrderBy(p => p.Los - p.Aos < LongPass).ThenBy(p => p.Id == _selectedId).ThenBy(p => p.Aos))
             {
                 if (p.Los < Start || p.Aos > Start + _span || p.Points.Length < 2) continue;
                 DrawHill(ctx, p);
@@ -260,17 +261,25 @@ public sealed class PassTimeline : Control
         _dragging = false;
     }
 
-    /// <summary>Il passaggio sotto il punto: dentro la collina, o vicino all'etichetta, il più alto.</summary>
+    /// <summary>
+    /// Il passaggio sotto il punto: fra le colline che lo contengono la più bassa (quella più alta si può cliccare
+    /// sopra di essa), altrimenti la più vicina entro l'altezza dell'etichetta.
+    /// </summary>
     private TimelinePass? HitPass(Point pos)
     {
         DateTime t = Start + TimeSpan.FromSeconds((pos.X - ScaleW) / PlotW * _span.TotalSeconds);
-        TimelinePass? best = null;
+        TimelinePass? best = null, near = null;
+        double nearest = 18;
         foreach (var p in _passes)
         {
             if (t < p.Aos || t > p.Los) continue;
             double el = p.Points.MinBy(q => Math.Abs((q.T - t).TotalSeconds)).El;
-            if (pos.Y >= Y(el) - 18 && pos.Y <= Y(0) && (best is null || p.MaxElDeg > best.MaxElDeg)) best = p;
+            if (pos.Y > Y(0)) continue;
+            double above = Y(el) - pos.Y;      // sopra il profilo: positivo
+            if (above <= 0) { if (best is null || p.MaxElDeg < best.MaxElDeg) best = p; }
+            else if (above <= nearest) { nearest = above; near = p; }
         }
-        return best;
+        // sull'etichetta di una collina bassa si è già dentro una fascia lunga: vince la collina
+        return best is null || near is not null && best.Los - best.Aos >= LongPass ? near ?? best : best;
     }
 }

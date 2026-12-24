@@ -323,6 +323,7 @@ public partial class MainWindow : Window
         UpdateRadar(t, selSat, radarObjs, sunLook, (moonLa.AzDeg, moonLa.ElDeg));
         UpdateData(t, selSat, selState);
         UpdatePasses(t);
+        RecordTick(selState is not null && selState.Look.ElDeg > _set.MinElevationDeg);
         UpdateDrift(t);
     }
 
@@ -392,6 +393,7 @@ public partial class MainWindow : Window
         }
         SatName.Text = sat.Name;
         SatNorad.Text = $"NORAD {sat.NoradId}";
+        ToolTip.SetTip(SatName, $"{sat.Name} · NORAD {sat.NoradId}");
         RefreshTransmitters(sat.NoradId);
         var la = s.Look;
         bool inView = la.ElDeg > _set.MinElevationDeg;
@@ -402,6 +404,7 @@ public partial class MainWindow : Window
         SatStatus.Text = inView ? "IN VISTA" : la.ElDeg > 0 ? "SOTTO EL. MIN." : "SOTTO L'ORIZZONTE";
         var chip = inView ? Palette.Green : Palette.Dim;
         SatStatus.Foreground = chip;
+        FitSatHead();
         SatStatusChip.BorderBrush = chip;
 
         IBrush vb = inView ? Palette.Green : Palette.Text;
@@ -429,6 +432,22 @@ public partial class MainWindow : Window
             else { LNext.Text = "AOS fra"; VNext.Text = Countdown(p.Aos - t); }
         }
         else { LNext.Text = "AOS fra"; VNext.Text = "—"; }
+    }
+
+    /// <summary>Nome lungo: il numero NORAD lascia il posto (resta nel suggerimento) e il nome non finisce sotto lo stato.</summary>
+    private void FitSatHead()
+    {
+        foreach (Control c in new Control[] { SatName, SatNorad, SatStatusChip })
+        {
+            if (c == SatNorad) c.IsVisible = true;
+            c.MaxWidth = double.PositiveInfinity;
+            c.InvalidateMeasure();
+            c.Measure(Avalonia.Size.Infinity);
+        }
+        double room = SatHead.Bounds.Width - SatStatusChip.DesiredSize.Width - 8;
+        if (room <= 0) return;
+        SatNorad.IsVisible = SatName.DesiredSize.Width + SatNorad.DesiredSize.Width <= room;
+        SatName.MaxWidth = room;
     }
 
     // ---------------------------------------------------------------------------------------
@@ -918,7 +937,7 @@ public partial class MainWindow : Window
                 _timeline = hills;
                 _updatingLists = false;
                 PassesCaption.Text = $"{passes.Count} passaggi · orari {(_set.UseLocalTime ? "locali" : "UTC")}";
-                foreach (var r in _passRows) r.Update(Now, _set.SelectedId);
+                foreach (var r in _passRows) r.Update(Now, _set.SelectedId, PassesTight);
             }, TaskScheduler.FromCurrentSynchronizationContext());
             return;
         }
@@ -928,7 +947,7 @@ public partial class MainWindow : Window
         for (int i = _passRows.Count - 1; i >= 0; i--)
             if (_passRows[i].Pass.Los < t) _passRows.RemoveAt(i);
         _updatingLists = false;
-        foreach (var r in _passRows) r.Update(t, _set.SelectedId);
+        foreach (var r in _passRows) r.Update(t, _set.SelectedId, PassesTight);
         Timeline.SetData(_timeline, t, _set.SelectedId, _set.UseLocalTime);
     }
 
@@ -940,13 +959,16 @@ public partial class MainWindow : Window
     {
         if (sender is Button { Tag: string tag } && int.TryParse(tag, out int minutes))
         {
+            if (_replay is not null) { StatusText.Text = "Durante il riascolto l'ora è quella della registrazione"; return; }
             _offset += TimeSpan.FromMinutes(minutes);
+            _meter = null;                                   // le letture in corso sono dell'ora di prima
             Tick();
         }
     }
 
     private void OnTimeNow(object? sender, RoutedEventArgs e)
     {
+        if (_replay is not null) { EndReplay("fermato"); return; }
         bool wasSim = _offset != TimeSpan.Zero;
         _offset = TimeSpan.Zero;
         if (wasSim) _passesDirty = true;
@@ -1006,6 +1028,7 @@ public partial class MainWindow : Window
 
     protected override void OnClosing(WindowClosingEventArgs e)
     {
+        EndReplay("", closing: true);
         _set.MapCenterLon = Map.CenterLon;
         _set.MapCenterLat = Map.CenterLat;
         _set.MapZoom = Map.Zoom;

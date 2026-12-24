@@ -31,6 +31,9 @@ public sealed class SdrReceiver : IDisposable
     private float[] _workA = [], _outA = [];
     private volatile Demodulator? _demod;
     private volatile IqTap? _tap;
+    private volatile CarrierMeter? _meter;
+    private volatile IqRecorder? _recorder;
+    private long _meterCentre;
     private long _dropped;
 
     public ISdrSource Source { get; }
@@ -56,6 +59,12 @@ public sealed class SdrReceiver : IDisposable
         get => _tap;
         set => _tap = value;
     }
+
+    /// <summary>Misura della portante sul canale di sintonia (null = spenta).</summary>
+    public CarrierMeter? Meter { get => _meter; set => _meter = value; }
+
+    /// <summary>Registrazione del canale di sintonia (null = spenta).</summary>
+    public IqRecorder? Recorder { get => _recorder; set => _recorder = value; }
 
     /// <summary>Frequenza da demodulare, relativa al centro della sorgente (Hz).</summary>
     public double DemodOffsetHz
@@ -109,17 +118,25 @@ public sealed class SdrReceiver : IDisposable
 
         var dm = _demod;
         var tap = _tap;
-        if (dm is not null || tap is not null)
+        var meter = _meter;
+        var rec = _recorder;
+        if (dm is not null || tap is not null || meter is not null || rec is not null)
         {
             if (_workA.Length < iq.Length) _workA = new float[iq.Length];
             var wa = _workA.AsSpan(0, iq.Length);
             iq.CopyTo(wa);
+            double offset = _ncoA.OffsetHz;
             _ncoA.Process(wa);
             if (_outA.Length < need) _outA = new float[need];
             int na = _decA.Process(wa, _outA);
             var ch = _outA.AsSpan(0, 2 * na);
             dm?.Process(ch);
             tap?.Invoke(ch);
+            long centre = Source.CenterHz;
+            rec?.Process(ch, centre + offset);
+            // il primo blocco dopo una risintonia può contenere campioni del centro precedente
+            if (centre == _meterCentre) meter?.Process(ch, centre + offset, DateTime.UtcNow);
+            _meterCentre = centre;
         }
     }
 

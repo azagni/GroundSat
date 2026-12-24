@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.8.6 — 24/12/2026
+
+- **Doppler misurato** nel grafico DRIFT: punti azzurri con la frequenza vera del segnale, una misura al secondo dall'SDR (portante per
+  il CW, baricentro dello spettro per FM, FSK e PSK). Sotto, lo scarto costante in kHz (oscillatori) e il ritardo o l'anticipo del
+  satellite in secondi (TLE vecchi), quando la parte di passaggio vista basta a separarli.
+- **Registrazioni**, al posto della scheda *Altro*: REC salva il canale sintonizzato (±24 kHz, I/Q, WAV a 16 bit, circa 11,5 MB al
+  minuto), AUTO il passaggio del satellite selezionato dall'AOS al LOS. RIASCOLTA rifà il passaggio dal file: orologio, mappa,
+  cascata, audio, decoder e DRIFT, con i TLE di allora; rotore, CAT e trasmissione restano fermi.
+- **Telemetria FUNcube in chiaro** (AO-73): batteria, pannelli, consumi, temperature, potenza del PA, stato di bordo e messaggi, con le
+  calibrazioni ufficiali di AMSAT-UK.
+- Linea temporale: con un satellite sempre in vista fra i preferiti si può di nuovo cliccare la collina degli altri.
+- I nomi lunghi (RS-44) non finiscono più sotto «SOTTO L'ORIZZONTE»; con il DRIFT aperto le colonne dei passaggi si stringono invece
+  di finire coperte.
+
 ## 0.8.5 — 22/12/2026
 
 - **DRIFT**, nella scheda Passaggi: a destra della tabella il grafico della curva Doppler del passaggio, con la frequenza nominale
