@@ -34,6 +34,12 @@ public class DriftCurveTests
             for (int i = 1; i < c.Length; i++) Assert.True(c[i].ShiftHz(Hz) < c[i - 1].ShiftHz(Hz));
             var zero = c.MinBy(q => Math.Abs(q.ShiftHz(Hz)));
             Assert.InRange((zero.T - p.Tca).TotalSeconds, -20, 20);
+            var tca = DriftCurve.ClosestApproach(c, p, Milano)!.Value;
+            Assert.InRange((tca.T - zero.T).TotalSeconds, -10, 10);
+            Assert.Equal(0, sat.Compute(tca.T, Milano)!.Look.RangeRateKmS, 3);      // meno di 1 m/s: mezzo hertz in 2 m
+            Assert.True(sat.Compute(tca.T.AddSeconds(-5), Milano)!.Look.RangeKm > tca.RangeKm);
+            Assert.True(sat.Compute(tca.T.AddSeconds(5), Milano)!.Look.RangeKm > tca.RangeKm);
+            Assert.Null(DriftCurve.ClosestApproach(c.Take(20).ToArray(), p, Milano));   // solo l'inizio: nessun minimo
             Assert.Equal(3 * c[0].ShiftHz(Hz), c[0].ShiftHz(3 * Hz), 3);   // proporzionale alla frequenza
         }
     }

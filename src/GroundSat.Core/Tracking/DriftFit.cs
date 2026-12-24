@@ -10,6 +10,18 @@ namespace GroundSat.Core.Tracking;
 /// </summary>
 public readonly record struct DriftFit(double OffsetHz, double DelayS, double RmsHz, int Count)
 {
+    /// <summary>
+    /// TCA misurato: l'istante in cui il segnale ricevuto passa per il Doppler zero. È quello dei TLE più il ritardo
+    /// trovato nelle misure. Null se il ritardo non si può ricavare o se le misure non stanno sui due lati del TCA:
+    /// prima sarebbe una previsione, non una misura.
+    /// </summary>
+    public DateTime? MeasuredTca(DateTime computedTca, DateTime firstReading, DateTime lastReading)
+    {
+        if (double.IsNaN(DelayS)) return null;
+        var t = computedTca.AddSeconds(DelayS);
+        return firstReading < t && t < lastReading ? t : null;
+    }
+
     /// <param name="points">Differenza fra misura e curva (Hz) e pendenza della curva (Hz/s) allo stesso istante.</param>
     public static DriftFit? Solve(IReadOnlyList<(double DiffHz, double SlopeHzS)> points)
     {

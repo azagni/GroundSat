@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.7 — 24/12/2026
+
+- **DRIFT**: **TCA misurato** (Time of Closest Approach), con un pallino azzurro: l'ora al secondo in cui il segnale ricevuto passa per il
+  Doppler zero e la sua frequenza in quel momento. Compare quando l'SDR ha misurato il segnale prima e dopo il massimo avvicinamento.
+  Il suggerimento sul grafico lo confronta con il TCA calcolato dai TLE e dà la distanza minima.
+
 ## 0.8.6 — 24/12/2026
 
 - **Doppler misurato** nel grafico DRIFT: punti azzurri con la frequenza vera del segnale, una misura al secondo dall'SDR (portante per

@@ -13,7 +13,7 @@ namespace GroundSat.App.Controls;
 /// <summary>
 /// Curva Doppler di un passaggio, disposta come una cascata: frequenza in orizzontale con la nominale al
 /// centro (linea tratteggiata), minuti dall'AOS in verticale, dall'alto in basso. Pallino verde all'AOS,
-/// rosso al LOS, punti azzurri le frequenze misurate con l'SDR; durante il passaggio un pallino bianco segna il punto attuale.
+/// rosso al LOS, punti azzurri le frequenze misurate con l'SDR e pallino azzurro al TCA misurato, con ora e frequenza; durante il passaggio un pallino bianco segna il punto attuale.
 /// </summary>
 public sealed class DriftView : Control
 {
@@ -42,16 +42,19 @@ public sealed class DriftView : Control
     private (DateTime T, double ShiftHz)[] _seen = [];
     private double _hz;
     private DateTime _now;
+    private (DateTime T, double Hz)? _tca;
     private bool _local;
 
     public DriftView() => ClipToBounds = true;
 
-    public void SetData(DriftPoint[] points, double nominalHz, DateTime nowUtc, bool localTime, (DateTime T, double ShiftHz)[]? measured = null)
+    public void SetData(DriftPoint[] points, double nominalHz, DateTime nowUtc, bool localTime, (DateTime T, double ShiftHz)[]? measured = null,
+                        (DateTime T, double Hz)? measuredTca = null)
     {
         _pts = points;
         _seen = measured ?? [];
         _hz = nominalHz;
         _now = nowUtc;
+        _tca = measuredTca;
         _local = localTime;
         InvalidateVisual();
     }
@@ -125,6 +128,27 @@ public sealed class DriftView : Control
 
         DrawEnd(ctx, _pts[0], "AOS", Green, X, Y, cx);
         DrawEnd(ctx, _pts[^1], "LOS", Red, X, Y, cx);
+
+        // massimo avvicinamento misurato: la curva scende da destra in alto a sinistra in basso, a destra sotto il punto è libero
+        if (_tca is var (tca, tcaHz) && tca > aos && tca < los && Math.Abs(tcaHz - _hz) < max)
+        {
+            var c = new Point(X(tcaHz - _hz), Y(tca));
+            ctx.DrawEllipse(Seen, DotPen, c, 5, 5);
+            var lines = new List<FormattedText>
+            {
+                Ft($"TCA {(_local ? tca.ToLocalTime() : tca):HH:mm:ss}", 11, Seen),
+                Ft((tcaHz / 1e6).ToString("0.00000", It) + " MHz", 11, Seen),
+            };
+            double lh = Math.Ceiling(lines.Max(l => l.Height));
+            double ty = Math.Min(c.Y + 6, plot.Bottom - 2 - lh * lines.Count);
+            double tx = Math.Max(cx, c.X) + 10;
+            foreach (var l in lines)
+            {
+                ctx.FillRectangle(PlotBg, new Rect(tx, ty, l.Width + 4, lh));
+                ctx.DrawText(l, new Point(tx + 2, ty));
+                ty += lh;
+            }
+        }
 
         // dove si è adesso (anche in tempo simulato)
         if (_now > aos && _now < los)

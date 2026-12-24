@@ -79,10 +79,15 @@ public class CarrierAndRecordingTests
         var f = DriftFit.Solve(pts)!.Value;
         Assert.Equal(650, f.OffsetHz, 15.0);
         Assert.Equal(2, f.DelayS, 0.2);
+        // TCA misurato: 2 s dopo quello dei TLE, solo con misure sui due lati
+        var tca = f.MeasuredTca(T0.AddSeconds(300), T0, T0.AddSeconds(590))!.Value;
+        Assert.Equal(302, (tca - T0).TotalSeconds, 0.2);
+        Assert.Null(f.MeasuredTca(T0.AddSeconds(300), T0, T0.AddSeconds(295)));
         // solo l'inizio del passaggio, pendenza quasi costante: lo scarto sì, il ritardo no
         var few = Enumerable.Range(0, 10).Select(i => (650.0 + i % 2, -3.0)).ToList();
         var g = DriftFit.Solve(few)!.Value;
         Assert.True(double.IsNaN(g.DelayS));
+        Assert.Null(g.MeasuredTca(T0.AddSeconds(50), T0, T0.AddSeconds(100)));
         Assert.Equal(650.5, g.OffsetHz, 1.0);
         Assert.Null(DriftFit.Solve(few.Take(4).ToList()));
     }

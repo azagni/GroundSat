@@ -31,6 +31,29 @@ public static class DriftCurve
         return pts.ToArray();
     }
 
+    /// <summary>
+    /// TCA (Time of Closest Approach): istante di minima distanza, dove la velocità radiale passa da avvicinamento ad
+    /// allontanamento e il Doppler è zero. Non coincide esattamente con la massima elevazione. Null se nel passaggio
+    /// non c'è (satellite geostazionario); con più minimi, il più vicino.
+    /// </summary>
+    public static (DateTime T, double RangeKm)? ClosestApproach(IReadOnlyList<DriftPoint> pts, SatPass pass, GeoPoint observer)
+    {
+        (DateTime T, double RangeKm)? best = null;
+        for (int i = 1; i < pts.Count; i++)
+        {
+            if (!(pts[i - 1].RangeRateKmS < 0 && pts[i].RangeRateKmS >= 0)) continue;
+            DateTime a = pts[i - 1].T, b = pts[i].T;
+            while ((b - a).TotalMilliseconds > 10)
+            {
+                var m = a + (b - a) / 2;
+                if (pass.Satellite.Compute(m, observer) is not { } s) break;
+                if (s.Look.RangeRateKmS < 0) a = m; else b = m;
+            }
+            if (pass.Satellite.Compute(b, observer) is { } c && (best is null || c.Look.RangeKm < best.Value.RangeKm)) best = (b, c.Look.RangeKm);
+        }
+        return best;
+    }
+
     /// <summary>Passo "tondo" (1, 2, 5 × 10ⁿ) che divide <paramref name="range"/> in al massimo <paramref name="maxTicks"/> parti.</summary>
     public static double NiceStep(double range, int maxTicks)
     {

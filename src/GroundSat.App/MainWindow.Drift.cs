@@ -18,6 +18,7 @@ public partial class MainWindow
     private SatPass? _driftChosen;                 // passaggio scelto con un clic (tabella o linea temporale)
     private (SatPass? Pass, Core.Geo.GeoPoint Qth) _driftKey;
     private DriftPoint[] _driftPoints = [];
+    private (DateTime T, double RangeKm)? _driftTca;
     private double _driftWidth = 320;
 
     private void OnDrift(object? sender, RoutedEventArgs e)
@@ -72,6 +73,8 @@ public partial class MainWindow
         return _radarPass is { } r && r.Satellite.NoradId == _set.SelectedId ? r : null;
     }
 
+    private string Hms(DateTime utc) => (_set.UseLocalTime ? utc.ToLocalTime() : utc).ToString("HH:mm:ss");
+
     private void UpdateDrift(DateTime t)
     {
         if (!DriftBox.IsVisible) return;
@@ -92,12 +95,20 @@ public partial class MainWindow
         {
             _driftKey = (pass, _set.Qth);
             _driftPoints = DriftCurve.Sample(pass, _set.Qth);
+            _driftTca = DriftCurve.ClosestApproach(_driftPoints, pass, _set.Qth);
         }
         var aos = _set.UseLocalTime ? pass.Aos.ToLocalTime() : pass.Aos;
         DriftInfo.Text = $"{aos:dd/MM} · max {pass.MaxElDeg:0}°";
         var seen = _measured.Where(m => m.Sat == pass.Satellite.NoradId && m.Tx == tx!.Uuid && m.T >= pass.Aos && m.T <= pass.Los).ToList();
-        Drift.SetData(_driftPoints, hz.Value, t, _set.UseLocalTime, seen.Select(m => (m.T, m.ShiftHz)).ToArray());
         var fit = DriftFit.Solve(seen.Select(m => (m.DiffHz, m.SlopeHzS)).ToList());
+        // TCA dalle misure: istante del Doppler zero e frequenza ricevuta in quel momento
+        (DateTime T, double Hz)? tca = fit is { } q && _driftTca is { } calc && q.MeasuredTca(calc.T, seen.Min(m => m.T), seen.Max(m => m.T)) is { } at
+            ? (at, hz.Value + q.OffsetHz) : null;
+        Drift.SetData(_driftPoints, hz.Value, t, _set.UseLocalTime, seen.Select(m => (m.T, m.ShiftHz)).ToArray(), tca);
+        ToolTip.SetTip(Drift, _driftTca is not { } ca ? null
+            : (tca is { } mis ? $"TCA misurato {Hms(mis.T)}, a {(mis.Hz / 1e6).ToString("0.00000", It)} MHz\n"
+                              : "TCA misurato: servono misure dell'SDR prima e dopo il massimo avvicinamento\n")
+            + $"TCA calcolato dai TLE {Hms(ca.T)}, distanza minima {ca.RangeKm.ToString("N0", It)} km");
         DriftOffset.Text = fit is { } f ? $"scarto {Signed(f.OffsetHz / 1000, 2)} kHz" : "";
         DriftDelay.Text = fit is { } g && !double.IsNaN(g.DelayS) ? $"{(g.DelayS < -0.05 ? "anticipo" : "ritardo")} {Math.Abs(g.DelayS).ToString("0.0", It)} s" : "";
         ToolTip.SetTip(DriftOffset, fit is { } h ? $"Differenza media fra segnale misurato e curva: {h.OffsetHz.ToString("+0;−0;0", It)} Hz = "

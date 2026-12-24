@@ -8,7 +8,7 @@
 
 <p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e decodifica dei pacchetti in un'unica finestra</p>
 
-<p class="cop-ver">Versione 0.8.6 · dicembre 2026</p>
+<p class="cop-ver">Versione 0.8.7 · dicembre 2026</p>
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
@@ -258,6 +258,7 @@ cascata: la frequenza in orizzontale, il tempo dall'alto in basso.
 | Pallino verde, pallino rosso | AOS e LOS, con l'ora |
 | Pallino bianco | il punto attuale, durante il passaggio (anche in tempo simulato) |
 | Punti azzurri | frequenza **misurata** con l'SDR, circa una al secondo |
+| Pallino azzurro «TCA» | massimo avvicinamento (*Time of Closest Approach*) **misurato**: ora in cui il segnale ricevuto passa per il Doppler zero e frequenza in quel momento. Compare con misure prima e dopo il TCA; il suggerimento sul grafico lo confronta con quello calcolato dai TLE e dà la distanza minima |
 | «scarto» in basso a sinistra | differenza costante fra misura e curva, in kHz |
 | «ritardo» o «anticipo» in basso a destra | secondi di differenza fra il satellite vero e i TLE |
 
