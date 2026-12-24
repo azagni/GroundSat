@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.17 — 24/12/2026
+
+- Multi RX: sulla cascata un **triangolo verde** indica ogni satellite in vista, sulla sua frequenza con il Doppler, come quello giallo
+  della frequenza nominale.
+
 ## 0.8.16 — 24/12/2026
 
 - **Nuova scheda Multi RX**: al posto della tabella dei passaggi, una linea verticale per ogni downlink dei satelliti dell'intero catalogo

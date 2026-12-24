@@ -24,6 +24,7 @@ public partial class MainWindow
     private void ShowMulti(bool on)
     {
         _multi = on;
+        if (!on) Waterfall.SetInView([]);
         PassHeader.IsVisible = PassTable.IsVisible = DriftToggle.IsVisible = !on;
         Multi.IsVisible = MultiLegend.IsVisible = on;
         // senza DRIFT, FILTRA va nell'angolo
@@ -61,6 +62,7 @@ public partial class MainWindow
         MultiAxis();
         var signals = BandWatch.Signals(_watch, _set.PassBands, _set.Qth, t, Multi.LowHz, Multi.HighHz);
         Multi.SetData(signals, t, _set.SelectedId, _set.UseLocalTime);
+        Waterfall.SetInView(_sdr is not null ? Multi.InViewHz : []);
 
         var by = signals.DistinctBy(s => s.Satellite.NoradId).GroupBy(s => s.Arrival).ToDictionary(g => g.Key, g => g.Count());
         bool tight = PassesBody.Bounds.Width < 620;

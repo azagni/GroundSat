@@ -75,7 +75,10 @@ public sealed class BandWatchView : Control
     private double X(double hz) => _x0 + (hz - LowHz) / _span * _w;
     private bool Shown(BandSignal s) => s.HighHz >= LowHz && s.LowHz <= HighHz;
     /// <summary>Linea di un transponder: al centro della banda, o della parte che si vede.</summary>
-    private double LineX(BandSignal s) => X((Math.Max(s.LowHz, LowHz) + Math.Min(s.HighHz, HighHz)) / 2);
+    private double LineHz(BandSignal s) => (Math.Max(s.LowHz, LowHz) + Math.Min(s.HighHz, HighHz)) / 2;
+    private double LineX(BandSignal s) => X(LineHz(s));
+    /// <summary>Frequenze delle linee verdi mostrate, per i triangoli sulla cascata.</summary>
+    public IReadOnlyList<double> InViewHz => _signals.Where(s => s.Arrival == Arrival.InView && Shown(s)).Select(LineHz).ToList();
 
     private static FormattedText Ft(string t, double size, IBrush b) => new(t, It, FlowDirection.LeftToRight, Font, size, b);
 

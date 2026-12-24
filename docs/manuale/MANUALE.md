@@ -8,7 +8,7 @@
 
 <p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e decodifica dei pacchetti in un'unica finestra</p>
 
-<p class="cop-ver">Versione 0.8.16 · dicembre 2026</p>
+<p class="cop-ver">Versione 0.8.17 · dicembre 2026</p>
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
@@ -593,6 +593,8 @@ segnale nella cascata ha sotto il nome di chi può averlo prodotto.
 
 - **Frequenza.** È quella che si riceve, Doppler compreso. Chi non è ancora sorto sta dove comparirà all'AOS. Un transponder ha
   la linea al centro e una fascia tenue larga quanto la banda passante.
+- **Triangoli verdi** sul bordo della cascata: i satelliti in vista, sulla stessa colonna delle linee verdi. Quello giallo resta la
+  frequenza nominale del satellite selezionato, senza Doppler. Compaiono solo con la scheda Multi RX aperta e l'SDR acceso.
 - **FILTRA** sceglie le bande, le stesse del filtro dei Passaggi (§8). Contano i soli trasmettitori attivi.
 - **Nomi.** Se le linee sono fitte non ci stanno tutti: hanno la precedenza i satelliti in vista e poi i primi in arrivo. Con il mouse su
   una linea si leggono nome, orari, elevazione, frequenza e modo. Lo **Span** della cascata allarga il disegno.
