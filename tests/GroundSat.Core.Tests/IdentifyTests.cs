@@ -89,6 +89,35 @@ public class IdentifyTests
         Assert.Empty(SatIdentifier.Find([A, B], db, Milano, []));
     }
 
+    [Fact]
+    public void Orbit_FindsTheSatelliteWhenItsFrequencyIsUnknown()
+    {
+        var p = Pass();
+        var track = Track(A, 437_500_000, p.Tca.AddSeconds(-90), 181, 1200, 0.8);
+        // in catalogo A trasmette altrove: la ricerca normale non trova niente
+        var wrong = Db((25544, 145_800_000, "active"));
+        Assert.Empty(SatIdentifier.Find([A, B, C], wrong, Milano, track));
+        var r = Assert.Single(SatIdentifier.FindByOrbit([A, B, C], Milano, track, []));
+        Assert.Equal("A", r.Satellite.Name);
+        Assert.True(r.OrbitOnly);
+        Assert.Equal(IdVerdict.Likely, r.Verdict);                                  // mai «Strong»
+        Assert.Equal(437_501_200, r.Tx.DownlinkLow!.Value, 60.0);
+        // B è sulla frequenza ascoltata ma con un'altra curva: non basta a fermare la ricerca
+        var known = SatIdentifier.Find([A, B, C], Db((90001, 437_500_000, "active")), Milano, track);
+        Assert.Equal("B", Assert.Single(known).Satellite.Name);
+        Assert.Equal("A", Assert.Single(SatIdentifier.FindByOrbit([A, B, C], Milano, track, known)).Satellite.Name);
+        // la frequenza giusta è nota: la riserva non serve
+        Assert.Empty(SatIdentifier.FindByOrbit([A, B, C], Milano, track, SatIdentifier.Find([A], Db((25544, 437_500_000, "active")), Milano, track)));
+        // orbita sconosciuta, traccia corta, segnale fermo
+        Assert.Empty(SatIdentifier.FindByOrbit([B, C], Milano, track, []));
+        Assert.Empty(SatIdentifier.FindByOrbit([A], Milano, track.Take(60).ToList(), []));
+        Assert.Empty(SatIdentifier.FindByOrbit([A], Milano, track.Select(x => (x.Item1, 437_500_000.0)).ToList(), []));
+        // lo stesso oggetto con due numeri: possibili tutti e due
+        var twin = SatIdentifier.FindByOrbit([A, Sat(90003, "A2", "325.0288")], Milano, track, []);
+        Assert.Equal(2, twin.Count);
+        Assert.All(twin, x => Assert.Equal(IdVerdict.Possible, x.Verdict));
+    }
+
     [Theory]
     [InlineData("CW", "Beacon", true)]
     [InlineData("BPSK", "BPSK CW carrier", true)]

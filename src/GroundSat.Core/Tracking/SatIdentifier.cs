@@ -19,6 +19,8 @@ public sealed record IdCandidate(TrackedSatellite Satellite, Transmitter Tx, Sat
     /// <summary>Ritardo sul TLE che accorda meglio la curva (s); NaN se non si può ricavare.</summary>
     public double DelayS { get; init; } = double.NaN;
     public double TleAgeDays { get; init; }
+    /// <summary>Trovato dalla sola curva Doppler: la frequenza non è fra quelle note del satellite, e il trasmettitore è fittizio.</summary>
+    public bool OrbitOnly { get; init; }
     public IdVerdict Verdict { get; init; }
     /// <summary>Minore è meglio.</summary>
     internal double Score { get; init; }
@@ -55,8 +57,7 @@ public static class SatIdentifier
         var mid = pts[pts.Count / 2];
         double tol = toleranceHz ?? ToleranceHz(mid.Hz);
         bool shape = pts.Count >= MinReadings && (pts[^1].Utc - pts[0].Utc).TotalSeconds >= MinSpanS;
-        if (!shape) pts = [mid];
-        else if (pts.Count > 90) pts = Enumerable.Range(0, 90).Select(i => pts[(int)((long)i * (pts.Count - 1) / 89)]).ToList();
+        pts = shape ? Thin(pts) : [mid];
         // il Doppler più grande in orbita bassa è 27 ppm: fuori di qui non serve propagare
         double reach = tol + 27e-6 * mid.Hz;
 
@@ -94,6 +95,61 @@ public static class SatIdentifier
         }
         found.Sort((a, b) => a.Score.CompareTo(b.Score));
         return Judge(found, pts, shape);
+    }
+
+    private static List<(DateTime Utc, double Hz)> Thin(List<(DateTime Utc, double Hz)> pts) =>
+        pts.Count <= 90 ? pts : Enumerable.Range(0, 90).Select(i => pts[(int)((long)i * (pts.Count - 1) / 89)]).ToList();
+
+    /// <summary>Misure, secondi e deriva minimi per cercare con la sola orbita.</summary>
+    public const int MinOrbitReadings = 10;
+    public const double MinOrbitSpanS = 90, MinOrbitDriftHz = 1000;
+
+    /// <summary>
+    /// Ricerca di riserva, senza guardare le frequenze del catalogo: i satelliti in vista la cui orbita, da sola, spiega la
+    /// curva misurata fino al livello del rumore. Serve quando la frequenza manca o è sbagliata. <paramref name="known"/> è il
+    /// risultato della ricerca normale: se lì c'è già una spiegazione buona non si cerca. Mai «Strong».
+    /// </summary>
+    public static List<IdCandidate> FindByOrbit(IEnumerable<TrackedSatellite> sats, GeoPoint qth, IReadOnlyList<(DateTime Utc, double Hz)> track,
+                                                IReadOnlyList<IdCandidate> known)
+    {
+        if (track.Count < MinOrbitReadings || known.Any(c => c.Verdict == IdVerdict.Strong)) return [];
+        var pts = Thin(track.OrderBy(p => p.Utc).ToList());
+        if ((pts[^1].Utc - pts[0].Utc).TotalSeconds < MinOrbitSpanS || pts.Max(p => p.Hz) - pts.Min(p => p.Hz) < MinOrbitDriftHz) return [];
+        double noise = Noise(pts), limit = Math.Max(1.5 * noise, noise + 10);
+        if (known.Any(c => c.ShapeHz <= limit)) return [];
+        var mid = pts[pts.Count / 2];
+        var all = new List<IdCandidate>();
+        foreach (var sat in sats)
+        {
+            double age = Math.Abs((mid.Utc - sat.Tle.EpochUtc).TotalDays);
+            if (age > MaxTleAgeDays || sat.Compute(mid.Utc, qth) is not { } st || st.Look.ElDeg < -0.5) continue;
+            double sent = mid.Hz / Doppler.Downlink(1, st.Look.RangeRateKmS);
+            if (Fit(sat, qth, pts, sent) is not var (off, delay, sigma) || Math.Abs(delay) > 3) continue;
+            all.Add(new IdCandidate(sat, new Transmitter { NoradId = sat.NoradId, DownlinkLow = sent + off, Status = "active" }, st)
+                { ShapeHz = sigma, DelayS = delay, TleAgeDays = age, Score = sigma, OrbitOnly = true });
+        }
+        all.Sort((a, b) => a.Score.CompareTo(b.Score));
+        var good = all.Where(c => c.ShapeHz <= limit).ToList();
+        // da solo, e con il secondo ben lontano, è probabile; altrimenti sono tutti possibili
+        bool alone = good.Count == 1 && (all.Count == 1 || all[1].ShapeHz > 3 * Math.Max(all[0].ShapeHz, 10));
+        return good.Select(c => c with { Verdict = alone ? IdVerdict.Likely : IdVerdict.Possible }).ToList();
+    }
+
+    /// <summary>
+    /// Rumore delle misure (Hz): dispersione di ogni misura attorno alla retta fra le due vicine. Non dipende da quale
+    /// satellite sia; nelle pause lunghe la curvatura lo gonfia un poco, e il confronto diventa solo più largo.
+    /// </summary>
+    internal static double Noise(List<(DateTime Utc, double Hz)> p)
+    {
+        var e = new List<double>();
+        for (int i = 1; i + 1 < p.Count; i++)
+        {
+            double t = (p[i + 1].Utc - p[i - 1].Utc).TotalSeconds;
+            if (t <= 0) continue;
+            double w = (p[i].Utc - p[i - 1].Utc).TotalSeconds / t;
+            e.Add(Math.Abs(p[i].Hz - (1 - w) * p[i - 1].Hz - w * p[i + 1].Hz) / Math.Sqrt(1 + w * w + (1 - w) * (1 - w)));
+        }
+        return e.Count == 0 ? 0 : 1.4826 * Median(e);
     }
 
     /// <summary>

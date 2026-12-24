@@ -8,7 +8,7 @@
 
 <p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e decodifica dei pacchetti in un'unica finestra</p>
 
-<p class="cop-ver">Versione 0.8.10 · dicembre 2026</p>
+<p class="cop-ver">Versione 0.8.11 · dicembre 2026</p>
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
@@ -588,6 +588,17 @@ minuti e le sue letture spariscono dal conteggio; se si può, conviene comunque 
 | **probabile** | è l'unico candidato attivo, oppure il migliore di gran lunga, ma la deriva vista non basta a esserne certi |
 | **possibile** | più satelliti spiegano il segnale altrettanto bene |
 | **improbabile** | la curva non torna, oppure SatNOGS dà il trasmettitore per spento |
+| **solo orbita** (ambra) | la frequenza non è fra quelle note, ma la curva coincide con l'orbita di questo satellite e di nessun altro |
+| **orbita simile** | come sopra, ma più satelliti hanno una curva compatibile |
+
+**Quando la frequenza non è in catalogo.** GroundSat cerca prima per ora e frequenza e usa la curva Doppler per
+scegliere fra i candidati. Se nessuno la spiega, dopo almeno 90 secondi, 10 misure e 1 kHz di deriva la confronta con
+le orbite di **tutti** i satelliti in vista, senza guardare le frequenze. Chi torna compare in cima alla lista, e nella
+colonna Trasmettitore si legge la frequenza trasmessa ricavata dalle misure. Continuare a misurare restringe la
+scelta: all'inizio del passaggio molte orbite si somigliano, attorno al massimo avvicinamento poche. «Solo orbita»
+resta un indizio da confermare: se il satellite vero non è fra i TLE, ogni tanto un altro può somigliargli. Satelliti
+dello stesso lancio, o lo stesso oggetto con due numeri, restano «orbita simile». Con **SELEZIONA** si passa al
+satellite, ma il trasmettitore resta quello del catalogo.
 
 Se il satellite non è nel catalogo, o la sua frequenza non è nota a SatNOGS, può comparire un altro al suo
 posto: «probabile» non è una conferma, e anche «quasi certo» in rari casi può sbagliare. Un oggetto lanciato da poco può comparire due volte, con il

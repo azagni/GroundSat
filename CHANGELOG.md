@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.11 — 24/12/2026
+
+- **Identifica, ricerca dalla sola orbita**: se nessuna frequenza in catalogo spiega la curva Doppler misurata, GroundSat la confronta
+  con tutti i satelliti in vista e mostra in ambra quello che torna, con la frequenza trasmessa ricavata dalle misure. Serve quando
+  SatNOGS non conosce il trasmettitore o ne riporta una frequenza sbagliata; occorrono almeno 90 secondi e 1 kHz di deriva.
+
 ## 0.8.10 — 24/12/2026
 
 - **Satelliti che trasmettono a pacchetti** (Identifica e DRIFT): GroundSat misura la frequenza di ogni pacchetto, da circa 0,1 s in su,

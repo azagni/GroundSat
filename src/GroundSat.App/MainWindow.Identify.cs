@@ -19,20 +19,21 @@ public sealed class IdRow(IdCandidate c)
     private static readonly System.Globalization.CultureInfo It = System.Globalization.CultureInfo.GetCultureInfo("it-IT");
     public IdCandidate Candidate { get; } = c;
     public string Name => Candidate.Satellite.Name;
-    public string Verdict { get; } = c.Verdict switch
+    public string Verdict { get; } = c.OrbitOnly ? c.Verdict == IdVerdict.Likely ? "solo orbita" : "orbita simile" : c.Verdict switch
     {
         IdVerdict.Strong => "quasi certo", IdVerdict.Likely => "probabile", IdVerdict.Possible => "possibile", _ => "improbabile",
     };
-    public IBrush Brush { get; } = c.Verdict switch
+    public IBrush Brush { get; } = c.OrbitOnly ? c.Verdict == IdVerdict.Likely ? Palette.Amber : Palette.Text : c.Verdict switch
     {
         IdVerdict.Strong or IdVerdict.Likely => Palette.Green, IdVerdict.Possible => Palette.Text, _ => Palette.Dim,
     };
     public FontWeight Weight { get; } = c.Verdict == IdVerdict.Strong ? FontWeight.Bold : FontWeight.Normal;
-    public string Diff { get; } = c.DiffHz == 0 ? "in banda" : (c.DiffHz / 1000).ToString("+0.00;−0.00;0.00", It);
+    public string Diff { get; } = c.OrbitOnly ? "—" : c.DiffHz == 0 ? "in banda" : (c.DiffHz / 1000).ToString("+0.00;−0.00;0.00", It);
     public string Shape { get; } = double.IsNaN(c.ShapeHz) ? "—" : c.ShapeHz.ToString("0", It);
     public string Elevation { get; } = $"{c.State.Look.ElDeg:0}°";
-    public string Tx { get; } = c.Tx.Label + (c.Tx.IsActive ? "" : " (dato per spento)");
-    public string Tip { get; } = $"{c.Satellite.Name} · NORAD {c.Satellite.NoradId}\n{c.Tx.Label}{(c.Tx.IsActive ? "" : "\nSatNOGS lo dà per spento")}\n"
+    private static string Unknown(IdCandidate c) => $"↓{(c.Tx.DownlinkLow!.Value / 1e6).ToString("0.0000", It)} non in catalogo";
+    public string Tx { get; } = c.OrbitOnly ? Unknown(c) : c.Tx.Label + (c.Tx.IsActive ? "" : " (dato per spento)");
+    public string Tip { get; } = $"{c.Satellite.Name} · NORAD {c.Satellite.NoradId}\n{(c.OrbitOnly ? "riconosciuto dalla sola curva Doppler\n" + Unknown(c) : c.Tx.Label)}{(c.Tx.IsActive ? "" : "\nSatNOGS lo dà per spento")}\n"
         + $"azimut {c.State.Look.AzDeg:0}°, elevazione {c.State.Look.ElDeg:0}°, distanza {c.State.Look.RangeKm:0} km · TLE di {c.TleAgeDays.ToString("0.0", It)} giorni"
         + (double.IsNaN(c.DelayS) ? "" : $"\n{(c.DelayS < 0 ? "anticipo" : "ritardo")} sul TLE {Math.Abs(c.DelayS).ToString("0.0", It)} s");
 }
@@ -106,7 +107,8 @@ public partial class MainWindow
         IdList.SelectedItem = _idRows.FirstOrDefault(r => r.Candidate.Satellite.NoradId == keep);
         int old = _catalog.Satellites.Count(s => Math.Abs((utc - s.Tle.EpochUtc).TotalDays) <= SatIdentifier.MaxTleAgeDays);
         IdStatus.Text = old < 100 ? "i TLE in catalogo sono lontani da quella data"
-            : list.Count switch { 0 => "nessun candidato", 1 => "1 candidato", _ => $"{list.Count} candidati" };
+            : list.Count switch { 0 => "nessun candidato", 1 => "1 candidato", _ => $"{list.Count} candidati" }
+              + (list.Count(c => c.OrbitOnly) is > 0 and var n ? $" · {n} dalla sola orbita" : "");
         IdEmpty.Text = "Nessun satellite noto era sopra l'orizzonte\ncon un downlink compatibile.";
         ShowIdentify();
     }
@@ -178,7 +180,10 @@ public partial class MainWindow
             _idSearched = DateTime.UtcNow;
             var last = _idTrack[^1];
             if (!IdTimeBox.IsFocused && !IdFreqBox.IsFocused) FillIdFields(last.Utc, last.Hz);
-            ShowCandidates(SatIdentifier.Find(IdSatellites(), _tx, _set.Qth, _idTrack), last.Utc);
+            var known = SatIdentifier.Find(IdSatellites(), _tx, _set.Qth, _idTrack);
+            // nessuna frequenza nota spiega la curva: si prova con la sola orbita, e chi torna va in cima
+            var orbit = SatIdentifier.FindByOrbit(IdSatellites(), _set.Qth, _idTrack, known);
+            ShowCandidates([.. orbit, .. known.Where(k => orbit.All(o => o.Satellite.NoradId != k.Satellite.NoradId))], last.Utc);
         }
         else ShowIdentify();
     }
@@ -216,10 +221,12 @@ public partial class MainWindow
         if (IdList.SelectedItem is not IdRow { Candidate: var c }) return;
         if (_replay is not null) { StatusText.Text = "Durante il riascolto il satellite non si cambia: prima STOP in Registrazioni"; return; }
         StopIdTrack();
-        _set.SelectedTransmitter[c.Satellite.NoradId] = c.Tx.Uuid;
+        if (!c.OrbitOnly) _set.SelectedTransmitter[c.Satellite.NoradId] = c.Tx.Uuid;
         _txShownFor = -1;
         SetTerra(false);
         Select(c.Satellite.NoradId);
-        StatusText.Text = $"Selezionato {c.Satellite.Name}: {c.Tx.Label}";
+        StatusText.Text = c.OrbitOnly
+            ? $"Selezionato {c.Satellite.Name}: la frequenza {(c.Tx.DownlinkLow!.Value / 1e6).ToString("0.0000", It)} MHz non è fra le sue in catalogo"
+            : $"Selezionato {c.Satellite.Name}: {c.Tx.Label}";
     }
 }
