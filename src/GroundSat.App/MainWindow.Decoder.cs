@@ -1026,7 +1026,7 @@ public partial class MainWindow
                 : Ax25.BuildUi("GSSIM-11", "CQ", ["ARISS"], $">Prova G3RUH 9600 bit/s, decoder interno di GroundSat ({i + 1})");
             var a = mod.Modulate(HdlcEncoder.Tones(f, 64, 4));
             audio.AddRange(a);
-            audio.AddRange(new float[48000 * 5 - a.Length]);
+            audio.AddRange(Enumerable.Repeat(float.NaN, 48000 * 5 - a.Length));   // trasmettitore spento
         }
         return audio.ToArray();
     }
@@ -1043,7 +1043,7 @@ public partial class MainWindow
                 : Ax25.BuildUi("GSSIM-1", "CQ", ["ARISS"], $">Prova AFSK 1200 bit/s, decoder interno di GroundSat ({i + 1})");
             var a = mod.Modulate(HdlcEncoder.Tones(f, 40, 4), 0.9f);
             audio.AddRange(a);
-            audio.AddRange(new float[48000 * 5 - a.Length]);
+            audio.AddRange(Enumerable.Repeat(float.NaN, 48000 * 5 - a.Length));   // trasmettitore spento
         }
         return audio.ToArray();
     }

@@ -210,7 +210,7 @@ public sealed class SimSource(double sampleRate = 2_500_000) : ISdrSource
 
     /// <summary>
     /// Modula in FM la portante <paramref name="name"/> con un audio ripetuto ciclicamente (null lo toglie).
-    /// Deviazione NaN: l'audio diventa un inviluppo d'ampiezza (vedi <see cref="SetBaseband"/>).
+    /// Dove l'audio è NaN il trasmettitore è spento. Deviazione NaN: l'audio diventa un inviluppo d'ampiezza (vedi <see cref="SetBaseband"/>).
     /// </summary>
     public void SetFmAudio(string name, float[]? audio, double audioRate = 48000, double deviationHz = 3000)
     {
@@ -285,10 +285,12 @@ public sealed class SimSource(double sampleRate = 2_500_000) : ISdrSource
                     int len = m.Audio.Length;
                     for (int k = 0; k < block; k++)
                     {
-                        double a = env ? amp * m.Audio[(int)pos] : amp;
+                        double v = m.Audio[(int)pos];
+                        bool off = double.IsNaN(v);               // trasmettitore spento fra un pacchetto e l'altro
+                        double a = off ? 0 : env ? amp * v : amp;
                         buf[2 * k] += (float)(a * Math.Cos(ph));
                         buf[2 * k + 1] += (float)(a * Math.Sin(ph));
-                        ph += step + kdev * m.Audio[(int)pos];
+                        ph += off ? step : step + kdev * v;
                         pos += adv;
                         if (pos >= len) pos -= len;
                     }

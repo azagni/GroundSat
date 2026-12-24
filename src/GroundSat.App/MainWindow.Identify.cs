@@ -160,10 +160,12 @@ public partial class MainWindow
         {
             var t = r.Utc + _offset;
             // salto dell'orologio, o un altro passaggio: le misure di prima non valgono più
-            if (_idTrack.Count > 0 && (t <= _idTrack[^1].Utc || (t - _idTrack[^1].Utc).TotalMinutes > 10)) _idTrack.Clear();
+            if (_idTrack.Count > 0 && ((_idTrack[^1].Utc - t).TotalSeconds > 5 || (t - _idTrack[^1].Utc).TotalMinutes > 10)) _idTrack.Clear();
             _idTrack.Add((t, r.Hz));
             _idLast = DateTime.UtcNow;
         }
+        // un disturbo fermo si riconosce dopo un po': le sue letture si tolgono
+        if (_meter is { Interference.Length: > 0 } meter) _idTrack.RemoveAll(p => meter.IsSpoiled(p.Utc - _offset, p.Hz));
     }
 
     /// <summary>Ogni mezzo secondo: raccoglie le misure e ogni 2 s rifà la graduatoria.</summary>
@@ -197,7 +199,8 @@ public partial class MainWindow
         {
             double s = (_idTrack[^1].Utc - _idTrack[0].Utc).TotalSeconds;
             IdTrackInfo.Text = $"{_idTrack.Count} misure in {(int)s / 60}:{(int)s % 60:00}\nderiva {Signed((_idTrack[^1].Hz - _idTrack[0].Hz) / 1000, 2)} kHz"
-                + (_idOn && (DateTime.UtcNow - _idLast).TotalSeconds > 5 ? "\nsegnale perso" : s < SatIdentifier.MinSpanS ? "\nancora pochi secondi" : "");
+                + (_idOn && (DateTime.UtcNow - _idLast).TotalSeconds is > 5 and var q
+                    ? _meter is { HalfBandHz: > 0 } ? $"\nultimo pacchetto {q:0} s fa" : "\nsegnale perso" : s < SatIdentifier.MinSpanS ? "\nancora pochi secondi" : "");
         }
         else IdTrackInfo.Text = "Con l'SDR sul segnale, MISURA ne\nsegue la deriva Doppler: un paio di\nminuti distinguono i satelliti vicini.";
     }

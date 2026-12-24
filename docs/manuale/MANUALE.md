@@ -8,7 +8,7 @@
 
 <p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e decodifica dei pacchetti in un'unica finestra</p>
 
-<p class="cop-ver">Versione 0.8.9 · dicembre 2026</p>
+<p class="cop-ver">Versione 0.8.10 · dicembre 2026</p>
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
@@ -257,7 +257,7 @@ cascata: la frequenza in orizzontale, il tempo dall'alto in basso.
 | Numeri a sinistra | minuti dall'AOS |
 | Pallino verde «AOS», pallino rosso «LOS» | inizio e fine del passaggio, con l'ora |
 | Pallino bianco | il punto attuale, durante il passaggio (anche in tempo simulato) |
-| Punti rossi | frequenza **misurata** con l'SDR, circa una al secondo |
+| Punti rossi | frequenza **misurata** con l'SDR, circa una al secondo, o una per pacchetto |
 | Pallino rosso «TCA» | massimo avvicinamento (*Time of Closest Approach*) **misurato**: ora in cui il segnale ricevuto passa per il Doppler zero e frequenza in quel momento. Compare con misure prima e dopo il TCA; il suggerimento sul grafico lo confronta con quello calcolato dai TLE e dà la distanza minima |
 | «scarto» in basso a sinistra | differenza costante fra misura e curva, in kHz |
 | «ritardo» o «anticipo» in basso a destra | secondi di differenza fra il satellite vero e i TLE |
@@ -268,8 +268,10 @@ o sulla linea temporale ne sceglie un altro. Cambiando trasmettitore la curva si
 tabella si stringono, e con la finestra al minimo restano nome, AOS, LOS, durata ed elevazione.
 
 **Doppler misurato.** Con l'SDR acceso e un trasmettitore a frequenza singola in vista GroundSat misura
-dove arriva davvero il segnale: per il CW la riga della portante, per FM, FSK e PSK il baricentro dello
-spettro. La voce in SSB e i transponder non danno una portante da misurare. Lo **scarto** è l'errore
+dove arriva davvero il segnale: per il CW e le portanti non modulate (come quella di ITAMSAT) la riga della
+portante, per FM, FSK e PSK il baricentro dello spettro. Se il satellite trasmette a pacchetti, ogni pacchetto dà un
+punto, e uno al secondo se è lungo. Chi resta fermo mentre il Doppler cambia è un disturbo, e i suoi punti si tolgono; se il disturbo è forte e
+vicino, qualche punto sbagliato può restare. Finché in Identifica è acceso **MISURA**, il DRIFT non riceve punti nuovi. La voce in SSB e i transponder non danno una portante da misurare. Lo **scarto** è l'errore
 dell'oscillatore di bordo sommato a quello del *Clock* dell'SDR: se il clock è tarato (§13) resta quello
 del satellite; il suggerimento sulla scritta lo dà anche in ppm. Il **ritardo** si ricava dalla pendenza
 della curva e compare solo se il tratto visto basta a distinguerlo dallo scarto; un valore di qualche
@@ -572,6 +574,13 @@ portante di un beacon CW, che si misura a pochi hertz, lì bastano di solito 90 
 del passaggio ne servono 3–5 minuti. FM, FSK e SSB si misurano molto peggio: 5 minuti, e non sempre bastano.
 Funziona anche con una registrazione, durante RIASCOLTA. Agganciata una portante, la misura la segue anche
 quando si indebolisce; «segnale perso» compare dopo 5 secondi senza letture e la misura riprende da sola.
+
+**Satelliti che trasmettono a pacchetti.** Con il modo **FM** (o USB per il BPSK) GroundSat misura ogni
+pacchetto da solo, da circa 0,1 secondi in su, con la sua ora esatta. Nelle pause si legge «ultimo pacchetto
+N s fa», ed è normale. Per confrontare la curva servono almeno 6 pacchetti, e per il «quasi certo» anche
+90 secondi: con un pacchetto ogni 30 secondi bastano di solito 2 minuti e mezzo attorno al massimo
+avvicinamento, con uno al minuto ne servono 5. Un disturbo fermo in frequenza viene riconosciuto dopo circa tre
+minuti e le sue letture spariscono dal conteggio; se si può, conviene comunque tenere il cursore lontano dai disturbi.
 
 | Giudizio | Significato |
 |---|---|

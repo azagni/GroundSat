@@ -33,7 +33,7 @@ public static class SatIdentifier
 {
     public const double MaxTleAgeDays = 14;
     /// <summary>Misure e secondi minimi perché la forma della curva dica qualcosa.</summary>
-    public const int MinReadings = 10;
+    public const int MinReadings = 6;
     public const double MinSpanS = 20;
     // oltre questo ritardo non è un TLE un po' vecchio, è un altro satellite
     private const double MaxDelayS = 10;

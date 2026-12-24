@@ -93,6 +93,124 @@ public class CarrierAndRecordingTests
         Assert.Equal(435_773_000, s[^1].Hz, 5.0);
     }
 
+    /// <summary>FSK 1200 a pacchetti (0,4 s ogni 9 s) con deriva di 60 Hz/s; <paramref name="line"/> è un disturbo fermo.</summary>
+    private static (List<CarrierReading> R, double[] Still) Packets(double seconds, bool follow, double line, Func<double, double> hz)
+    {
+        var m = new CarrierMeter(Fs) { HalfBandHz = 1200, SearchHz = 5000 };
+        var rnd = new Random(4);
+        double ph = 0, pl = 0, last = hz(0);
+        int bit = 1;
+        var all = new List<CarrierReading>();
+        for (long n = 0; n < seconds * Fs;)
+        {
+            var b = new float[1920];
+            double r = follow ? hz(n / Fs) - 700 : 435_772_000;
+            for (int k = 0; k < 960; k++, n++)
+            {
+                double t = n / Fs;
+                double G() => 0.01 * (rnd.NextDouble() + rnd.NextDouble() + rnd.NextDouble() - 1.5) * 2;
+                if (n % 40 == 0) bit = rnd.Next(2) * 2 - 1;
+                double a = t % 9 is > 3 and < 3.4 ? 0.006 : 0;
+                ph += 2 * Math.PI * (hz(t) + 600 * bit - r) / Fs;
+                pl += 2 * Math.PI * (435_770_500 - r) / Fs;
+                b[2 * k] = (float)(a * Math.Cos(ph) + line * Math.Cos(pl) + G());
+                b[2 * k + 1] = (float)(a * Math.Sin(ph) + line * Math.Sin(pl) + G());
+            }
+            if (!follow) m.TrackHz = last;
+            m.Process(b, r, T0.AddSeconds(n / Fs));
+            while (m.Readings.TryDequeue(out var x)) { all.Add(x); last = x.Hz; }
+        }
+        all.RemoveAll(x => m.IsSpoiled(x.Utc, x.Hz));
+        return (all, m.Interference.Select(f => f.Hz).ToArray());
+    }
+
+    [Fact]
+    public void Packets_AreMeasuredOneByOne()
+    {
+        static double Hz(double t) => 435_774_000 - 60 * t;
+        foreach (bool follow in new[] { false, true })
+        {
+            var (r, still) = Packets(90, follow, 0, Hz);
+            Assert.Equal(10, r.Count);                             // uno per pacchetto, niente nelle pause
+            Assert.Empty(still);
+            for (int i = 0; i < 10; i++)
+            {
+                double t = (r[i].Utc - T0).TotalSeconds;
+                Assert.Equal(9 * i + 3.2, t, 0.06);                // l'ora è quella del pacchetto
+                Assert.Equal(Hz(t), r[i].Hz, 100.0);
+            }
+        }
+    }
+
+    [Fact]
+    public void Packets_StillInterferenceIsDiscarded()
+    {
+        static double Hz(double t) => 435_774_000 - 60 * t;
+        var (r, still) = Packets(60, true, 0.004, Hz);
+        Assert.Equal(435_770_500, Assert.Single(still), 60.0);
+        var ok = r.Where(x => Math.Abs(x.Hz - Hz((x.Utc - T0).TotalSeconds)) < 150).ToList();
+        Assert.True(ok.Count >= 4 && ok.Count >= r.Count - 2, $"{ok.Count} su {r.Count}");
+    }
+
+    /// <summary>Un disturbo appena oltre la zona di ricerca entra nella banda FM: non va misurato, e i pacchetti sì.</summary>
+    [Fact]
+    public void Packets_StrongSignalOutsideTheSearchIsIgnored()
+    {
+        const double centre = 435_772_000;
+        var m = new CarrierMeter(Fs) { HalfBandHz = 6000, SearchHz = 5000, TrackHz = centre };
+        var rnd = new Random(6);
+        double ph = 0, pl = 0;
+        var all = new List<CarrierReading>();
+        for (long n = 0; n < 40 * Fs;)
+        {
+            var b = new float[1920];
+            for (int k = 0; k < 960; k++, n++)
+            {
+                double t = n / Fs, a = t % 5 is > 3 and < 3.6 ? 0.02 : 0;
+                ph += 2 * Math.PI * 2400 * Math.Sign(Math.Sin(2 * Math.PI * 1200 * t)) / Fs;
+                pl += 2 * Math.PI * 9000 / Fs;
+                b[2 * k] = (float)(a * Math.Cos(ph) + 0.02 * Math.Cos(pl) + 0.01 * (rnd.NextDouble() - 0.5));
+                b[2 * k + 1] = (float)(a * Math.Sin(ph) + 0.02 * Math.Sin(pl) + 0.01 * (rnd.NextDouble() - 0.5));
+            }
+            m.Process(b, centre, T0.AddSeconds(n / Fs));
+            while (m.Readings.TryDequeue(out var x)) { all.Add(x); m.TrackHz = x.Hz; }
+        }
+        Assert.Equal(8, all.Count);
+        Assert.All(all, x => Assert.Equal(centre, x.Hz, 200.0));
+    }
+
+    /// <summary>
+    /// Senza Doppler calcolato (TERRA): un segnale fermo è un disturbo dopo tre minuti, ma un satellite sui 2 m a inizio
+    /// passaggio, che si sposta di 0,3 Hz al secondo, non va scartato.
+    /// </summary>
+    [Theory]
+    [InlineData(0.0, 1)]
+    [InlineData(-0.3, 0)]
+    public void SlowSatellite_IsNotTakenForInterference(double rate, int still)
+    {
+        const double fs = 12000;
+        var m = new CarrierMeter(fs) { HalfBandHz = 1200, SearchHz = 1500, TrackHz = 145_900_000 };
+        var rnd = new Random(5);
+        double ph = 0;
+        int bit = 1, count = 0;
+        for (long n = 0; n < 230 * fs;)
+        {
+            var b = new float[960];
+            for (int k = 0; k < 480; k++, n++)
+            {
+                if (n % 10 == 0) bit = rnd.Next(2) * 2 - 1;
+                ph += 2 * Math.PI * (rate * n / fs + 600 * bit) / fs;
+                b[2 * k] = (float)(0.01 * Math.Cos(ph) + 0.01 * (rnd.NextDouble() - 0.5));
+                b[2 * k + 1] = (float)(0.01 * Math.Sin(ph) + 0.01 * (rnd.NextDouble() - 0.5));
+            }
+            m.Process(b, 145_900_000, T0.AddSeconds(n / fs));
+            while (m.Readings.TryDequeue(out var x)) { count++; m.TrackHz = x.Hz; }
+            if (n < 175 * fs) Assert.Empty(m.Interference);
+        }
+        Assert.True(count > 50, $"{count} letture");
+        Assert.Equal(still, m.Interference.Length);
+    }
+
     [Fact]
     public void FmAndBpsk_CentroidIsTheCarrier()
     {

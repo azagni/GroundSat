@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.8.10 — 24/12/2026
+
+- **Satelliti che trasmettono a pacchetti** (Identifica e DRIFT): GroundSat misura la frequenza di ogni pacchetto, da circa 0,1 s in su,
+  con la sua ora esatta, e ritrova il segnale anche dopo pause di un minuto. Anche i segnali FM, FSK e PSK continui si misurano ora
+  quando sono più deboli.
+- I disturbi fermi in frequenza vengono riconosciuti e le loro letture tolte: nel DRIFT quando il Doppler ha
+  spostato il canale di almeno 250 Hz, in Identifica dopo tre minuti, per non scartare un satellite vero che sui 2 m a inizio passaggio si
+  sposta poco.
+- Identifica: con i pacchetti bastano 6 letture invece di 10 per confrontare la curva Doppler.
+
 ## 0.8.9 — 24/12/2026
 
 - **Misura della portante più sensibile** (Identifica e DRIFT, segnali CW): agganciato il segnale, GroundSat lo segue anche quando si

@@ -75,6 +75,8 @@ public partial class MainWindow
             if (Shift(-0.5) is not double a || Shift(0) is not double c || Shift(0.5) is not double b) continue;
             _measured.Add(new Measured(sat.NoradId, tx.Uuid, t, r.Hz - hz, r.Hz - hz - c, b - a));
         }
+        if (m.Interference.Length > 0)
+            _measured.RemoveAll(p => p.Sat == sat.NoradId && p.Tx == tx.Uuid && m.IsSpoiled(p.T - _offset, p.ShiftHz + hz));
         if (_measured.Count > 20000) _measured.RemoveRange(0, 5000);
     }
 

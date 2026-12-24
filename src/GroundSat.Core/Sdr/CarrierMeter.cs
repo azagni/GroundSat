@@ -15,7 +15,8 @@ public readonly record struct CarrierReading(DateTime Utc, double Hz, double Snr
 /// Lo spettro si media nel riferimento del canale, che segue il Doppler previsto: la portante sta quasi ferma anche
 /// quando la deriva è rapida. Con <see cref="HalfBandHz"/> zero (CW, portante) si cerca la riga più alta e poi la si
 /// insegue, anche debole, vicino a dove la porta la sua deriva; altrimenti si prende
-/// il baricentro della potenza sopra il rumore, che per FM, FSK e PSK cade sulla portante anche se è soppressa.
+/// il baricentro della potenza sopra il rumore, che per FM, FSK e PSK cade sulla portante anche se è soppressa, pacchetto
+/// per pacchetto (<see cref="BurstMeter"/>) o sulla media di un secondo se il segnale è continuo e troppo debole.
 /// </summary>
 public sealed class CarrierMeter
 {
@@ -28,6 +29,7 @@ public sealed class CarrierMeter
     private int _fill, _count, _refBlocks;
     private double _refSum, _refFirst = double.NaN;
     private readonly int _need;
+    private readonly BurstMeter _burst;
 
     // inseguimento della portante: energia in 5 righe (29 Hz), perché una portante vera è larga qualche decina di hertz
     private const int Side = 2;
@@ -47,12 +49,24 @@ public sealed class CarrierMeter
     public double SearchHz { get; set; } = 5000;
     /// <summary>Frequenza assoluta attorno a cui cercare; NaN: quella portata a zero nel canale.</summary>
     public double TrackHz { get; set; } = double.NaN;
+    /// <summary>
+    /// Disturbi fermi riconosciuti nei segnali larghi (Hz assoluti) e da quando.
+    /// </summary>
+    public (double Hz, DateTime Since)[] Interference { get; private set; } = [];
+
+    /// <summary>
+    /// Una lettura già data da buttare: è il disturbo, oppure un pacchetto misurato con il disturbo ancora dentro la
+    /// banda, che ne sposta il baricentro.
+    /// </summary>
+    public bool IsSpoiled(DateTime utc, double hz) =>
+        Interference.Any(f => Math.Abs(hz - f.Hz) < (utc <= f.Since ? Math.Max(150, 1.5 * HalfBandHz) : 150));
     /// <summary>Letture pronte, da svuotare con TryDequeue.</summary>
     public ConcurrentQueue<CarrierReading> Readings { get; } = new();
 
     public CarrierMeter(double sampleRate)
     {
         SampleRate = sampleRate;
+        _burst = new BurstMeter(sampleRate);
         _need = Math.Max(2, (int)Math.Round(sampleRate / (Size / 2)));     // finestre a metà sovrapposizione in 1 s
         for (int k = 0; k < Size; k++) _win[k] = (float)(0.5 - 0.5 * Math.Cos(2 * Math.PI * k / Size));
     }
@@ -62,6 +76,8 @@ public sealed class CarrierMeter
     /// <param name="utc">Ora della fine del blocco.</param>
     public void Process(ReadOnlySpan<float> iq, double refHz, DateTime utc)
     {
+        if (HalfBandHz > 0) _burst.Process(iq, refHz, utc, HalfBandHz, TrackHz, SearchHz, Emit);
+        if (HalfBandHz > 0) Interference = _burst.Still;
         // risintonia o rotella: la media ricomincia (il Doppler muove al più un centinaio di hertz al secondo)
         if (double.IsNaN(_refFirst) || Math.Abs(refHz - _refFirst) > 400) { Reset(); _refFirst = refHz; }
         _refSum += refHz;
@@ -84,17 +100,22 @@ public sealed class CarrierMeter
             if (++_count < _need) continue;
             double seconds = (_count + 1) * (Size / 2) / SampleRate;
             _now += _count * (Size / 2) / SampleRate;
-            if (Measure() is var (off, snr))
-            {
-                Readings.Enqueue(new CarrierReading(utc.AddSeconds(-seconds / 2), _refSum / _refBlocks + off, snr));
-                while (Readings.Count > 600) Readings.TryDequeue(out _);
-            }
+            bool busy = HalfBandHz > 0 && _burst.TakeBusy();              // il secondo l'ha già misurato chi guarda i pacchetti
+            if (!busy && Measure() is var (off, snr)
+                && (HalfBandHz <= 0 || _burst.Accept(utc.AddSeconds(-seconds / 2), _refSum / _refBlocks + off, _refSum / _refBlocks, SearchHz, double.IsNaN(TrackHz))))
+                Emit(new CarrierReading(utc.AddSeconds(-seconds / 2), _refSum / _refBlocks + off, snr));
             Array.Clear(_sum);
             _count = 0;
             _refSum = refHz;
             _refBlocks = 1;
             _refFirst = refHz;
         }
+    }
+
+    private void Emit(CarrierReading r)
+    {
+        Readings.Enqueue(r);
+        while (Readings.Count > 600) Readings.TryDequeue(out _);
     }
 
     private void Reset()
