@@ -7,6 +7,7 @@ using System.Diagnostics;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using GroundSat.Core.Cat;
 using GroundSat.Core.Orbit;
 using GroundSat.Core.Sdr;
@@ -104,6 +105,34 @@ public partial class MainWindow
             if (r.WavPath != _rec?.Info.WavPath) _recRows.Add(new RecRow(r, _set.UseLocalTime));
         RecList.SelectedItem = _recRows.FirstOrDefault(r => r.Rec.WavPath == keep);
         RecEmpty.IsVisible = _recRows.Count == 0;
+    }
+
+    private long _recDeletedAt = long.MinValue / 2;
+
+    /// <summary>Cestino della riga: .wav e .json nel Cestino di Windows.</summary>
+    private void OnRecDelete(object? sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        if ((sender as Control)?.DataContext is not RecRow row) return;
+        // dopo una cancellazione le righe salgono: il secondo clic di un doppio clic colpirebbe la registrazione seguente
+        if (Environment.TickCount64 - _recDeletedAt < 700) return;
+        string wav = row.Rec.WavPath, what = $"{row.Name} del {row.Date} {row.Time}";
+        if (_replayInfo?.WavPath == wav) { StatusText.Text = "Registrazione in riascolto: premere STOP prima di cancellarla."; return; }
+        if (!OperatingSystem.IsWindows()) { StatusText.Text = "Cestino disponibile solo su Windows: usare CARTELLA."; return; }
+        nint owner = TryGetPlatformHandle()?.Handle ?? 0;
+        // prima il .wav: se è in uso il .json resta e la registrazione è ancora intera
+        if (!RecycleBin.Send(wav, owner))
+        {
+            StatusText.Text = $"Registrazione non cancellata: {what} (file in uso o operazione annullata).";
+            return;
+        }
+        bool json = RecycleBin.Send(IqRecording.JsonPath(wav), owner);
+        _recDeletedAt = Environment.TickCount64;
+        _recRows.Remove(row);
+        RecEmpty.IsVisible = _recRows.Count == 0;
+        StatusText.Text = json ? $"Registrazione nel Cestino di Windows: {what}"
+                               : $"Registrazione nel Cestino di Windows, ma il file .json è rimasto: {what}";
+        ShowRecord();
     }
 
     private (int, string) RecKeyNow => (_set.SdrTerra ? 0 : _set.SelectedId, CurrentTx?.Uuid ?? "");
@@ -264,6 +293,8 @@ public partial class MainWindow
 
     private void OnRecDouble(object? sender, Avalonia.Input.TappedEventArgs e)
     {
+        // sul cestino il doppio clic non deve far partire il riascolto
+        if ((e.Source as Avalonia.Visual)?.FindAncestorOfType<Button>(includeSelf: true) is not null) return;
         if (_replay is null && RecList.SelectedItem is RecRow r) BeginReplay(r.Rec);
     }
 

@@ -8,7 +8,7 @@
 
 <p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e decodifica dei pacchetti in un'unica finestra</p>
 
-<p class="cop-ver">Versione 0.8.12 · dicembre 2026</p>
+<p class="cop-ver">Versione 0.8.13 · dicembre 2026</p>
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
@@ -526,7 +526,10 @@ essere il codec USB della radio. Per mandare l'audio a un programma di decodific
 
 ### Registrazioni e riascolto
 
-La scheda **Registrazioni** della fascia bassa conserva i passaggi per rivederli e decodificarli con calma.
+![Scheda Registrazioni](img/pannello-registrazioni.png)
+
+La scheda **Registrazioni** della fascia bassa conserva i passaggi per rivederli e decodificarli con calma. I
+comandi sono nella riga sotto le schede.
 
 | Comando | Azione |
 |---|---|
@@ -534,6 +537,11 @@ La scheda **Registrazioni** della fascia bassa conserva i passaggi per rivederli
 | **AUTO** | con l'SDR acceso registra da solo il satellite selezionato, dall'AOS al LOS |
 | **RIASCOLTA** (o doppio clic sulla riga) | rifà il passaggio dalla registrazione; **STOP**, *Ora* o la fine del file riportano al presente |
 | **CARTELLA** | apre la cartella dei file, `Documenti\GroundSat Registrazioni` |
+| **Cestino** in fondo alla riga | manda la registrazione (`.wav` e `.json`) nel Cestino di Windows, senza chiedere conferma |
+
+Per recuperare una registrazione cancellata si ripristinano dal Cestino di Windows **tutti e due** i file, `.wav` e
+`.json`; ricompare nell'elenco al riavvio di GroundSat. Quella in riascolto si cancella solo dopo **STOP**. Se la cartella
+è su un disco senza Cestino (rete, chiavetta) Windows avvisa prima di cancellare definitivamente.
 
 Si registra il canale largo circa ±24 kHz attorno al cursore, in I/Q, già corretto per il Doppler: circa
 11,5 MB al minuto, 120 MB per un passaggio di 10 minuti. Ogni registrazione è un WAV stereo a 16 bit

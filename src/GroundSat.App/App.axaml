@@ -263,6 +263,28 @@
       <Setter Property="Background" Value="#1f7a26" />
     </Style>
 
+    <!-- cestino in fondo alla riga di una registrazione: grigio, rosso sotto il puntatore -->
+    <Style Selector="Button.trash">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Width" Value="26" />
+      <Setter Property="Height" Value="18" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="Margin" Value="8,0,14,0" />
+      <Setter Property="Foreground" Value="{StaticResource GsDim}" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.trash:pointerover">
+      <Setter Property="Foreground" Value="{StaticResource GsRed}" />
+    </Style>
+    <Style Selector="Button.trash:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#4a1018" />
+    </Style>
+
     <!-- Tasti tondi sopra la mappa -->
     <Style Selector="Button.map, ToggleButton.map">
       <Setter Property="Width" Value="34" />

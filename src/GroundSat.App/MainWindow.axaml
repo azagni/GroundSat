@@ -230,24 +230,10 @@
                            ToolTip.Tip="Quale satellite ho ascoltato? Da ora e frequenza, o seguendo il segnale con l'SDR" />
             </StackPanel>
             <Grid x:Name="PassesHead" Grid.Column="2" ColumnDefinitions="*,Auto,12,Auto" VerticalAlignment="Center">
-              <TextBlock Classes="title" Text="PROSSIMI PASSAGGI · PREFERITI · 24 ORE" TextTrimming="CharacterEllipsis" />
               <TextBlock x:Name="PassesCaption" Grid.Column="1" FontSize="12" Foreground="{StaticResource GsDim}" VerticalAlignment="Center" />
               <ToggleButton x:Name="DriftToggle" Grid.Column="3" Classes="pill small" Content="DRIFT" MinWidth="72"
                             HorizontalContentAlignment="Center" IsCheckedChanged="OnDrift"
                             ToolTip.Tip="Curva Doppler del passaggio in corso o del prossimo, sulla frequenza del trasmettitore scelto. Un clic nella tabella o sulla linea temporale sceglie un altro passaggio" />
-            </Grid>
-            <Grid x:Name="RecordHead" Grid.Column="2" IsVisible="False" VerticalAlignment="Center" ColumnDefinitions="Auto,8,Auto,12,*,12,Auto,8,Auto">
-              <ToggleButton x:Name="RecToggle" Classes="pill small" Content="REC" MinWidth="72" HorizontalContentAlignment="Center"
-                            IsCheckedChanged="OnRecToggle"
-                            ToolTip.Tip="Registra il canale sintonizzato (±24 kHz attorno al cursore, I/Q): circa 11,5 MB al minuto" />
-              <ToggleButton x:Name="RecAutoToggle" Grid.Column="2" Classes="pill small" Content="AUTO" MinWidth="72" HorizontalContentAlignment="Center"
-                            IsCheckedChanged="OnRecAuto"
-                            ToolTip.Tip="Con l'SDR acceso registra da solo il satellite selezionato, dall'AOS al LOS" />
-              <TextBlock x:Name="RecStatus" Grid.Column="4" FontSize="12" FontFeatures="+tnum" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-              <Button x:Name="RecPlayButton" Grid.Column="6" Classes="pill small" Content="RIASCOLTA" MinWidth="88" HorizontalContentAlignment="Center"
-                      Click="OnRecPlay"
-                      ToolTip.Tip="Rifà il passaggio dalla registrazione scelta: orologio, mappa, cascata, audio, decoder e DRIFT. Rotore e CAT restano fermi" />
-              <Button x:Name="RecFolderButton" Grid.Column="8" Classes="pill small" Content="CARTELLA" MinWidth="88" HorizontalContentAlignment="Center" Click="OnRecFolder" />
             </Grid>
             <Grid x:Name="IdHead" Grid.Column="2" IsVisible="False" VerticalAlignment="Center" ColumnDefinitions="*,12,Auto">
               <TextBlock x:Name="IdStatus" Classes="label" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
@@ -598,8 +584,21 @@
           </Grid>
 
           <!-- Registrazioni del canale SDR -->
-          <Grid x:Name="OtherBody" Grid.Row="2" IsVisible="False" RowDefinitions="Auto,2,*">
-            <Border Padding="6,0" ClipToBounds="True">
+          <Grid x:Name="OtherBody" Grid.Row="2" IsVisible="False" RowDefinitions="Auto,8,Auto,2,*">
+            <Grid x:Name="RecordHead" VerticalAlignment="Center" ColumnDefinitions="Auto,8,Auto,12,*,12,Auto,8,Auto">
+              <ToggleButton x:Name="RecToggle" Classes="pill small" Content="REC" MinWidth="72" HorizontalContentAlignment="Center"
+                            IsCheckedChanged="OnRecToggle"
+                            ToolTip.Tip="Registra il canale sintonizzato (±24 kHz attorno al cursore, I/Q): circa 11,5 MB al minuto" />
+              <ToggleButton x:Name="RecAutoToggle" Grid.Column="2" Classes="pill small" Content="AUTO" MinWidth="72" HorizontalContentAlignment="Center"
+                            IsCheckedChanged="OnRecAuto"
+                            ToolTip.Tip="Con l'SDR acceso registra da solo il satellite selezionato, dall'AOS al LOS" />
+              <TextBlock x:Name="RecStatus" Grid.Column="4" FontSize="12" FontFeatures="+tnum" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              <Button x:Name="RecPlayButton" Grid.Column="6" Classes="pill small" Content="RIASCOLTA" MinWidth="88" HorizontalContentAlignment="Center"
+                      Click="OnRecPlay"
+                      ToolTip.Tip="Rifà il passaggio dalla registrazione scelta: orologio, mappa, cascata, audio, decoder e DRIFT. Rotore e CAT restano fermi" />
+              <Button x:Name="RecFolderButton" Grid.Column="8" Classes="pill small" Content="CARTELLA" MinWidth="88" HorizontalContentAlignment="Center" Click="OnRecFolder" />
+            </Grid>
+            <Border Grid.Row="2" Padding="6,0" ClipToBounds="True">
               <DockPanel>
                 <TextBlock Classes="label small r0" Text="Satellite" />
                 <TextBlock Classes="label small r1" Text="Data" />
@@ -609,10 +608,16 @@
                 <TextBlock Classes="label small" Text="Trasmettitore" />
               </DockPanel>
             </Border>
-            <ListBox x:Name="RecList" Grid.Row="2" Classes="compact" SelectionChanged="OnRecSelected" DoubleTapped="OnRecDouble">
+            <ListBox x:Name="RecList" Grid.Row="4" Classes="compact" SelectionChanged="OnRecSelected" DoubleTapped="OnRecDouble">
               <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="app:RecRow">
                   <DockPanel>
+                    <Button DockPanel.Dock="Right" Classes="trash" Click="OnRecDelete"
+                            ToolTip.Tip="Manda la registrazione nel Cestino di Windows">
+                      <Path Data="M2,3.5 H12 M5,3.5 V2 H9 V3.5 M3.2,3.5 L3.8,12.5 H10.2 L10.8,3.5 M5.7,5.8 V10.4 M8.3,5.8 V10.4"
+                            Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.2" StrokeJoin="Round" StrokeLineCap="Round"
+                            Width="14" Height="14" />
+                    </Button>
                     <TextBlock Classes="cell r0" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
                     <TextBlock Classes="cell r1" Text="{Binding Date}" Foreground="{StaticResource GsDim}" />
                     <TextBlock Classes="cell r2" Text="{Binding Time}" FontFamily="{StaticResource GsMono}" />
@@ -623,7 +628,7 @@
                 </DataTemplate>
               </ListBox.ItemTemplate>
             </ListBox>
-            <TextBlock x:Name="RecEmpty" Grid.Row="2" Classes="label" HorizontalAlignment="Center" TextAlignment="Center"
+            <TextBlock x:Name="RecEmpty" Grid.Row="4" Classes="label" HorizontalAlignment="Center" TextAlignment="Center"
                        Text="Nessuna registrazione.&#10;REC registra il canale sintonizzato, AUTO tutto il passaggio del satellite selezionato." />
           </Grid>
         </Grid>

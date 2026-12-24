@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.13 — 24/12/2026
+
+- **Registrazioni, cestino su ogni riga**: manda la registrazione (`.wav` e `.json`) nel Cestino di Windows, da cui si può ripristinare.
+  Quella in riascolto è protetta, e un doppio clic ne cancella una sola.
+- Registrazioni: REC, AUTO, RIASCOLTA e CARTELLA sono ora nella riga sotto le schede.
+- Passaggi: tolta la dicitura «Prossimi passaggi · preferiti · 24 ore», che si confondeva con i nomi delle schede.
+
 ## 0.8.12 — 24/12/2026
 
 - **Hamlib, avvio di rigctld**: con il PC molto occupato GroundSat poteva dire «rigctld non apre la porta» o «rigctld non risponde»

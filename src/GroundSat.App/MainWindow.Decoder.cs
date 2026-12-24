@@ -126,7 +126,7 @@ public partial class MainWindow
         int i = rb == TabDecoder ? 1 : rb == TabOther ? 2 : rb == TabIdentify ? 3 : 0;
         PassesHead.IsVisible = PassesBody.IsVisible = i == 0;
         DecoderHead.IsVisible = DecoderBody.IsVisible = i == 1;
-        RecordHead.IsVisible = OtherBody.IsVisible = i == 2;
+        OtherBody.IsVisible = i == 2;
         IdHead.IsVisible = IdBody.IsVisible = i == 3;
         if (_ready) _set.BottomTab = i;
         if (i == 1) DecoderTick();
