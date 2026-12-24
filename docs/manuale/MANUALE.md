@@ -8,7 +8,7 @@
 
 <p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e decodifica dei pacchetti in un'unica finestra</p>
 
-<p class="cop-ver">Versione 0.8.14 · dicembre 2026</p>
+<p class="cop-ver">Versione 0.8.15 · dicembre 2026</p>
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
@@ -139,7 +139,7 @@ comandi SDR e del decoder diventano suggerimenti, ma i comandi restano tutti vis
 Il riquadro in basso a sinistra ha quattro **schede**: **Passaggi** (tabella e linea temporale, §8),
 **Decoder** (pacchetti ricevuti e qualità del segnale, §14), **Registrazioni** (canale dell'SDR e riascolto, §13)
 e **Identifica** (quale satellite si sta ascoltando, §13). Un clic sul nome cambia scheda; la scelta si ricorda alla riapertura.
-I comandi di Decoder, Registrazioni e Identifica sono nella riga sotto i nomi delle schede.
+I comandi di ogni scheda sono nella riga sotto i nomi delle schede.
 
 Con la cascata SDR chiusa la mappa occupa tutta la colonna sinistra:
 
@@ -230,7 +230,8 @@ LOS, durata, elevazione massima (verde da 45° in su, bianca da 20°, grigia sot
 e di tramonto, stato.
 Lo stato è `IN CORSO · LOS fra mm:ss` (verde), `fra mm:ss` (ambra, ultimi minuti), oppure
 `fra x h yy min`. Un clic su una riga seleziona il satellite. Gli orari sono locali o UTC secondo
-*Impostazioni › Stazione*.
+*Impostazioni › Stazione*. In alto a destra il numero dei passaggi, con le bande del filtro se è attivo; con la
+finestra stretta si accorcia o si nasconde.
 
 **Linea temporale.** Ogni passaggio è una «campana» la cui altezza è l'elevazione (scala 0–90° a
 sinistra); la linea verticale verde è l'istante attuale (o simulato).
@@ -244,11 +245,31 @@ sinistra); la linea verticale verde è l'istante attuale (o simulato).
 
 Sono considerati solo i passaggi sopra l'**elevazione minima** (*Impostazioni › Stazione*).
 
+### Il filtro per banda: FILTRA
+
+![Finestra del filtro](img/pannello-filtra.png)
+
+Il tasto **FILTRA** apre la scelta delle bande di downlink. Tabella e linea temporale mostrano solo i satelliti preferiti
+che trasmettono in **almeno una** delle bande accese; accanto a ogni banda c'è il numero dei preferiti che ne fanno parte.
+
+| Banda | Frequenze di downlink |
+|---|---|
+| **HF** | sotto 30 MHz |
+| **VHF** | 136–146 MHz |
+| **UHF** | 430–440 MHz |
+| **SHF** | 1–3 GHz |
+| **X** | 10–11 GHz |
+
+Contano i soli trasmettitori **attivi** secondo SatNOGS (più quelli del file dell'utente); un transponder conta se tocca la
+banda anche solo in parte. Chi trasmette soltanto fuori da queste bande, per esempio a 400 MHz o a 8 GHz, si vede solo
+senza filtro. La scelta ha effetto subito e si ricorda alla riapertura; con il filtro attivo il tasto è verde. **TUTTI** lo
+toglie. Mappa, radar e satellite selezionato non cambiano.
+
 ### La curva Doppler: DRIFT
 
 ![Curva Doppler di un passaggio](img/pannello-drift.png)
 
-Il tasto **DRIFT** apre a destra della tabella la curva Doppler del passaggio, disposta come una
+Il tasto **DRIFT**, in alto a destra nella scheda, apre a destra della tabella la curva Doppler del passaggio, disposta come una
 cascata: la frequenza in orizzontale, il tempo dall'alto in basso.
 
 | Elemento | Significato |

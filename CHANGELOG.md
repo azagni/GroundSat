@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.15 — 24/12/2026
+
+- **Passaggi, tasto FILTRA**: mostra solo i preferiti che trasmettono nelle bande di downlink scelte: HF (sotto 30 MHz), VHF (136–146 MHz),
+  UHF (430–440 MHz), SHF (1–3 GHz), X (10–11 GHz). Contano i trasmettitori attivi; la scelta si ricorda.
+- Passaggi: il numero dei passaggi e il tasto DRIFT sono ora sotto le schede, nell'angolo in alto a destra.
+
 ## 0.8.14 — 24/12/2026
 
 - Decoder e Identifica: i comandi sono ora nella riga sotto le schede, come nelle Registrazioni.

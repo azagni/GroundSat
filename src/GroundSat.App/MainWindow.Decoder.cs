@@ -121,10 +121,10 @@ public partial class MainWindow
 
     private void OnBottomTab(object? sender, RoutedEventArgs e)
     {
-        if (sender is not RadioButton { IsChecked: true } rb || PassesHead is null) return;   // anche durante il caricamento
+        if (sender is not RadioButton { IsChecked: true } rb || IdBody is null) return;   // anche durante il caricamento
         // la scheda da chi accende: quella spenta lo segnala dopo, quindi rileggere le tre darebbe la vecchia
         int i = rb == TabDecoder ? 1 : rb == TabOther ? 2 : rb == TabIdentify ? 3 : 0;
-        PassesHead.IsVisible = PassesBody.IsVisible = i == 0;
+        PassesBody.IsVisible = i == 0;
         DecoderBody.IsVisible = i == 1;
         OtherBody.IsVisible = i == 2;
         IdBody.IsVisible = i == 3;

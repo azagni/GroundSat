@@ -89,6 +89,7 @@ public partial class MainWindow : Window
         Height = _set.WindowHeight;
 
         PassList.ItemsSource = _passRows;
+        InitPassFilter();
         FollowToggle.IsChecked = _set.MapFollow;
         FootprintToggle.IsChecked = _set.MapAllFootprints;
         Map.ShowAllFootprints = _set.MapAllFootprints;
@@ -177,6 +178,7 @@ public partial class MainWindow : Window
             int m = await _tx.DownloadAsync(_http);
             StatusText.Text = tleMsg;
             _txShownFor = -1;
+            _passesDirty |= PassFiltered;                    // le bande vengono dai trasmettitori
             StatusText.Text += $" Trasmettitori: {m} da SatNOGS" + (_tx.UserCount > 0 ? $", {_tx.UserCount} dal file dell'utente." : ".");
         }
         catch (Exception ex)
@@ -907,10 +909,12 @@ public partial class MainWindow : Window
             _passesDirty = false;
             _passesFrom = t;
             int version = ++_passesVersion;
-            var sats = _set.Favorites.Select(id => _catalog.Find(id)).OfType<TrackedSatellite>().ToList();
+            var sats = _set.Favorites.Select(id => _catalog.Find(id)).OfType<TrackedSatellite>()
+                .Where(s => DownlinkBand.Passes(_set.PassBands, _tx.ForSatellite(s.NoradId))).ToList();
             var qth = _set.Qth;
             double minEl = _set.MinElevationDeg;
             PassesCaption.Text = "calcolo…";
+            PassesEmpty.IsVisible = false;
             Task.Run(() =>
             {
                 var all = new List<SatPass>();
@@ -936,7 +940,9 @@ public partial class MainWindow : Window
                 foreach (var p in passes) _passRows.Add(new PassRow(p, _set.UseLocalTime));
                 _timeline = hills;
                 _updatingLists = false;
-                PassesCaption.Text = $"{passes.Count} passaggi · orari {(_set.UseLocalTime ? "locali" : "UTC")}";
+                _passCount = passes.Count;
+                FitPassesCaption();
+                PassesEmpty.IsVisible = passes.Count == 0 && PassFiltered;
                 foreach (var r in _passRows) r.Update(Now, _set.SelectedId, PassesTight);
             }, TaskScheduler.FromCurrentSynchronizationContext());
             return;

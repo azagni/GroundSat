@@ -1,0 +1,105 @@
+// GroundSat - satellite tracking for radio amateurs
+// Copyright (C) 2026 Alberto Zagni I2KBD
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Interactivity;
+using Avalonia.Layout;
+using GroundSat.Core.Tracking;
+
+namespace GroundSat.App;
+
+/// <summary>Filtro dei passaggi per banda di downlink (tasto FILTRA della scheda Passaggi).</summary>
+public partial class MainWindow
+{
+    private readonly List<(DownlinkBand Band, ToggleButton Button, TextBlock Count)> _bandRows = [];
+    private bool _bandUpdating;
+    private int _passCount;
+
+    private bool PassFiltered => DownlinkBand.All.Any(b => _set.PassBands.Contains(b.Code));
+
+    private void InitPassFilter()
+    {
+        foreach (var b in DownlinkBand.All)
+        {
+            var toggle = new ToggleButton { Content = b.Code, Width = 72, HorizontalContentAlignment = HorizontalAlignment.Center };
+            toggle.Classes.Add("pill");
+            toggle.Classes.Add("small");
+            toggle.IsCheckedChanged += (_, _) => OnPassBand(b, toggle.IsChecked == true);
+            var range = new TextBlock { Text = b.Range, Margin = new Thickness(12, 0, 0, 0) };
+            var count = new TextBlock { HorizontalAlignment = HorizontalAlignment.Right };
+            range.Classes.Add("label");
+            count.Classes.Add("label");
+            Grid.SetColumn(range, 1);
+            Grid.SetColumn(count, 2);
+            BandRows.Children.Add(new Grid { ColumnDefinitions = new ColumnDefinitions("72,*,76"), Children = { toggle, range, count } });
+            _bandRows.Add((b, toggle, count));
+        }
+        ShowPassFilter();
+    }
+
+    private void OnFilterOpened(object? sender, EventArgs e)
+    {
+        var fav = _set.Favorites.Where(id => _catalog.Find(id) is not null).Distinct().ToList();
+        foreach (var (band, _, count) in _bandRows)
+        {
+            int n = fav.Count(id => DownlinkBand.Passes([band.Code], _tx.ForSatellite(id)));
+            count.Text = n == 1 ? "1 satellite" : $"{n} satelliti";
+        }
+    }
+
+    private void OnPassBand(DownlinkBand b, bool on)
+    {
+        if (_bandUpdating) return;
+        _set.PassBands.RemoveAll(c => c == b.Code);
+        if (on) _set.PassBands.Add(b.Code);
+        PassFilterChanged();
+    }
+
+    private void OnFilterAll(object? sender, RoutedEventArgs e)
+    {
+        _set.PassBands.Clear();
+        PassFilterChanged();
+    }
+
+    private void OnFilterClose(object? sender, RoutedEventArgs e) => FilterButton.Flyout?.Hide();
+
+    private void PassFilterChanged()
+    {
+        ShowPassFilter();
+        _passesDirty = true;
+        UpdatePasses(Now);
+    }
+
+    private void ShowPassFilter()
+    {
+        _bandUpdating = true;
+        foreach (var (band, button, _) in _bandRows) button.IsChecked = _set.PassBands.Contains(band.Code);
+        _bandUpdating = false;
+        FilterButton.Classes.Set("on", PassFiltered);
+    }
+
+    /// <summary>
+    /// Contatore accanto a FILTRA: per intero se ci sta, altrimenti il solo numero, altrimenti niente. Senza il grafico
+    /// DRIFT aperto non deve finire sull'intestazione «Stato» della tabella.
+    /// </summary>
+    private void FitPassesCaption()
+    {
+        const double buttons = 72 + 8 + 72 + 12;
+        double free = DriftBox.IsVisible ? _driftWidth - buttons
+            : PassesBody.Bounds.Width - buttons - (PassesTight ? 520 : 646) - 44;
+        string n = _passCount == 1 ? "1 passaggio" : $"{_passCount} passaggi";
+        string bands = string.Join(" ", DownlinkBand.All.Where(b => _set.PassBands.Contains(b.Code)).Select(b => b.Code));
+        string full = bands.Length > 0 ? $"{n} · {bands}" : $"{n} · orari {(_set.UseLocalTime ? "locali" : "UTC")}";
+        PassesCaption.IsVisible = true;
+        foreach (string text in new[] { full, n })
+        {
+            PassesCaption.Text = text;
+            PassesCaption.Measure(Size.Infinity);
+            if (PassesCaption.DesiredSize.Width <= free) return;
+        }
+        PassesCaption.IsVisible = false;
+    }
+}

@@ -221,7 +221,7 @@
       <Border Classes="panel" Padding="12,4,12,12">
         <Grid RowDefinitions="34,10,*">
           <Border Height="1" VerticalAlignment="Bottom" Background="{StaticResource GsLine}" Margin="-12,0" />
-          <Grid ColumnDefinitions="Auto,24,*">
+          <Grid>
             <StackPanel Orientation="Horizontal" Spacing="20">
               <RadioButton x:Name="TabPasses" Classes="tab" GroupName="bottom" Content="Passaggi" IsChecked="True" IsCheckedChanged="OnBottomTab" />
               <RadioButton x:Name="TabDecoder" Classes="tab" GroupName="bottom" Content="Decoder" IsCheckedChanged="OnBottomTab" />
@@ -229,18 +229,12 @@
               <RadioButton x:Name="TabIdentify" Classes="tab" GroupName="bottom" Content="Identifica" IsCheckedChanged="OnBottomTab"
                            ToolTip.Tip="Quale satellite ho ascoltato? Da ora e frequenza, o seguendo il segnale con l'SDR" />
             </StackPanel>
-            <Grid x:Name="PassesHead" Grid.Column="2" ColumnDefinitions="*,Auto,12,Auto" VerticalAlignment="Center">
-              <TextBlock x:Name="PassesCaption" Grid.Column="1" FontSize="12" Foreground="{StaticResource GsDim}" VerticalAlignment="Center" />
-              <ToggleButton x:Name="DriftToggle" Grid.Column="3" Classes="pill small" Content="DRIFT" MinWidth="72"
-                            HorizontalContentAlignment="Center" IsCheckedChanged="OnDrift"
-                            ToolTip.Tip="Curva Doppler del passaggio in corso o del prossimo, sulla frequenza del trasmettitore scelto. Un clic nella tabella o sulla linea temporale sceglie un altro passaggio" />
-            </Grid>
           </Grid>
 
           <!-- Passaggi -->
-          <Grid x:Name="PassesBody" Grid.Row="2" RowDefinitions="Auto,2,*,8,150" ColumnDefinitions="*,0" SizeChanged="OnPassesSize">
-            <!-- curva Doppler del passaggio (tasto DRIFT): a destra, a tutta altezza -->
-            <Border x:Name="DriftBox" Grid.Column="1" Grid.RowSpan="5" Classes="well" Margin="12,0,0,0"
+          <Grid x:Name="PassesBody" Grid.Row="2" RowDefinitions="22,2,*,8,144" ColumnDefinitions="*,0" SizeChanged="OnPassesSize">
+            <!-- curva Doppler del passaggio (tasto DRIFT): a destra, sotto il tasto -->
+            <Border x:Name="DriftBox" Grid.Row="1" Grid.Column="1" Grid.RowSpan="4" Classes="well" Margin="12,6,0,0"
                     Padding="10,6,10,8" IsVisible="False">
               <Grid RowDefinitions="Auto,4,*,6,Auto">
                 <Grid ColumnDefinitions="*,8,Auto">
@@ -260,6 +254,30 @@
                 </Grid>
               </Grid>
             </Border>
+            <!-- contatore e DRIFT nell'angolo in alto a destra, sulla riga delle intestazioni: fermi anche col grafico aperto -->
+            <Grid x:Name="PassesHead" Grid.ColumnSpan="2" ColumnDefinitions="Auto,12,72,8,72" HorizontalAlignment="Right" VerticalAlignment="Center">
+              <TextBlock x:Name="PassesCaption" FontSize="12" Foreground="{StaticResource GsDim}" VerticalAlignment="Center" />
+              <Button x:Name="FilterButton" Grid.Column="2" Classes="pill small" Content="FILTRA" MinWidth="72" HorizontalContentAlignment="Center"
+                      ToolTip.Tip="Mostra solo i satelliti che trasmettono in certe bande. Verde: filtro attivo">
+                <Button.Flyout>
+                  <Flyout Placement="TopEdgeAlignedRight" FlyoutPresenterClasses="bands" Opened="OnFilterOpened">
+                    <StackPanel Width="284" Spacing="8">
+                      <TextBlock Classes="title" Text="BANDE DI DOWNLINK" />
+                      <StackPanel x:Name="BandRows" Spacing="6" />
+                      <TextBlock Classes="label" TextWrapping="Wrap"
+                                 Text="Preferiti con almeno un trasmettitore attivo in una delle bande scelte. Nessuna banda: tutti." />
+                      <Grid ColumnDefinitions="*,8,*">
+                        <Button Classes="pill small" Content="TUTTI" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="OnFilterAll" />
+                        <Button Grid.Column="2" Classes="pill small" Content="CHIUDI" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="OnFilterClose" />
+                      </Grid>
+                    </StackPanel>
+                  </Flyout>
+                </Button.Flyout>
+              </Button>
+              <ToggleButton x:Name="DriftToggle" Grid.Column="4" Classes="pill small" Content="DRIFT" MinWidth="72"
+                            HorizontalContentAlignment="Center" IsCheckedChanged="OnDrift"
+                            ToolTip.Tip="Curva Doppler del passaggio in corso o del prossimo, sulla frequenza del trasmettitore scelto. Un clic nella tabella o sulla linea temporale sceglie un altro passaggio" />
+            </Grid>
             <!-- intestazione: stesse colonne delle righe (6 px come le righe; con un margine la griglia chiederebbe 12 px in più) -->
             <Border Padding="6,0" ClipToBounds="True">
               <DockPanel>
@@ -273,6 +291,8 @@
                 <TextBlock Classes="label small c7" Text="Stato" />
               </DockPanel>
             </Border>
+            <TextBlock x:Name="PassesEmpty" Grid.Row="2" Classes="label" IsVisible="False" HorizontalAlignment="Center"
+                       Text="Nessun passaggio nelle 24 ore dei preferiti che trasmettono nelle bande scelte." />
             <ListBox x:Name="PassList" Grid.Row="2" Classes="compact" SelectionChanged="OnPassSelection">
               <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="app:PassRow">

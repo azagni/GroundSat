@@ -176,6 +176,8 @@ public sealed class AppSettings
         : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "GroundSat Registrazioni");
     /// <summary>Registra da sola il satellite selezionato dall'AOS al LOS, con l'SDR acceso.</summary>
     public bool RecordAuto { get; set; }
+    /// <summary>Filtro dei passaggi: bande di downlink (HF, VHF, UHF, SHF, X); vuoto = tutti i satelliti.</summary>
+    public List<string> PassBands { get; set; } = [];
     /// <summary>Scheda della fascia bassa alla chiusura: 0 Passaggi, 1 Decoder, 2 Registrazioni, 3 Identifica.</summary>
     public int BottomTab { get; set; }
 

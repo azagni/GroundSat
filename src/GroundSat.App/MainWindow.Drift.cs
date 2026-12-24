@@ -44,6 +44,7 @@ public partial class MainWindow
         PassesBody.ColumnDefinitions[1].Width = new GridLength(w);
         PassesBody.Classes.Set("tight", PassesTight = PassesBody.Bounds.Width - w < PassTableW);
         PassesBody.Classes.Set("narrow", PassesBody.Bounds.Width - w < 600);      // restano nome, AOS, LOS, durata, elevazione
+        FitPassesCaption();
     }
 
     /// <summary>Poco posto: colonne strette e stato abbreviato.</summary>
