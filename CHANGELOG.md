@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.8.8 — 24/12/2026
+
+- **Identifica**, nuova scheda in basso: quale satellite si sta ascoltando, o si è ascoltato. Con l'ora e la frequenza elenca i
+  satelliti che erano in vista con un downlink compatibile, Doppler compreso. MISURA segue il segnale con l'SDR (anche in TERRA e nei
+  riascolti) e confronta la sua deriva con quella di ogni candidato, per distinguere i satelliti sulla stessa frequenza. SELEZIONA o
+  un doppio clic passa al satellite trovato.
+- **Catalogo più grande**: ai TLE di CelesTrak si aggiungono quelli di SatNOGS, da circa 240 a oltre 1700 satelliti, compresi i lanci
+  recenti che hanno ancora un numero provvisorio.
+- Se una sorgente di TLE non risponde, i suoi satelliti restano nella copia locale invece di sparire al riavvio.
+
 ## 0.8.7 — 24/12/2026
 
 - **DRIFT**: **TCA misurato** (Time of Closest Approach), con un pallino azzurro: l'ora al secondo in cui il segnale ricevuto passa per il

@@ -164,4 +164,21 @@ public sealed class Tle
         if (c > 'O') v--;
         return v * 10000 + rest;
     }
+
+    /// <summary>Numero di catalogo nelle cinque colonne del TLE (Alpha-5 da 100000 in su); null se non ci sta.</summary>
+    public static string? NumberToAlpha5(int n)
+    {
+        if (n is < 0 or > 339999) return null;
+        if (n < 100000) return n.ToString("00000", CultureInfo.InvariantCulture);
+        return "ABCDEFGHJKLMNPQRSTUVWXYZ"[n / 10000 - 10] + (n % 10000).ToString("0000", CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>La riga con un altro numero di catalogo e la somma di controllo rifatta.</summary>
+    public static string WithNumber(string line, string satnum)
+    {
+        string l = line[..2] + satnum + line[7..68];
+        int sum = 0;
+        foreach (char c in l) sum += c is >= '0' and <= '9' ? c - '0' : c == '-' ? 1 : 0;
+        return l + (char)('0' + sum % 10);
+    }
 }

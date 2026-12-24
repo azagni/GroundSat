@@ -10,6 +10,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using GroundSat.Core.Decoders;
 using GroundSat.Core.Sdr;
+using GroundSat.Core.Tracking;
 
 // AudioOut è solo Windows: si crea dopo il controllo OperatingSystem.IsWindows(), altrove resta null
 #pragma warning disable CA1416
@@ -407,6 +408,14 @@ public partial class MainWindow
 
     private DateTime _sdrRetuned;
 
+    /// <summary>
+    /// Sorgente simulata con TERRA: se il satellite selezionato è in vista e trasmette lì vicino si sente lui, con il suo
+    /// Doppler, come da un SDR vero (serve a provare l'identificazione).
+    /// </summary>
+    private double SimHeardHz(SdrTarget t) =>
+        _set.SdrTerra && (TxCombo.SelectedItem as TxItem)?.Tx.DownlinkHz is double d && Math.Abs(d - t.RxHz) < 50_000
+        && Selected?.Compute(Now, _set.Qth) is { AboveHorizon: true } st ? Doppler.Downlink(d, st.Look.RangeRateKmS) : t.SignalHz;
+
     /// <summary>Ogni 50 ms: centro dell'SDR, NCO, ritaglio, scala e didascalia.</summary>
     private void SdrFollow()
     {
@@ -441,7 +450,8 @@ public partial class MainWindow
                 }
                 if (_sim is { } sim)
                 {
-                    sim.SetSignal("sat", t.SignalHz, 0.02);                      // il satellite, con il suo Doppler
+                    double satHz = SimHeardHz(t);
+                    sim.SetSignal("sat", satHz, 0.02);                      // il satellite, con il suo Doppler
                     // con un decoder AX.25 sull'SDR la portante porta in FM (deviazione 3 kHz) i suoi pacchetti di prova
                     // (con il BPSK 1200 la portante è modulata in fase dalle sue trame, con il CW manipolata)
                     var (sa, baseband) = SimDecoderAudio();
@@ -449,7 +459,7 @@ public partial class MainWindow
                     sim.SetBasebandIq("sat", ft4);
                     if (baseband) sim.SetBaseband("sat", sa, 48000);
                     else sim.SetFmAudio("sat", sa, 48000, 3000);
-                    sim.SetSignal("nota", t.SignalHz + 1000, sa is null && ft4 is null ? 0.004 : 0);  // una nota a 1 kHz in USB
+                    sim.SetSignal("nota", satHz + 1000, sa is null && ft4 is null ? 0.004 : 0);  // una nota a 1 kHz in USB
                     sim.SetSignal("qrm", t.NominalHz + 12_000, 0.005);           // un disturbo terrestre fisso
                     sim.SetSignal("beacon", rx.Source.CenterHz - 0.25 * fs, 0.05);
                 }

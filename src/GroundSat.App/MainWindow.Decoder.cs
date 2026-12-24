@@ -92,6 +92,7 @@ public partial class MainWindow
         };
         InitFtTx();
         InitRecord();
+        InitIdentify();
         FtWaterfall.Tuned += hz => FtWaterfall.MarkerHz = Math.Clamp(Math.Round(hz), 100, 2900);
         DecoderLog.DoubleTapped += (_, _) =>
         {
@@ -111,7 +112,7 @@ public partial class MainWindow
         DecoderHead.SizeChanged += (_, e) => CompactDecoderHead(e.NewSize.Width);
         DecoderCount.DoubleTapped += (_, _) => OpenPacketFolder();
         ToolTip.SetTip(DecoderCount, $"Registro: {PacketFolder}\nDoppio clic: apre la cartella");
-        (_set.BottomTab switch { 1 => TabDecoder, 2 => TabOther, _ => TabPasses }).IsChecked = true;
+        (_set.BottomTab switch { 1 => TabDecoder, 2 => TabOther, 3 => TabIdentify, _ => TabPasses }).IsChecked = true;
         SyncDecoderChoices(force: true);
         DecoderSync();
     }
@@ -122,10 +123,11 @@ public partial class MainWindow
     {
         if (sender is not RadioButton { IsChecked: true } rb || PassesHead is null) return;   // anche durante il caricamento
         // la scheda da chi accende: quella spenta lo segnala dopo, quindi rileggere le tre darebbe la vecchia
-        int i = rb == TabDecoder ? 1 : rb == TabOther ? 2 : 0;
+        int i = rb == TabDecoder ? 1 : rb == TabOther ? 2 : rb == TabIdentify ? 3 : 0;
         PassesHead.IsVisible = PassesBody.IsVisible = i == 0;
         DecoderHead.IsVisible = DecoderBody.IsVisible = i == 1;
         RecordHead.IsVisible = OtherBody.IsVisible = i == 2;
+        IdHead.IsVisible = IdBody.IsVisible = i == 3;
         if (_ready) _set.BottomTab = i;
         if (i == 1) DecoderTick();
     }
@@ -135,6 +137,12 @@ public partial class MainWindow
     {
         DecLabel.IsVisible = DecInLabel.IsVisible = width >= 700;
         DecoderCount.IsVisible = width >= 600;
+        // al minimo della finestra anche i due selettori si stringono
+        bool tight = width < 460;
+        var c = DecoderHead.ColumnDefinitions;
+        c[1].Width = c[5].Width = new GridLength(tight ? 0 : 8);
+        c[2].Width = new GridLength(tight ? 160 : 190);
+        c[6].Width = new GridLength(tight ? 110 : 130);
     }
 
     // ---- scelta del decoder e dell'ingresso

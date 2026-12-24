@@ -45,6 +45,7 @@ public partial class MainWindow
     /// </summary>
     private void MeterSync(SdrReceiver rx, SdrTarget? t)
     {
+        if (_idOn) { IdMeterSync(rx, t); return; }
         double half = double.NaN;
         var tx = CurrentTx;
         bool time = _offset == TimeSpan.Zero || _sim is not null || _replay is not null;
@@ -65,6 +66,7 @@ public partial class MainWindow
     /// <summary>Letture nuove: scostamento dalla nominale, differenza dalla curva calcolata e pendenza della curva.</summary>
     private void MeterDrain()
     {
+        if (_idOn) { IdDrain(); return; }
         if (_meter is not { } m || Selected is not { } sat || CurrentTx is not { DownlinkHz: double hz } tx) return;
         while (m.Readings.TryDequeue(out var r))
         {
@@ -194,6 +196,7 @@ public partial class MainWindow
     private void RecordTick(bool inView)
     {
         MeterDrain();
+        IdentifyTick();
         if (_rec is { } r)
         {
             if (r.Error is not null) StopRecording();
@@ -215,15 +218,19 @@ public partial class MainWindow
         RecToggle.IsChecked = _rec is not null;
         _recUpdating = false;
         string Mmss(double s) => $"{(int)s / 60}:{(int)s % 60:00}";
+        // finestra stretta: durante registrazione e riascolto CARTELLA cede il posto allo stato, senza il nome
+        bool narrow = RecordHead.Bounds.Width is > 0 and < 460;
+        RecFolderButton.IsVisible = !narrow || _rec is null && _replay is null;
+        string Name(string n) => narrow ? "" : " · " + n;
         if (_rec is { } r)
         {
             double s = r.Samples / r.Info.SampleRate;
-            RecStatus.Text = $"{Mmss(s)} · {r.Samples * 4 / 1e6:0} MB · {r.Info.Satellite}";
+            RecStatus.Text = $"{Mmss(s)} · {r.Samples * 4 / 1e6:0} MB{Name(r.Info.Satellite)}";
             RecStatus.Foreground = Palette.Red;
         }
         else if (_replay is { } p && _replayInfo is { } i)
         {
-            RecStatus.Text = $"riascolto {Mmss(p.Played / i.SampleRate)} di {Mmss(i.Duration.TotalSeconds)} · {i.Satellite}";
+            RecStatus.Text = $"{(narrow ? "" : "riascolto ")}{Mmss(p.Played / i.SampleRate)} di {Mmss(i.Duration.TotalSeconds)}{Name(i.Satellite)}";
             RecStatus.Foreground = Palette.Green;
         }
         else

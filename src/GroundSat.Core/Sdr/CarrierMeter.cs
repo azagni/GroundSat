@@ -33,6 +33,8 @@ public sealed class CarrierMeter
     public double HalfBandHz { get; set; }
     /// <summary>Quanto può distare il segnale dalla frequenza prevista (Hz).</summary>
     public double SearchHz { get; set; } = 5000;
+    /// <summary>Frequenza assoluta attorno a cui cercare; NaN: quella portata a zero nel canale.</summary>
+    public double TrackHz { get; set; } = double.NaN;
     /// <summary>Letture pronte, da svuotare con TryDequeue.</summary>
     public ConcurrentQueue<CarrierReading> Readings { get; } = new();
 
@@ -93,6 +95,8 @@ public sealed class CarrierMeter
     {
         double bin = SampleRate / Size;
         int Bin(double hz) => Math.Clamp((int)Math.Round(hz / bin) + Size / 2, 1, Size - 2);
+        double about = double.IsNaN(TrackHz) ? 0 : TrackHz - _refSum / _refBlocks;
+        if (Math.Abs(about) > 0.4 * SampleRate) return null;
         // rumore: mediana della parte utile del canale
         int u0 = Bin(-0.4 * SampleRate), u1 = Bin(0.4 * SampleRate);
         var sorted = _sum.AsSpan(u0, u1 - u0 + 1).ToArray();
@@ -102,7 +106,7 @@ public sealed class CarrierMeter
 
         if (HalfBandHz <= 0)
         {
-            int a = Bin(-SearchHz), b = Bin(SearchHz), m = a;
+            int a = Bin(about - SearchHz), b = Bin(about + SearchHz), m = a;
             for (int k = a; k <= b; k++) if (_sum[k] > _sum[m]) m = k;
             double snr = 10 * Math.Log10(_sum[m] / floor);
             if (snr < 10 || m == a || m == b) return null;        // il massimo del solo rumore resta sotto 7 dB
@@ -119,7 +123,7 @@ public sealed class CarrierMeter
             _cum[k + 1] = _cum[k] + _p[k];
         }
         int half = Math.Max(2, (int)(HalfBandHz / bin));
-        int lo = Bin(-SearchHz), hi = Bin(SearchHz), best = lo;
+        int lo = Bin(about - SearchHz), hi = Bin(about + SearchHz), best = lo;
         double Pow(int c) => _cum[Math.Min(Size, c + half + 1)] - _cum[Math.Max(0, c - half)];
         for (int k = lo; k <= hi; k++) if (Pow(k) > Pow(best)) best = k;
         double centre = best;
@@ -134,6 +138,6 @@ public sealed class CarrierMeter
         double inBand = Pow((int)Math.Round(centre)) / ((2 * half + 1) * noise);
         double db = 10 * Math.Log10(inBand + 1e-12);
         double offset = (centre - Size / 2) * bin;
-        return db < 1 || Math.Abs(offset) > SearchHz ? null : (offset, db);
+        return db < 1 || Math.Abs(offset - about) > SearchHz ? null : (offset, db);
     }
 }

@@ -377,6 +377,12 @@
     <Style Selector="TextBlock.c6"><Setter Property="Width" Value="120" /></Style>
     <Style Selector="Grid.tight TextBlock.c6"><Setter Property="Width" Value="96" /></Style>
     <Style Selector="Grid.narrow TextBlock.c1, Grid.narrow TextBlock.c6, Grid.narrow TextBlock.c7"><Setter Property="IsVisible" Value="False" /></Style>
+    <!-- colonne dei candidati (Identifica) -->
+    <Style Selector="TextBlock.i0"><Setter Property="Width" Value="138" /></Style>
+    <Style Selector="TextBlock.i1"><Setter Property="Width" Value="72" /></Style>
+    <Style Selector="TextBlock.i2"><Setter Property="Width" Value="64" /></Style>
+    <Style Selector="TextBlock.i3"><Setter Property="Width" Value="58" /></Style>
+    <Style Selector="TextBlock.i4"><Setter Property="Width" Value="32" /></Style>
     <!-- colonne delle registrazioni -->
     <Style Selector="TextBlock.r0"><Setter Property="Width" Value="176" /></Style>
     <Style Selector="TextBlock.r1"><Setter Property="Width" Value="72" /></Style>

@@ -15,7 +15,7 @@
       fascia bassa 330 (tabella + linea temporale 150), intestazione 44;
       radar 240. I messaggi compaiono per 10 s in basso a sinistra sulla mappa.
       Con l'SDR acceso la colonna sinistra è divisa 3:1 fra mappa e cascata (mappa −25%).
-      In basso a sinistra tre schede: Passaggi (tabella + linea temporale), Decoder (registro dei
+      In basso a sinistra quattro schede: Passaggi (tabella + linea temporale), Decoder (registro dei
       pacchetti e riquadro del segnale), Registrazioni (canale I/Q e riascolto).
       Se la riga dell'SDR non ci sta, le etichette dei suoi comandi diventano suggerimenti.
   -->
@@ -217,7 +217,7 @@
 
     <!-- ===================== passaggi + dati ===================== -->
     <Grid Grid.Row="4" ColumnDefinitions="*,12,380">
-      <!-- schede: Passaggi · Decoder · Registrazioni (la testata a destra cambia con la scheda) -->
+      <!-- schede: Passaggi · Decoder · Registrazioni · Identifica (la testata a destra cambia con la scheda) -->
       <Border Classes="panel" Padding="12,4,12,12">
         <Grid RowDefinitions="34,10,*">
           <Border Height="1" VerticalAlignment="Bottom" Background="{StaticResource GsLine}" Margin="-12,0" />
@@ -226,6 +226,8 @@
               <RadioButton x:Name="TabPasses" Classes="tab" GroupName="bottom" Content="Passaggi" IsChecked="True" IsCheckedChanged="OnBottomTab" />
               <RadioButton x:Name="TabDecoder" Classes="tab" GroupName="bottom" Content="Decoder" IsCheckedChanged="OnBottomTab" />
               <RadioButton x:Name="TabOther" Classes="tab" GroupName="bottom" Content="Registrazioni" IsCheckedChanged="OnBottomTab" />
+              <RadioButton x:Name="TabIdentify" Classes="tab" GroupName="bottom" Content="Identifica" IsCheckedChanged="OnBottomTab"
+                           ToolTip.Tip="Quale satellite ho ascoltato? Da ora e frequenza, o seguendo il segnale con l'SDR" />
             </StackPanel>
             <Grid x:Name="PassesHead" Grid.Column="2" ColumnDefinitions="*,Auto,12,Auto" VerticalAlignment="Center">
               <TextBlock Classes="title" Text="PROSSIMI PASSAGGI · PREFERITI · 24 ORE" TextTrimming="CharacterEllipsis" />
@@ -245,7 +247,13 @@
               <Button x:Name="RecPlayButton" Grid.Column="6" Classes="pill small" Content="RIASCOLTA" MinWidth="88" HorizontalContentAlignment="Center"
                       Click="OnRecPlay"
                       ToolTip.Tip="Rifà il passaggio dalla registrazione scelta: orologio, mappa, cascata, audio, decoder e DRIFT. Rotore e CAT restano fermi" />
-              <Button Grid.Column="8" Classes="pill small" Content="CARTELLA" MinWidth="88" HorizontalContentAlignment="Center" Click="OnRecFolder" />
+              <Button x:Name="RecFolderButton" Grid.Column="8" Classes="pill small" Content="CARTELLA" MinWidth="88" HorizontalContentAlignment="Center" Click="OnRecFolder" />
+            </Grid>
+            <Grid x:Name="IdHead" Grid.Column="2" IsVisible="False" VerticalAlignment="Center" ColumnDefinitions="*,12,Auto">
+              <TextBlock x:Name="IdStatus" Classes="label" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+              <Button x:Name="IdSelectButton" Grid.Column="2" Classes="pill small" Content="SELEZIONA" MinWidth="88" HorizontalContentAlignment="Center"
+                      Click="OnIdSelect" IsEnabled="False"
+                      ToolTip.Tip="Passa al satellite scelto nell'elenco, con quel trasmettitore (o doppio clic sulla riga)" />
             </Grid>
             <Grid x:Name="DecoderHead" Grid.Column="2" IsVisible="False" VerticalAlignment="Center"
                   ColumnDefinitions="Auto,8,190,14,Auto,8,130,12,Auto,12,*">
@@ -526,6 +534,67 @@
               </Grid>
               </Panel>
             </Border>
+          </Grid>
+
+          <!-- Identifica: ora e frequenza (o misura) a sinistra, candidati a destra -->
+          <Grid x:Name="IdBody" Grid.Row="2" IsVisible="False" ColumnDefinitions="236,12,*">
+            <Border Classes="well" Padding="10,6,10,10">
+              <Grid RowDefinitions="Auto,6,26,6,26,10,Auto,12,1,10,Auto,6,*">
+                <TextBlock Classes="title" Text="ASCOLTO" />
+                <Grid Grid.Row="2" ColumnDefinitions="72,*">
+                  <TextBlock x:Name="IdTimeLabel" Classes="label" VerticalAlignment="Center" />
+                  <TextBox x:Name="IdTimeBox" Grid.Column="1" Height="26" MinHeight="26" Padding="8,3" FontSize="12" FontFeatures="+tnum" KeyDown="OnIdKey"
+                           ToolTip.Tip="21:34, 23/12 21:34 o 23/12/2026 21:34:10. Più l'ora è precisa, meglio è" />
+                </Grid>
+                <Grid Grid.Row="4" ColumnDefinitions="72,*">
+                  <TextBlock Classes="label" Text="MHz" VerticalAlignment="Center" />
+                  <TextBox x:Name="IdFreqBox" Grid.Column="1" Height="26" MinHeight="26" Padding="8,3" FontSize="12" FontFeatures="+tnum" KeyDown="OnIdKey"
+                           ToolTip.Tip="La frequenza a cui si sentiva il segnale, senza correggere il Doppler" />
+                </Grid>
+                <Grid Grid.Row="6" ColumnDefinitions="*,8,*">
+                  <Button Classes="pill small" Content="ADESSO" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="OnIdNow"
+                          ToolTip.Tip="Ora attuale e frequenza del cursore dell'SDR, e cerca" />
+                  <Button Grid.Column="2" Classes="pill small" Content="CERCA" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="OnIdSearch"
+                          ToolTip.Tip="Cerca con l'ora e la frequenza scritte (o Invio)" />
+                </Grid>
+                <Border Grid.Row="8" Background="{StaticResource GsLine}" />
+                <Grid Grid.Row="10" ColumnDefinitions="*,Auto">
+                  <TextBlock Classes="title" Text="CURVA DOPPLER" VerticalAlignment="Center" />
+                  <ToggleButton x:Name="IdTrackToggle" Grid.Column="1" Classes="pill small" Content="MISURA" MinWidth="72" HorizontalContentAlignment="Center"
+                                IsCheckedChanged="OnIdTrack"
+                                ToolTip.Tip="Segue con l'SDR il segnale vicino al cursore e confronta la sua deriva con quella di ogni candidato" />
+                </Grid>
+                <TextBlock x:Name="IdTrackInfo" Grid.Row="12" FontSize="12" Foreground="{StaticResource GsDim}" FontFeatures="+tnum" />
+              </Grid>
+            </Border>
+            <Grid Grid.Column="2" RowDefinitions="Auto,2,*">
+              <Border Padding="6,0" ClipToBounds="True">
+                <DockPanel>
+                  <TextBlock Classes="label small i0" Text="Satellite" />
+                  <TextBlock Classes="label small i1" Text="Giudizio" />
+                  <TextBlock Classes="label small i2" Text="Scarto kHz" ToolTip.Tip="Segnale ascoltato meno frequenza attesa, Doppler compreso" />
+                  <TextBlock Classes="label small i3" Text="Forma Hz" ToolTip.Tip="Dispersione delle misure attorno alla curva Doppler del satellite: più è piccola, meglio si accorda" />
+                  <TextBlock Classes="label small i4" Text="El." />
+                  <TextBlock Classes="label small" Text="Trasmettitore" TextTrimming="CharacterEllipsis" />
+                </DockPanel>
+              </Border>
+              <ListBox x:Name="IdList" Grid.Row="2" Classes="compact" SelectionChanged="OnIdSelected" DoubleTapped="OnIdDouble">
+                <ListBox.ItemTemplate>
+                  <DataTemplate x:DataType="app:IdRow">
+                    <DockPanel Background="Transparent" ToolTip.Tip="{Binding Tip}">
+                      <TextBlock Classes="cell i0" Text="{Binding Name}" Foreground="{Binding Brush}" FontWeight="{Binding Weight}" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Classes="cell i1" Text="{Binding Verdict}" Foreground="{Binding Brush}" />
+                      <TextBlock Classes="cell i2" Text="{Binding Diff}" />
+                      <TextBlock Classes="cell i3" Text="{Binding Shape}" />
+                      <TextBlock Classes="cell i4" Text="{Binding Elevation}" />
+                      <TextBlock Classes="cell" Text="{Binding Tx}" Foreground="{StaticResource GsDim}" TextTrimming="CharacterEllipsis" />
+                    </DockPanel>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+              <TextBlock x:Name="IdEmpty" Grid.Row="2" Classes="label" HorizontalAlignment="Center" TextAlignment="Center"
+                         Text="Scrivere ora e frequenza dell'ascolto e premere CERCA,&#10;oppure ADESSO per quello che si sente con l'SDR." />
+            </Grid>
           </Grid>
 
           <!-- Registrazioni del canale SDR -->

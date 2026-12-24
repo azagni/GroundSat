@@ -8,7 +8,7 @@
 
 <p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e decodifica dei pacchetti in un'unica finestra</p>
 
-<p class="cop-ver">Versione 0.8.7 · dicembre 2026</p>
+<p class="cop-ver">Versione 0.8.8 · dicembre 2026</p>
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
@@ -55,7 +55,7 @@ decodifica dei pacchetti, con decoder propri o con programmi esterni.
 |---|---|
 | Sistema operativo | Windows 10 o 11, 64 bit |
 | Programma | `GroundSat.exe`, un unico file autosufficiente: non serve installare .NET |
-| Internet | solo per scaricare TLE (CelesTrak) e trasmettitori (SatNOGS); poi funziona anche senza rete |
+| Internet | solo per scaricare TLE (CelesTrak e SatNOGS) e trasmettitori (SatNOGS); poi funziona anche senza rete |
 | Facoltativi | radio con CAT, rotore GS-232 o PstRotator, SDR Airspy R2 o Mini, Hamlib (`rigctld`) |
 
 **Installazione.** Copiare `GroundSat.exe` in una cartella a scelta e avviarlo. Per l'SDR Airspy la
@@ -78,7 +78,7 @@ finché l'operatore non preme il tasto corrispondente.
 GroundSat è il centro della stazione:
 
 - **dal satellite** arrivano, attraverso le antenne, il downlink alla radio e all'SDR;
-- **da Internet** arrivano gli elementi orbitali (TLE, CelesTrak) e l'elenco dei beacon e dei
+- **da Internet** arrivano gli elementi orbitali (TLE, CelesTrak e SatNOGS) e l'elenco dei beacon e dei
   transponder di ogni satellite (database SatNOGS);
 - **verso la radio** va il comando CAT con le frequenze di ricezione e trasmissione già corrette
   per il Doppler (driver nativi per IC-7000, TS-2000, IC-9700, oppure qualunque radio tramite Hamlib);
@@ -131,14 +131,14 @@ I passi 3, 4 e 5 sono facoltativi: senza radio, rotore e SDR GroundSat funziona 
 | 11 | Strategia Doppler e tasto CAT | [§10](#10-strategie-doppler-full-rx-tx-iso), [§11](#11-comando-della-radio-cat) |
 | 12 | Satellite selezionato, stato e trasmettitore | [§9](#9-dati-del-satellite-trasmettitori-e-doppler) |
 | 13 | Frequenze RX/TX con il Doppler e dati di posizione | [§9](#9-dati-del-satellite-trasmettitori-e-doppler) |
-| 14 | Schede Passaggi · Decoder · Registrazioni | [§8](#8-passaggi-e-linea-temporale), [§14](#14-decoder-e-programmi-esterni) |
+| 14 | Schede Passaggi · Decoder · Registrazioni · Identifica | [§8](#8-passaggi-e-linea-temporale), [§13](#13-ricevitore-sdr-e-cascata), [§14](#14-decoder-e-programmi-esterni) |
 
 La finestra si apre larga 1440 pixel e si può stringere fino a 1180; quando manca spazio le etichette dei
 comandi SDR e del decoder diventano suggerimenti, ma i comandi restano tutti visibili.
 
-Il riquadro in basso a sinistra ha tre **schede**: **Passaggi** (tabella e linea temporale, §8),
-**Decoder** (pacchetti ricevuti e qualità del segnale, §14) e **Registrazioni** (canale dell'SDR e riascolto, §13). Un clic sul
-nome cambia scheda; la scelta si ricorda alla riapertura.
+Il riquadro in basso a sinistra ha quattro **schede**: **Passaggi** (tabella e linea temporale, §8),
+**Decoder** (pacchetti ricevuti e qualità del segnale, §14), **Registrazioni** (canale dell'SDR e riascolto, §13)
+e **Identifica** (quale satellite si sta ascoltando, §13). Un clic sul nome cambia scheda; la scelta si ricorda alla riapertura.
 
 Con la cascata SDR chiusa la mappa occupa tutta la colonna sinistra:
 
@@ -544,6 +544,46 @@ Nel riascolto l'orologio torna all'ora della registrazione (ambra, come nel temp
 SDR è il file: cascata, audio, decoder e DRIFT lavorano come durante il passaggio, e si può cambiare modo o
 decoder. **Rotore, CAT e trasmissione restano fermi.** Alla fine tornano satellite, trasmettitore e SDR di prima.
 
+### Identifica: che satellite è?
+
+![Scheda Identifica](img/pannello-identifica.png)
+
+La scheda **Identifica** risponde alla domanda «che satellite ho sentito?». Cerca fra tutti i satelliti del
+catalogo, non solo fra i preferiti, quelli che a quell'ora erano sopra l'orizzonte del QTH e trasmettevano
+su una frequenza che, spostata dal Doppler, cade dove si è ascoltato.
+
+| Comando | Azione |
+|---|---|
+| **Ora**, **MHz** | ora dell'ascolto (`21:34`, `23/12 21:34`, `23/12/2026 21:34:10`; locale o UTC come nelle impostazioni) e frequenza **letta sulla radio, senza correggere il Doppler** |
+| **CERCA** (o Invio) | cerca con l'ora e la frequenza scritte |
+| **ADESSO** | prende l'ora attuale e la frequenza del cursore dell'SDR, e cerca |
+| **MISURA** | segue con l'SDR il segnale vicino al cursore e ne confronta la deriva con quella dei candidati |
+| **SELEZIONA** (o doppio clic) | passa al satellite scelto, con quel trasmettitore, e spegne TERRA |
+
+**Scarto** è la differenza fra il segnale ascoltato e la frequenza attesa: qualche kHz è normale, per
+l'oscillatore del satellite e la taratura del ricevitore. Nei transponder si legge «in banda»: il segnale
+può essere una qualunque stazione che passa di lì. **Forma** è la dispersione delle misure attorno alla
+curva Doppler del satellite, in Hz: più è piccola, più la curva coincide.
+
+Ora e frequenza spesso bastano, ma se due satelliti vicini usano la stessa frequenza decide la **curva
+Doppler**. Procedimento: accendere **TERRA**, portare il cursore sul segnale, premere **MISURA** e lasciarlo
+lavorare. Il momento migliore è il massimo avvicinamento, quando la frequenza cambia più in fretta: con la
+portante di un beacon CW, che si misura a pochi hertz, lì bastano di solito 90 secondi; all'inizio o alla fine
+del passaggio ne servono 3–5 minuti. FM, FSK e SSB si misurano molto peggio: 5 minuti, e non sempre bastano.
+Funziona anche con una registrazione, durante RIASCOLTA.
+
+| Giudizio | Significato |
+|---|---|
+| **quasi certo** | la curva misurata coincide con quella di questo satellite e con nessun'altra |
+| **probabile** | è l'unico candidato attivo, oppure il migliore di gran lunga, ma la deriva vista non basta a esserne certi |
+| **possibile** | più satelliti spiegano il segnale altrettanto bene |
+| **improbabile** | la curva non torna, oppure SatNOGS dà il trasmettitore per spento |
+
+Se il satellite non è nel catalogo, o la sua frequenza non è nota a SatNOGS, può comparire un altro al suo
+posto: «probabile» non è una conferma, e anche «quasi certo» in rari casi può sbagliare. Un oggetto lanciato da poco può comparire due volte, con il
+numero provvisorio e con quello definitivo. I TLE usati sono quelli in catalogo: per ascolti più lontani di
+14 giorni l'identificazione non si fa.
+
 ### Segnale acustico di AOS
 
 Con *Audio AOS* attivo (*Impostazioni › Stazione*) GroundSat suona un breve «plin plon» quando il
@@ -873,7 +913,8 @@ ripartono subito con i nuovi valori.
 Elenco di tutti i satelliti del catalogo (in alto il numero dei preferiti e il totale). La spunta
 rende un satellite **preferito**; la riga selezionata diventa il satellite seguito. **★ Preferiti**
 mostra solo i preferiti; la casella di ricerca filtra per nome o numero NORAD. **Aggiorna TLE**
-scarica TLE da CelesTrak (gruppi amateur, cubesat, weather, stations) e trasmettitori da SatNOGS;
+scarica i TLE da CelesTrak (gruppi amateur, cubesat, weather, stations) e da SatNOGS, in tutto oltre
+1700 satelliti, e i trasmettitori da SatNOGS;
 **Trasmettitori** apre il file dell'utente (§17).
 
 ### Rotore
@@ -971,6 +1012,7 @@ Al primo avvio senza copia propria dei trasmettitori, GroundSat usa quella di Sk
 | Il segnale non è sotto il cursore | tarare il **Clock** in ppm su un segnale noto; controllare che DOPPLER sia acceso |
 | Server non avviati | la porta è già usata da un altro programma (es. un altro rigctld sulla 4532): cambiarla in *Impostazioni › Rete* |
 | TLE vecchi | *Impostazioni › Satelliti › Aggiorna TLE*; senza rete si usa la copia locale |
+| Identifica: nessun candidato | la frequenza va scritta come letta, senza togliere il Doppler; controllare l'ora (locale o UTC) e l'età dei TLE. Il satellite può anche non essere noto a SatNOGS |
 | Decoder: «Auto · nessuno» | per il modo del trasmettitore non c'è ancora un decoder integrato: sceglierne uno a mano o usare un programma esterno |
 | G3RUH 9600 dalla scheda audio: nessun pacchetto | serve l'uscita dati 9600 della radio (discriminatore senza deenfasi), non quella dell'altoparlante; la radio in FM larga |
 | SSTV: nessuna immagine | in Auto serve il VIS all'inizio: per un'immagine presa a metà scegliere il modo a mano (Modo › PD120 per la ISS); dalla scheda audio la radio in FM con l'audio non filtrato (niente filtri stretti o deenfasi esagerata) |
@@ -991,7 +1033,7 @@ GroundSat è software libero, distribuito con licenza **GNU Affero General Publi
 successiva**. Sorgenti: <https://github.com/azagni/GroundSat>.
 
 - SGP4/SDP4: porting del codice di David Vallado (AIAA 2006-6753), verificato sui 33 casi ufficiali.
-- TLE: CelesTrak (T.S. Kelso). Trasmettitori: database SatNOGS (Libre Space Foundation, CC BY-SA 4.0).
+- TLE: CelesTrak (T.S. Kelso) e SatNOGS. Trasmettitori: database SatNOGS (Libre Space Foundation, CC BY-SA 4.0).
 - Foto della Terra: NASA Earth Observatory, Blue Marble e Black Marble.
 - Tabelle del protocollo FT4: ft8_lib di Kārlis Goba (MIT).
 - Interfaccia: Avalonia UI (MIT). Audio: NAudio. Airspy: libairspy (BSD). Hamlib (LGPL), usato come

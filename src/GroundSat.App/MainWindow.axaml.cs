@@ -157,7 +157,7 @@ public partial class MainWindow : Window
 
     private async Task UpdateTleAsync()
     {
-        StatusText.Text = "Scaricamento TLE da CelesTrak…";
+        StatusText.Text = "Scaricamento TLE da CelesTrak e SatNOGS…";
         try
         {
             if (!_http.DefaultRequestHeaders.UserAgent.Any())
