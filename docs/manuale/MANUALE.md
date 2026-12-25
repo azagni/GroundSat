@@ -8,7 +8,7 @@
 
 <p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e decodifica dei pacchetti in un'unica finestra</p>
 
-<p class="cop-ver">Versione 0.8.20 · dicembre 2026</p>
+<p class="cop-ver">Versione 0.8.21 · dicembre 2026</p>
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
@@ -485,6 +485,7 @@ hardware).
 | 14 | Cursore | frequenza ascoltata, corretta per il Doppler se DOPPLER è acceso |
 | — | Triangolo giallo | con un beacon, o un altro trasmettitore a frequenza singola, indica sul bordo superiore della cascata la **frequenza nominale**, senza Doppler: la distanza dal cursore è il Doppler del momento. Con un transponder c'è la barra verde |
 | 15 | **TERRA** | ascolto terrestre: una frequenza qualsiasi, senza satellite e senza Doppler (vedi sotto) |
+| — | **SOLO DOPPLER** | toglie i segnali fermi in frequenza e rallenta la cascata (vedi sotto); **Δf** nelle finestre strette |
 
 **Sintonia con il mouse.** Un clic sulla cascata porta il cursore in quel punto; la **rotella**, sulla cascata o sulla
 frequenza, regola fine:
@@ -509,6 +510,22 @@ frequenza ascoltata non cambia finché resta nella finestra. Al bordo:
 Ai lati può restare una zona scura, che l'SDR non sta ricevendo: si riempie rilasciando il tasto, quando l'Airspy si
 risintonizza. Durante una registrazione non si risintonizza, perché lascerebbe un buco. Cambiando satellite o trasmettitore la
 finestra torna centrata da sola; un clic semplice sulla scala sintonizza, come sulla cascata.
+
+### SOLO DOPPLER: via i segnali fermi
+
+Con **SOLO DOPPLER** acceso la cascata nasconde i segnali **continui** che non cambiano frequenza (beacon terrestri, portanti fisse,
+spurie dell'SDR) e scorre dieci volte più lenta: mostra circa 160 secondi invece di 16. Un satellite in orbita bassa si
+riconosce dalla **linea inclinata**, sempre verso le frequenze più basse e più ripida vicino al TCA.
+
+Per ogni frequenza il programma ricorda il livello dell'ultimo minuto e toglie ciò che c'è quasi sempre. Per questo:
+
+- i segnali fissi spariscono circa **15 secondi** dopo l'accensione; quelli comparsi dopo, in meno di un minuto;
+- **restano** i segnali terrestri intermittenti: pacchetti, fonia, trasmissioni brevi;
+- si può **attenuare** un satellite che deriva di pochi Hz al secondo (vicino all'orizzonte, più spesso in VHF) o con un segnale
+  largo e continuo; anche un satellite geostazionario sparisce;
+- sopra una portante fissa un satellite si vede solo se è più forte di lei.
+
+Agisce solo sul disegno: audio, decoder, misure e registrazioni non cambiano. All'avvio del programma è spento.
 
 ### TERRA: ascolto terrestre
 

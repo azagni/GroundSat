@@ -40,6 +40,13 @@ public sealed record SdrTarget(string Label, double NominalHz, double RxHz, doub
 /// </summary>
 public partial class MainWindow
 {
+    private bool _spanShort;
+    private void ShowSpan()
+    {
+        string s = SpanLabel(SdrSpans[Math.Clamp(_set.SdrSpanIndex, 0, SdrSpans.Length - 1)], _sdr?.Source.SampleRate ?? _set.SdrSampleRate);
+        SdrSpanText.Text = _spanShort ? s.Replace(" kHz", "k").Replace(" MHz", "M") : s;
+    }
+
     /// <summary>Ampiezze dello slider (Hz); 0 = tutta la banda della sorgente.</summary>
     private static readonly double[] SdrSpans = [3e3, 6e3, 12e3, 24e3, 40e3, 100e3, 250e3, 500e3, 1e6, 0];
     private const double ZoomMaxSpan = 40e3;
@@ -76,16 +83,26 @@ public partial class MainWindow
         SdrFreq.Measure(Size.Infinity);
         SdrDopplerToggle.Measure(Size.Infinity);
         SdrTerraToggle.Measure(Size.Infinity);
-        double pills = SdrTerraToggle.DesiredSize.Width + (SdrDopplerToggle.IsVisible ? 6 + SdrDopplerToggle.DesiredSize.Width : 0);
+        const double onlyLong = 98, onlyShort = 34;          // SOLO DOPPLER, oppure Δf quando lo spazio manca
+        double pills = SdrTerraToggle.DesiredSize.Width + 6 + onlyLong
+                     + (SdrDopplerToggle.IsVisible ? 6 + SdrDopplerToggle.DesiredSize.Width : 0);
         const double title = 26, start = 64;
         double used = title + 12 + SdrFreq.DesiredSize.Width + 12 + 106 + 6 + pills + 20 + 20 + 104 + 12 + start;
         bool compact = (width - used - 4 * 18) / 5 < SdrGroupMinWidth;
+        if (compact) pills += onlyShort - onlyLong;
+        SdrOnlyDopplerToggle.Width = compact ? onlyShort : onlyLong;
+        SdrOnlyDopplerToggle.Content = compact ? "Δf" : "SOLO DOPPLER";
         double tight = SdrFreq.DesiredSize.Width + 6 + 106 + 6 + pills + 7 + 7 + 88 + 6 + start;
+        bool narrow = compact && (width - tight - 4 * 6) / 5 < 46;          // finestra minima: Span abbreviato
         bool names = !compact || (width - tight - 4 * 6) / 5 >= SdrGroupMinWidth;
         SdrTitle.IsVisible = !compact;
+        if (narrow != _spanShort)
+        {
+            _spanShort = narrow;
+            ShowSpan();
+        }
         cols[1].Width = new GridLength(compact ? 0 : 12);
         cols[3].Width = new GridLength(compact ? 6 : 12);
-        cols[7].Width = new GridLength(SdrDopplerToggle.IsVisible ? 6 : 0);
         cols[9].Width = cols[11].Width = new GridLength(compact ? 7 : 20);
         cols[12].Width = new GridLength(compact ? 88 : 104);
         cols[13].Width = new GridLength(compact ? 6 : 12);
@@ -110,7 +127,7 @@ public partial class MainWindow
         SdrFloorSlider.Value = Math.Clamp(_set.SdrFloorDb, -10, 20);
         Waterfall.FloorOffsetDb = SdrFloorSlider.Value;
         ShowSdrLevels();
-        SdrSpanText.Text = SpanLabel(SdrSpans[(int)SdrSpanSlider.Value], _set.SdrSampleRate);
+        ShowSpan();
         ShowPpm();
         _sdrUpdating = false;
         Waterfall.Tuned += SdrTune;
@@ -144,7 +161,7 @@ public partial class MainWindow
     {
         if (_sdrUpdating) return;
         _set.SdrSpanIndex = (int)SdrSpanSlider.Value;
-        SdrSpanText.Text = SpanLabel(SdrSpans[_set.SdrSpanIndex], _sdr?.Source.SampleRate ?? _set.SdrSampleRate);
+        ShowSpan();
         Waterfall.Clear();
         SdrFollow();
     }
@@ -180,6 +197,30 @@ public partial class MainWindow
         _set.SdrNoDopplerTx.Remove(_sdrModeTx);
         if (SdrDopplerToggle.IsChecked != true) _set.SdrNoDopplerTx.Add(_sdrModeTx);
         SdrFollow();
+    }
+
+    // ---- SOLO DOPPLER: via i segnali fermi in frequenza, cascata più lenta
+
+    private const int SlowRows = 10;                         // righe riunite: la cascata mostra circa 160 s invece di 16
+    private sealed record OnlyDoppler(FixedSignalFilter Wide, FixedSignalFilter Zoom, RowAverager Slow);
+    private volatile OnlyDoppler? _onlyDoppler;              // null = spento; le righe lo usano nel thread dei campioni
+
+    private void OnSdrOnlyDoppler(object? sender, RoutedEventArgs e)
+    {
+        _onlyDoppler = SdrOnlyDopplerToggle.IsChecked == true ? new(new(), new(), new(SlowRows)) : null;
+        Waterfall.Clear();                                   // due velocità nella stessa immagine falserebbero le pendenze
+        SdrFollow();
+    }
+
+    /// <summary>Riga ritagliata verso la cascata, riunita alle altre se la cascata è rallentata.</summary>
+    private void PushSdrRow(float[] row, OnlyDoppler? only, double frameHz)
+    {
+        if (only is not null)
+        {
+            if (only.Slow.Add(row, frameHz) is not { } slow) return;
+            row = slow;
+        }
+        Waterfall.PushRow(row);
     }
 
     /// <summary>Gamma dei colori della cascata sopra il rumore (dB): da sinistra (piatta) a destra (contrastata).</summary>
@@ -343,6 +384,7 @@ public partial class MainWindow
             src.PpmCorrection = _set.SdrPpm;
         }
         catch { }
+        if (_onlyDoppler is not null) _onlyDoppler = new(new(), new(), new(SlowRows));      // sfondo di prima: non vale più
         _sdr = new SdrReceiver(src);
         _sdr.Zoom.Row += OnZoomRow;
         _sdr.Wide.Row += OnWideRow;
@@ -380,7 +422,7 @@ public partial class MainWindow
         _sdrTimer.Start();
         SdrStartButton.Content = "STOP";
         SdrStartButton.Classes.Add("stop");
-        SdrSpanText.Text = SpanLabel(SdrSpans[_set.SdrSpanIndex], src.SampleRate);
+        ShowSpan();
         ToolTip.SetTip(SdrFreq, _sdrInfo);
         ShowPpm();
         StatusText.Text = "SDR: " + _sdrInfo + (_audio is { } ao ? " · audio su " + ao.DeviceName : audioErr);
@@ -552,7 +594,8 @@ public partial class MainWindow
         // risoluzione: circa 1024 righe FFT sull'ampiezza mostrata (almeno una per pixel). Zoom fino a
         // 8192 punti (5,9 Hz, finestra 170 ms sovrapposta); spettro largo fino a 65536 solo quando si vede
         rx.Zoom.RequestSize(zoom ? SpectrumAnalyzer.SizeFor(rx.ZoomRate, shown, 1024, 2048, 8192) : 2048);
-        rx.Wide.RequestSize(zoom || full ? 8192 : SpectrumAnalyzer.SizeFor(fs, shown, 1024, 8192, 65536, up: true));
+        // (con SOLO DOPPLER la risoluzione è sempre la più fine: i segnali fissi si riconoscono riga per riga)
+        rx.Wide.RequestSize(_onlyDoppler is not null && !zoom ? 65536 : zoom || full ? 8192 : SpectrumAnalyzer.SizeFor(fs, shown, 1024, 8192, 65536, up: true));
         if (t is not null && _dec is CwDecoder cw)
         {
             _sdrModeCw = ToDemod(t.Mode);
@@ -648,15 +691,19 @@ public partial class MainWindow
         if (_sdrView is not { UseZoom: true } v || _sdr is not { } rx || Environment.TickCount64 < _panQuietUntil) return;
         int n = row.Length;
         int keep = Math.Clamp((int)Math.Round(v.SpanHz / rx.ZoomRate * n), 16, n);
-        Waterfall.PushRow(row.AsSpan(n / 2 - keep / 2, keep).ToArray());
+        var only = _onlyDoppler;
+        if (only is not null) row = only.Zoom.Process(row, v.FrameHz, rx.ZoomRate / n);
+        PushSdrRow(row.AsSpan(n / 2 - keep / 2, keep).ToArray(), only, v.FrameHz);
     }
 
     private void OnWideRow(float[] row)
     {
         if (_sdrView is not { UseZoom: false } v || _sdr is not { } rx || Environment.TickCount64 < _panQuietUntil) return;
         double fs = rx.Source.SampleRate;
-        if (v.SpanHz >= fs && v.FrameHz == v.CenterHz) { Waterfall.PushRow(row); return; }
         int n = row.Length;
+        var only = _onlyDoppler;
+        if (only is not null) row = only.Wide.Process(row, v.CenterHz, fs / n);
+        if (v.SpanHz >= fs && v.FrameHz == v.CenterHz) { PushSdrRow(row, only, v.FrameHz); return; }
         double binHz = fs / n;
         int keep = Math.Max(16, (int)Math.Round(v.SpanHz / binHz));
         int first = (int)Math.Round(n / 2 + (v.FrameHz - v.CenterHz) / binHz) - keep / 2;
@@ -666,7 +713,7 @@ public partial class MainWindow
             int j = first + i;
             outRow[i] = j >= 0 && j < n ? row[j] : float.NaN;  // oltre il bordo della banda
         }
-        Waterfall.PushRow(outRow);
+        PushSdrRow(outRow, only, v.FrameHz);
     }
 
     private static string Rate(double sps) =>

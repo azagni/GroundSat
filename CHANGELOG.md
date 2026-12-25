@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.21 — 25/12/2026
+
+- Cascata SDR: tasto **SOLO DOPPLER** (**Δf** nelle finestre strette). Toglie i segnali continui fermi in frequenza e rallenta la
+  cascata di dieci volte (circa 160 s invece di 16), così la deriva Doppler si vede come una linea inclinata. Agisce solo sul
+  disegno: audio, decoder e registrazioni non cambiano.
+
 ## 0.8.20 — 25/12/2026
 
 - Cascata SDR: trascinando la scala con uno Span largo la finestra finiva dove il filtro dell'Airspy taglia: buio da una parte e

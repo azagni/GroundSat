@@ -102,9 +102,14 @@
               <ComboBoxItem Content="CW" Tag="Cw" />
               <ComboBoxItem Content="FM" Tag="Fm" />
             </ComboBox>
-            <ToggleButton x:Name="SdrDopplerToggle" Grid.Column="8" Classes="pill small" Content="DOPPLER"
+            <StackPanel Grid.Column="8" Orientation="Horizontal" Spacing="6">
+            <ToggleButton x:Name="SdrDopplerToggle" Classes="pill small" Content="DOPPLER"
                           IsCheckedChanged="OnSdrDoppler"
                           ToolTip.Tip="Acceso: il cursore segue il Doppler (il segnale resta sotto il cursore). Spento: il cursore resta sulla frequenza nominale e la traccia scorre. Vale solo per la cascata, si ricorda per trasmettitore" />
+            <ToggleButton x:Name="SdrOnlyDopplerToggle" Classes="pill small" MinWidth="0" Padding="0" HorizontalContentAlignment="Center" Content="SOLO DOPPLER"
+                          IsCheckedChanged="OnSdrOnlyDoppler"
+                          ToolTip.Tip="Solo Doppler: toglie dalla cascata i segnali continui fermi in frequenza e la rallenta di dieci volte, così la deriva Doppler si vede come una linea inclinata. I segnali fissi spariscono dopo 15-60 secondi. Audio, decoder e registrazioni non cambiano" />
+            </StackPanel>
             <ToggleButton x:Name="SdrTerraToggle" Grid.Column="6" Classes="pill small" MinWidth="50" Content="TERRA"
                           IsCheckedChanged="OnSdrTerra"
                           ToolTip.Tip="Ascolto terrestre: l'SDR va su una frequenza qualsiasi, senza Doppler. Satellite, rotore e CAT continuano come prima. Modo e decoder scelti qui si ricordano" />
