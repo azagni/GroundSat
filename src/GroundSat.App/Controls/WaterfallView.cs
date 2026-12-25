@@ -108,13 +108,27 @@ public sealed class WaterfallView : Control
     public event Action<double>? Tuned;
     /// <summary>Rotella: +1 verso l'alto, −1 verso il basso, con i tasti premuti.</summary>
     public event Action<int, KeyModifiers>? Wheel;
+    /// <summary>
+    /// Trascinamento della scala delle frequenze: centro chiesto (Hz) e se il tasto è stato rilasciato. Chi ascolta decide
+    /// fin dove si può andare e risponde con <see cref="MoveTo"/>.
+    /// </summary>
+    public event Action<double, bool>? Panned;
+    private double _panX = double.NaN, _panFrom;
+    private bool _panning;
+    private static readonly Cursor CrossCursor = new(StandardCursorType.Cross), PanCursor = new(StandardCursorType.SizeWestEast);
+    /// <summary>Hz fra il centro mostrato e quello della storia, meno di mezza colonna.</summary>
+    private double _slip;
+    private byte[][]? _panRows;                  // righe com'erano all'inizio del trascinamento, quante e di quanto si è spostato
+    private long _panCount;
+    private int _panPx;
+
     /// <summary>Clic con Maiusc o con il tasto destro: frequenza di trasmissione.</summary>
     public event Action<double>? TxTuned;
 
     public WaterfallView()
     {
         ClipToBounds = true;
-        Cursor = new Cursor(StandardCursorType.Cross);
+        Cursor = CrossCursor;
         _timer = new DispatcherTimer(TimeSpan.FromMilliseconds(33), DispatcherPriority.Render, (_, _) => Drain());
         AttachedToVisualTree += (_, _) => _timer.Start();
         DetachedFromVisualTree += (_, _) => _timer.Stop();
@@ -124,7 +138,7 @@ public sealed class WaterfallView : Control
     /// <summary>Accoda una linea verde orizzontale (FT4: inizio di un periodo).</summary>
     public void PushMark() => PushRow([]);
 
-    /// <summary>Accoda una riga di spettro (dBFS, da −fs/2 a +fs/2). Da qualunque thread.</summary>
+    /// <summary>Accoda una riga di spettro (dBFS, da −fs/2 a +fs/2; NaN dove non si riceve). Da qualunque thread.</summary>
     public void PushRow(float[] db)
     {
         _queue.Enqueue(db);
@@ -140,6 +154,39 @@ public sealed class WaterfallView : Control
         _dirty = true;
         _last = [];
         _floor = double.NaN;
+        _slip = 0;
+        _panRows = null;
+        InvalidateVisual();
+    }
+
+    /// <summary>Cambia il centro facendo scorrere anche le righe già disegnate, che restano sulla loro frequenza.</summary>
+    public void MoveTo(double centerHz)
+    {
+        if (centerHz == CenterHz) return;
+        Drain();                                               // le righe in coda sono del centro di prima
+        _slip += centerHz - CenterHz;
+        CenterHz = centerHz;
+        if (_count == 0 || _pw == 0) _slip = 0;                // niente da spostare (all'avvio il centro era 0)
+        double frac = Math.Clamp(_slip / SpanHz, -1, 1);         // oltre, non resta niente da mostrare
+        int px = _pw > 0 ? (int)Math.Round(frac * _pw) : 0;
+        if (px != 0)
+        {
+            _slip = Math.Abs(frac) >= 1 ? 0 : _slip - (double)px / _pw * SpanHz;
+            if (_panning && _panRows is null) (_panRows, _panCount, _panPx) = ((byte[][])_hist.Clone(), _count, 0);
+            _panPx += px;
+            for (long i = Math.Max(0, _count - Keep); i < _count; i++)
+            {
+                // nel trascinamento si riparte dalle righe com'erano all'inizio: tornando indietro ricompaiono intere
+                bool kept = _panRows is not null && i < _panCount;
+                byte[] h = kept ? _panRows![i % Keep] : _hist[i % Keep];
+                int d = (int)Math.Round((double)(kept ? _panPx : px) * h.Length / _pw);
+                var moved = d == 0 ? h : new byte[h.Length];
+                if (d != 0 && Math.Abs(d) < h.Length) Array.Copy(h, Math.Max(0, d), moved, Math.Max(0, -d), h.Length - Math.Abs(d));
+                _hist[i % Keep] = moved;
+            }
+            for (int r = 0; r < _ph; r++) DrawGroup(_drawn - 1 - r, r);
+            _dirty = true;
+        }
         InvalidateVisual();
     }
 
@@ -173,17 +220,19 @@ public sealed class WaterfallView : Control
             v[c] = m;
         }
         // rumore: 20° percentile della riga, media lenta (il livello non "respira" con i segnali)
-        var tmp = (float[])v.Clone();
+        // (le colonne fuori dalla banda ricevuta, NaN, non contano e restano nere)
+        var tmp = Array.FindAll(v, x => !float.IsNaN(x));
+        if (tmp.Length < cols / 20) tmp = [double.IsNaN(_floor) ? 0 : (float)_floor];
         Array.Sort(tmp);
         // audio di una radio: il filtro SSB svuota i bordi e il 20° percentile cadrebbe sul suo fianco; si usa la mediana
-        double p = tmp[AudioScale ? cols / 2 : cols / 5];
+        double p = tmp[AudioScale ? tmp.Length / 2 : tmp.Length / 5];
         // salto grande (la radio muta mentre trasmette, volume cambiato): il livello segue subito
         bool jump = double.IsNaN(_floor) || AudioScale && Math.Abs(p - _floor) > 12;
         _floor = jump ? p : 0.97 * _floor + 0.03 * p;
         // il rumore sta sempre al 12% della scala, così con poco contrasto non diventa un tappeto chiaro
         double lo = _floor - 0.12 * RangeDb + FloorOffsetDb, k = (Palette.Length - 1) / RangeDb;
         var line = new byte[cols];
-        for (int c = 0; c < cols; c++) line[c] = (byte)Math.Clamp((v[c] - lo) * k, 0, Palette.Length - 1);
+        for (int c = 0; c < cols; c++) line[c] = float.IsNaN(v[c]) ? (byte)0 : (byte)Math.Clamp((v[c] - lo) * k, 0, Palette.Length - 1);
         int at = (int)(_count % Keep);
         (_hist[at], _mark[at]) = (line, _markNext);
         _markNext = false;
@@ -307,6 +356,7 @@ public sealed class WaterfallView : Control
                         int a = (int)((long)c * n / cols), b = Math.Max(a + 1, (int)((long)(c + 1) * n / cols));
                         float m = _last[a];
                         for (int i = a + 1; i < b; i++) if (_last[i] > m) m = _last[i];
+                        if (float.IsNaN(m)) m = (float)lo;
                         double y = wfY - Math.Clamp((m - lo) / (hi - lo), 0, 1) * specH;
                         g.LineTo(new Point(c * w / (cols - 1), Math.Max(ScaleH, y)));
                     }
@@ -387,9 +437,61 @@ public sealed class WaterfallView : Control
         var b = e.GetCurrentPoint(this).Properties;
         if (Bounds.Width < 20) return;
         double hz = CenterHz - SpanHz / 2 + e.GetPosition(this).X / Bounds.Width * SpanHz;
+        if (OnScale(e) && b.IsLeftButtonPressed)
+        {
+            (_panX, _panFrom, _panning) = (e.GetPosition(this).X, CenterHz, false);
+            e.Pointer.Capture(this);
+            return;
+        }
         bool shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
         if (TxTuned is { } tx && (b.IsRightButtonPressed || b.IsLeftButtonPressed && shift)) tx(hz);
         else if (b.IsLeftButtonPressed) Tuned?.Invoke(hz);
+    }
+
+    private bool OnScale(PointerEventArgs e) => Panned is not null && e.GetPosition(this).Y < ScaleH + BandH;
+
+    protected override void OnPointerMoved(PointerEventArgs e)
+    {
+        base.OnPointerMoved(e);
+        double x = e.GetPosition(this).X;
+        if (double.IsNaN(_panX))
+        {
+            Cursor = OnScale(e) ? PanCursor : CrossCursor;
+            return;
+        }
+        if (!_panning && Math.Abs(x - _panX) < 4) return;
+        if (!_panning) _panRows = null;
+        _panning = true;
+        Panned?.Invoke(PanTarget(x), false);
+    }
+
+    /// <summary>La frequenza presa con il mouse resta sotto il mouse: verso destra compaiono quelle più basse.</summary>
+    private double PanTarget(double x) => _panFrom - (x - _panX) / Bounds.Width * SpanHz;
+
+    protected override void OnPointerReleased(PointerReleasedEventArgs e)
+    {
+        base.OnPointerReleased(e);
+        if (double.IsNaN(_panX)) return;
+        double x = e.GetPosition(this).X;
+        bool moved = _panning;
+        double to = PanTarget(x);
+        _panX = double.NaN;
+        e.Pointer.Capture(null);
+        if (moved) Panned?.Invoke(to, true);
+        else Tuned?.Invoke(CenterHz - SpanHz / 2 + x / Bounds.Width * SpanHz);      // un clic semplice sintonizza, come sulla cascata
+        _panning = false;
+        _panRows = null;
+    }
+
+    protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
+    {
+        base.OnPointerCaptureLost(e);
+        if (double.IsNaN(_panX)) return;
+        bool moved = _panning;
+        _panX = double.NaN;
+        if (moved) Panned?.Invoke(CenterHz, true);
+        _panning = false;
+        _panRows = null;
     }
 
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)

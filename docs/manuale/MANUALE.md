@@ -8,7 +8,7 @@
 
 <p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e decodifica dei pacchetti in un'unica finestra</p>
 
-<p class="cop-ver">Versione 0.8.18 · dicembre 2026</p>
+<p class="cop-ver">Versione 0.8.19 · dicembre 2026</p>
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
@@ -498,6 +498,17 @@ frequenza, regola fine:
 Con un satellite è **come la manopola della radio**: nei transponder si sceglie il punto del passabanda e l'uplink segue
 (con il CAT acceso anche la radio). La correzione Doppler continua a partire dalla frequenza nuova. Un **doppio clic sulla
 frequenza** torna alla nominale.
+
+**Spostarsi lungo la banda.** Si tiene premuto il tasto sinistro sulla **scala delle frequenze** e si trascina: verso destra
+compaiono le frequenze più basse, verso sinistra le più alte, e la cascata e le linee di Multi RX scorrono insieme. La
+frequenza ascoltata non cambia finché resta nella finestra. Al bordo:
+
+- con **TERRA** viene portata dietro, così si può percorrere tutta la banda;
+- con un **satellite** lo spostamento si ferma, per non perderlo.
+
+Ai lati può restare una zona scura, che l'SDR non sta ricevendo: si riempie rilasciando il tasto, quando l'Airspy si
+risintonizza. Durante una registrazione non si risintonizza, perché lascerebbe un buco. Cambiando satellite o trasmettitore la
+finestra torna centrata da sola; un clic semplice sulla scala sintonizza, come sulla cascata.
 
 ### TERRA: ascolto terrestre
 

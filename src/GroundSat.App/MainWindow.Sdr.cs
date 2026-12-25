@@ -115,6 +115,7 @@ public partial class MainWindow
         _sdrUpdating = false;
         Waterfall.Tuned += SdrTune;
         Waterfall.Wheel += SdrWheel;
+        Waterfall.Panned += SdrPan;
         InitTerra();
         SdrToggle.IsChecked = _set.SdrPanel;
     }
@@ -416,6 +417,71 @@ public partial class MainWindow
         _set.SdrTerra && (TxCombo.SelectedItem as TxItem)?.Tx.DownlinkHz is double d && Math.Abs(d - t.RxHz) < 50_000
         && Selected?.Compute(Now, _set.Qth) is { AboveHorizon: true } st ? Doppler.Downlink(d, st.Look.RangeRateKmS) : t.SignalHz;
 
+    // ---- riquadro spostato a mano, trascinando la scala delle frequenze
+
+    /// <summary>Trasmettitore per cui il riquadro è stato spostato a mano (null = automatico) e trascinamento in corso.</summary>
+    private double? _panNominal;
+    private bool _panDrag;
+    private double _panRx;                                   // frequenza ascoltata all'inizio: tornando indietro torna anche lei
+    private long _panQuietUntil;                             // risintonia: le righe con metà campioni di prima si saltano
+
+    private void SdrPan(double centerHz, bool done)
+    {
+        if (_sdr is not { } rx || SdrTargetNow() is not { } t) return;
+        double fs = rx.Source.SampleRate, shown = Waterfall.SpanHz;
+        if (_set.SdrTerra)
+        {
+            centerHz = Math.Clamp(centerHz, ManualTuning.MinHz, ManualTuning.MaxHz);
+            if (!_panDrag) _panRx = t.RxHz;
+            double hz = ViewPan.Carry(_panRx, centerHz, shown);
+            if (hz != t.RxHz)
+            {
+                _set.SdrTerraHz = Math.Clamp(Math.Round(hz / 10) * 10, ManualTuning.MinHz, ManualTuning.MaxHz);
+                ShowTerraHz();
+            }
+        }
+        else centerHz = ViewPan.Limit(centerHz, t.RxHz, shown);
+        // tutta la banda: al rilascio il riquadro diventa il centro della sorgente
+        if (done && shown >= fs) centerHz = ViewPan.Center(centerHz, shown, _set.SdrTerra ? _set.SdrTerraHz : t.RxHz, fs, rx.Source.CenterHz);
+        (_sdrFrame, _sdrFrameSpan, _sdrFrameNominal, _panNominal, _panDrag) = (centerHz, shown, t.NominalHz, t.NominalHz, !done);
+        SdrFollow();
+    }
+
+    /// <summary>
+    /// Il riquadro resta dove l'operatore l'ha messo finché non cambia trasmettitore o la frequenza ascoltata (Doppler,
+    /// rotella, ampiezza più stretta) non ne uscirebbe.
+    /// </summary>
+    private bool PanHolds(SdrTarget? t, double shown)
+    {
+        if (_panNominal is null) return false;
+        if (t is null || t.NominalHz != _panNominal || Math.Abs(t.RxHz - _sdrFrame) > 0.48 * shown)
+        {
+            _panNominal = null;
+            _panDrag = false;
+            _sdrFrame = double.NaN;
+            return false;
+        }
+        _sdrFrameSpan = shown;
+        return true;
+    }
+
+    /// <summary>
+    /// Risintonia per coprire il riquadro spostato: a tasto rilasciato, mai due in 0,5 s (l'R2 si blocca) e mai durante una
+    /// registrazione, che avrebbe un buco; intanto la parte fuori dalla banda resta scura.
+    /// </summary>
+    private void PanRetune(SdrReceiver rx, SdrTarget t, double shown, double fs)
+    {
+        _sdrNominal = t.NominalHz;
+        if (_panDrag || _rec is not null) return;
+        long want = ViewPan.Center(_sdrFrame, shown, t.RxHz, fs, rx.Source.CenterHz);
+        if (shown >= fs) want = (long)Math.Round(_sdrFrame);
+        var now = DateTime.UtcNow;
+        if (want == rx.Source.CenterHz || (now - _sdrRetuned).TotalSeconds < 0.5) return;
+        rx.Source.SetCenter(want);
+        _sdrRetuned = now;
+        _panQuietUntil = Environment.TickCount64 + 150;
+    }
+
     /// <summary>Ogni 50 ms: centro dell'SDR, NCO, ritaglio, scala e didascalia.</summary>
     private void SdrFollow()
     {
@@ -424,10 +490,15 @@ public partial class MainWindow
         double fs = rx.Source.SampleRate;
         double span = SdrSpans[Math.Clamp(_set.SdrSpanIndex, 0, SdrSpans.Length - 1)];
 
+        bool full = span <= 0 || span >= fs;
+        double shown = full ? fs : span;
+        bool panned = PanHolds(t, shown);
+
         try
         {
             if (t is not null)
             {
+                if (panned) PanRetune(rx, t, shown, fs);
                 // centro fisso a un decimo della banda sotto il downlink nominale: lontano dalla riga in
                 // continua, e il Doppler (±10 kHz in UHF) non porta mai il segnale fuori banda
                 // (se l'RX si sposta fuori, a mano o con un clic sulla cascata, il centro segue l'RX). Mai due
@@ -435,7 +506,7 @@ public partial class MainWindow
                 // poi va spento e riacceso
                 static bool Inside(double rxHz, long c, double fs) => rxHz - c >= 0.02 * fs && rxHz - c <= 0.4 * fs;
                 bool newSat = t.NominalHz != _sdrNominal;
-                if (newSat || !Inside(t.RxHz, rx.Source.CenterHz, fs))
+                if (!panned && (newSat || !Inside(t.RxHz, rx.Source.CenterHz, fs)))
                 {
                     long want = (long)(Math.Round((t.NominalHz - 0.1 * fs) / 1000) * 1000);
                     if (!Inside(t.RxHz, want, fs)) want = (long)(Math.Round((t.RxHz - 0.1 * fs) / 1000) * 1000);
@@ -475,10 +546,8 @@ public partial class MainWindow
         }
 
         long center = rx.Source.CenterHz;
-        bool full = span <= 0 || span >= fs;
         bool zoom = !full && span <= ZoomMaxSpan && t is not null;
-        double shown = full ? fs : span;
-        double frame = full || t is null ? center : Frame(t, shown);
+        double frame = panned ? _sdrFrame : full || t is null ? center : Frame(t, shown);
         if (zoom) rx.ZoomOffsetHz = frame - center;
         // risoluzione: circa 1024 righe FFT sull'ampiezza mostrata (almeno una per pixel). Zoom fino a
         // 8192 punti (5,9 Hz, finestra 170 ms sovrapposta); spettro largo fino a 65536 solo quando si vede
@@ -503,8 +572,8 @@ public partial class MainWindow
         MeterSync(rx, t);
         _sdrView = new SdrView(frame, center, shown, zoom);
 
-        Waterfall.CenterHz = frame;
         Waterfall.SpanHz = shown;
+        Waterfall.MoveTo(frame);                                // le righe già disegnate restano sulla loro frequenza
         Waterfall.RelativeScale = false;
         if (t is not null)
         {
@@ -565,7 +634,6 @@ public partial class MainWindow
         double f = stale && Math.Abs(t.RxHz - t.NominalHz) <= 0.35 * shown
             ? t.NominalHz
             : Math.Round((t.RxHz + _sdrDrift * 0.3 * shown) / step) * step;
-        if (!stale) Waterfall.Clear();          // salto del riquadro: le righe vecchie non sono più allineate
         _sdrFrame = f;
         _sdrFrameSpan = shown;
         _sdrFrameNominal = t.NominalHz;
@@ -576,7 +644,7 @@ public partial class MainWindow
 
     private void OnZoomRow(float[] row)
     {
-        if (_sdrView is not { UseZoom: true } v || _sdr is not { } rx) return;
+        if (_sdrView is not { UseZoom: true } v || _sdr is not { } rx || Environment.TickCount64 < _panQuietUntil) return;
         int n = row.Length;
         int keep = Math.Clamp((int)Math.Round(v.SpanHz / rx.ZoomRate * n), 16, n);
         Waterfall.PushRow(row.AsSpan(n / 2 - keep / 2, keep).ToArray());
@@ -584,19 +652,18 @@ public partial class MainWindow
 
     private void OnWideRow(float[] row)
     {
-        if (_sdrView is not { UseZoom: false } v || _sdr is not { } rx) return;
+        if (_sdrView is not { UseZoom: false } v || _sdr is not { } rx || Environment.TickCount64 < _panQuietUntil) return;
         double fs = rx.Source.SampleRate;
-        if (v.SpanHz >= fs) { Waterfall.PushRow(row); return; }
+        if (v.SpanHz >= fs && v.FrameHz == v.CenterHz) { Waterfall.PushRow(row); return; }
         int n = row.Length;
         double binHz = fs / n;
         int keep = Math.Max(16, (int)Math.Round(v.SpanHz / binHz));
         int first = (int)Math.Round(n / 2 + (v.FrameHz - v.CenterHz) / binHz) - keep / 2;
         var outRow = new float[keep];
-        float floor = row.Min();
         for (int i = 0; i < keep; i++)
         {
             int j = first + i;
-            outRow[i] = j >= 0 && j < n ? row[j] : floor;      // oltre il bordo della banda: rumore minimo
+            outRow[i] = j >= 0 && j < n ? row[j] : float.NaN;  // oltre il bordo della banda
         }
         Waterfall.PushRow(outRow);
     }

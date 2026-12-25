@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.19 — 25/12/2026
+
+- Cascata SDR: **trascinando la scala delle frequenze** a destra o a sinistra la finestra si sposta lungo la banda, e le righe già
+  disegnate scorrono con lei. La frequenza ascoltata resta ferma; con TERRA, arrivata al bordo, viene portata dietro.
+- Cascata SDR: quando il Doppler fa saltare il riquadro, le righe già disegnate non si cancellano più.
+
 ## 0.8.18 — 24/12/2026
 
 - Dati del satellite, casella RX: se la sintonia è stata spostata a mano dalla nominale lo scostamento compare in ambra, per esempio
