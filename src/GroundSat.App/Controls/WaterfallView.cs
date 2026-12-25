@@ -60,6 +60,9 @@ public sealed class WaterfallView : Control
     private bool _dirty;
     private float[] _last = [];
     private double _floor = double.NaN;
+    /// <summary>Centro e semiampiezza (Hz) della banda piatta della sorgente, su cui si misura il rumore; NaN = tutta la riga.</summary>
+    public double FlatCenterHz { get; set; }
+    public double FlatHz { get; set; } = double.NaN;
 
     /// <summary>Frequenza assoluta al centro e ampiezza mostrata (Hz).</summary>
     public double CenterHz { get; set; }
@@ -222,6 +225,13 @@ public sealed class WaterfallView : Control
         // rumore: 20° percentile della riga, media lenta (il livello non "respira" con i segnali)
         // (le colonne fuori dalla banda ricevuta, NaN, non contano e restano nere)
         var tmp = Array.FindAll(v, x => !float.IsNaN(x));
+        // e nemmeno quelle dove taglia il filtro della sorgente: il livello si aggancerebbe al buio, saturando il resto
+        if (!double.IsNaN(FlatHz))
+        {
+            double left = CenterHz - SpanHz / 2;
+            var flat = v.Where((x, c) => !float.IsNaN(x) && Math.Abs(left + (c + 0.5) / cols * SpanHz - FlatCenterHz) <= FlatHz).ToArray();
+            if (flat.Length >= cols / 20) tmp = flat;
+        }
         if (tmp.Length < cols / 20) tmp = [double.IsNaN(_floor) ? 0 : (float)_floor];
         Array.Sort(tmp);
         // audio di una radio: il filtro SSB svuota i bordi e il 20° percentile cadrebbe sul suo fianco; si usa la mediana

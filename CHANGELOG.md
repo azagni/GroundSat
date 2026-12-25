@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.20 — 25/12/2026
+
+- Cascata SDR: trascinando la scala con uno Span largo la finestra finiva dove il filtro dell'Airspy taglia: buio da una parte e
+  saturazione dall'altra. Ora il centro si risintonizza prima (banda piatta ±0,27 della velocità, misurata su un R2 a 2,5 MS/s).
+- Cascata SDR: il livello automatico misura il rumore solo nella banda piatta, anche con lo Span a banda intera.
+
 ## 0.8.19 — 25/12/2026
 
 - Cascata SDR: **trascinando la scala delle frequenze** a destra o a sinistra la finestra si sposta lungo la banda, e le righe già

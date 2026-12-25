@@ -8,7 +8,7 @@
 
 <p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e decodifica dei pacchetti in un'unica finestra</p>
 
-<p class="cop-ver">Versione 0.8.19 · dicembre 2026</p>
+<p class="cop-ver">Versione 0.8.20 · dicembre 2026</p>
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
@@ -529,7 +529,7 @@ MHz, kHz o Hz: `144,8`, `144.800,00` e `144800` sono la stessa cosa. Il campo è
 solo quando il cursore si avvicina al bordo; così la cascata non si sfasa.
 
 **Livello automatico.** Il colore del rumore si regola da solo (20° percentile della riga, media
-lenta): con *Gain* si sceglie quanto spazio dare ai segnali sopra il rumore, con *Offset* quanto
+lenta), misurato dove il filtro dell'SDR è piatto: con *Gain* si sceglie quanto spazio dare ai segnali sopra il rumore, con *Offset* quanto
 scuro resta il rumore. Il fondo cambia sulle righe nuove: quelle già disegnate restano come sono.
 
 **Nome e valore.** Sopra ognuno dei cinque cursori ci sono il suo nome e il suo valore; i cursori si

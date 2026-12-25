@@ -433,14 +433,14 @@ public partial class MainWindow
         {
             centerHz = Math.Clamp(centerHz, ManualTuning.MinHz, ManualTuning.MaxHz);
             if (!_panDrag) _panRx = t.RxHz;
-            double hz = ViewPan.Carry(_panRx, centerHz, shown);
+            double hz = ViewPan.Carry(_panRx, centerHz, shown, fs);
             if (hz != t.RxHz)
             {
                 _set.SdrTerraHz = Math.Clamp(Math.Round(hz / 10) * 10, ManualTuning.MinHz, ManualTuning.MaxHz);
                 ShowTerraHz();
             }
         }
-        else centerHz = ViewPan.Limit(centerHz, t.RxHz, shown);
+        else centerHz = ViewPan.Limit(centerHz, t.RxHz, shown, fs);
         // tutta la banda: al rilascio il riquadro diventa il centro della sorgente
         if (done && shown >= fs) centerHz = ViewPan.Center(centerHz, shown, _set.SdrTerra ? _set.SdrTerraHz : t.RxHz, fs, rx.Source.CenterHz);
         (_sdrFrame, _sdrFrameSpan, _sdrFrameNominal, _panNominal, _panDrag) = (centerHz, shown, t.NominalHz, t.NominalHz, !done);
@@ -574,6 +574,7 @@ public partial class MainWindow
 
         Waterfall.SpanHz = shown;
         Waterfall.MoveTo(frame);                                // le righe già disegnate restano sulla loro frequenza
+        (Waterfall.FlatCenterHz, Waterfall.FlatHz) = (center, ViewPan.Flat * fs);
         Waterfall.RelativeScale = false;
         if (t is not null)
         {
