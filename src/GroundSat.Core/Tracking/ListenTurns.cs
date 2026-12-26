@@ -12,7 +12,7 @@ public static class ListenWindow
     /// <summary>Distanza minima dal centro, dove c'è la riga in continua (Hz).</summary>
     public const double DcGuardHz = 50_000;
     /// <summary>Canali ricevuti insieme: ognuno costa calcolo.</summary>
-    public const int MaxChannels = 6;
+    public const int MaxChannels = 32;
 
     /// <summary>Mezzo canale più il Doppler massimo di un'orbita bassa.</summary>
     private static double Margin(double hz) => 24_000 + 2.6e-5 * hz;
@@ -73,6 +73,9 @@ public sealed record FixedWindow(long CentreHz, double LowHz, double HighHz)
 
     private static double Margin(double hz) => 3_000 + 2.6e-5 * hz;
 
+    /// <summary>Bordo del satellite scelto, con il margine per il Doppler: da qui parte una vista più stretta della finestra.</summary>
+    public double StartHz { get; private init; }
+
     public double WidthHz => HighHz - LowHz;
     public double MiddleHz => (LowHz + HighHz) / 2;
 
@@ -83,9 +86,15 @@ public sealed record FixedWindow(long CentreHz, double LowHz, double HighHz)
     public double ViewCentre(double wantedHz, double spanHz) =>
         spanHz >= WidthHz ? MiddleHz : Math.Clamp(wantedHz, LowHz + spanHz / 2, HighHz - spanHz / 2);
 
+    /// <summary>Centro di una vista che comincia dal satellite scelto.</summary>
+    public double ViewFromStart(double spanHz) => ViewCentre(StartHz + spanHz / 2, spanHz);
+
     /// <param name="lowHz">Frequenza del satellite al bordo inferiore.</param>
     /// <param name="others">Per ogni altro satellite, le frequenze su cui si può ascoltare.</param>
-    public static FixedWindow From(double lowHz, IReadOnlyCollection<IReadOnlyList<double>> others, double sampleRate)
+    public static FixedWindow From(double lowHz, IReadOnlyCollection<IReadOnlyList<double>> others, double sampleRate) =>
+        Place(lowHz, others, sampleRate) with { StartHz = lowHz - Margin(lowHz) };
+
+    private static FixedWindow Place(double lowHz, IReadOnlyCollection<IReadOnlyList<double>> others, double sampleRate)
     {
         var (below, above) = Usable(sampleRate);
         double low = Math.Floor((lowHz - Margin(lowHz)) / 10) * 10, reach = (below + above) * sampleRate;

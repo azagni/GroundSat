@@ -11,6 +11,7 @@ using Avalonia.Media;
 using Avalonia.VisualTree;
 using GroundSat.Core.Decoders;
 using GroundSat.Core.Orbit;
+using GroundSat.Core.Geo;
 using GroundSat.Core.Sdr;
 using GroundSat.Core.Tracking;
 
@@ -46,16 +47,16 @@ public sealed class SavedPassRow(PassRecord r, bool local)
     public string Name => Rec.Satellite;
     public string Elevation => $"{Rec.MaxElDeg:0}°";
     /// <summary>Traccia ferma al centro: sotto 1 dB medio non si distingue dal rumore.</summary>
-    public string Trace => Rec.TraceDb >= 1 ? Rec.TraceDb.ToString("0.0", System.Globalization.CultureInfo.GetCultureInfo("it-IT")) + " dB" : "—";
-    public IBrush TraceBrush => Rec.TraceDb >= 1 ? Palette.Green : Palette.Dim;
+    public string Trace => Rec.TraceDb >= 1 ? Rec.TraceDb.ToString("0.0", System.Globalization.CultureInfo.GetCultureInfo("it-IT")) + " dB" : Rec.Heard ? $"{Rec.Packets} pacch." : "—";
+    public IBrush TraceBrush => Rec.Heard ? Palette.Green : Palette.Dim;
     public string Tip => $"{Rec.Transmitter}\n{Rec.StartUtc:dd/MM/yyyy HH:mm:ss}–{Rec.EndUtc:HH:mm:ss} UTC"
-        + (Rec.TraceDb >= 1 ? $"\nTraccia al centro: {Trace} medi, a {Rec.TraceHz / 1000:+0.0;−0.0;0} kHz" : "\nNessuna traccia ferma al centro")
+        + (Rec.TraceDb >= 1 ? $"\nTraccia al centro: {Trace} medi, a {Rec.TraceHz / 1000:+0.0;−0.0;0} kHz" : Rec.Heard ? $"\n{Rec.Packets} pacchetti alla stessa frequenza" : "\nNessun segnale al centro")
         + (Rec.HeardS > 0 && Rec.HeardS < 0.95 * (Rec.EndUtc - Rec.StartUtc).TotalSeconds ? $"\nA turno: ascoltato per {(int)Rec.HeardS / 60}:{(int)Rec.HeardS % 60:00}" : "")
         + "\nDoppio clic: apre l'immagine";
 }
 
 /// <summary>
-/// Ascolto automatico, come una stazione SatNOGS: i passaggi dei preferiti uno alla volta, corretti per il Doppler, e per
+/// Ascolto automatico, come una stazione SatNOGS: i passaggi di tutti i satelliti delle bande scelte, o dei soli preferiti, corretti per il Doppler, e per
 /// ognuno l'immagine del waterfall. I passaggi che si
 /// sovrappongono si ricevono insieme, se stanno nella stessa finestra dell'SDR, o a turno; oppure la finestra è fissa. Finché dura, l'SDR segue il passaggio e non il satellite selezionato, che resta com'è:
 /// rotore, CAT e trasmissione non ne sanno niente.
@@ -101,6 +102,11 @@ public partial class MainWindow
     private DateTime _autoRetry;
     private FixedWindow? _autoWindow;                          // ricalcolata ogni mezzo secondo
     private string _autoNote = "";
+    private readonly ListenLog _heard = new(Path.Combine(AppSettings.Folder, "ascolti.json"));
+    private List<TrackedSatellite>? _autoPool;                 // chi si può ascoltare
+    private DateTime _autoPoolAt;
+    /// <summary>Previsioni di 24 ore già fatte: la coda si rifà a ogni passaggio, il calcolo solo ogni mezz'ora.</summary>
+    private (DateTime From, GeoPoint Qth, double MinEl, System.Collections.Concurrent.ConcurrentDictionary<TrackedSatellite, List<SatPass>> By)? _autoSky;
 
     private void InitAuto()
     {
@@ -130,15 +136,18 @@ public partial class MainWindow
         _autoKey = (t, _passesVersion);
         var window = AutoWindow();
         ShowWindowButton();
-        var sats = _set.Favorites.Distinct().Where(id => id != TestSatellite.NoradId && !_set.AutoExcluded.Contains(id))
-            .Select(id => _catalog.Find(id)).OfType<TrackedSatellite>()
+        var sats = AutoPool().Where(s => !_set.AutoExcluded.Contains(s.NoradId))
             .Select(s => (Sat: s, Tx: AutoTx(s.NoradId, window))).Where(x => x.Tx is not null).ToList();
         var (qth, min, top, shared, rate) = (_set.Qth, _set.MinElevationDeg, (double)_set.AutoMinElDeg, _set.AutoTurns || window is not null, AutoRate);
         var run = _autoRuns.Select(r => r.Item).ToList();
+        if (_autoSky is not { } sky || sky.Qth != qth || sky.MinEl != min || t < sky.From || t - sky.From > TimeSpan.FromMinutes(30))
+            _autoSky = sky = (t, qth, min, []);
         Task.Run(() =>
         {
-            var all = sats.SelectMany(x =>
-                PassPredictor.Predict(x.Sat, qth, t, TimeSpan.FromHours(24), min).Select(p => new AutoPass(p, x.Tx!))).ToList();
+            // un core resta libero: l'SDR può essere già in ascolto
+            var all = sats.AsParallel().WithDegreeOfParallelism(Math.Max(1, Environment.ProcessorCount / 2)).SelectMany(x =>
+                sky.By.GetOrAdd(x.Sat, s => PassPredictor.Predict(s, qth, sky.From, TimeSpan.FromHours(24), min))
+                    .Where(p => p.Los > t).Select(p => new AutoPass(p, x.Tx!))).ToList();
             return shared ? AutoPlan.BuildShared(all, t, top, rate, run, window) : AutoPlan.Build(all, t, top, [.. run.Select(r => r.Pass)]);
         })
             .ContinueWith(task =>
@@ -161,6 +170,29 @@ public partial class MainWindow
         return AutoPlan.PickTx(all, _set.SelectedTransmitter.GetValueOrDefault(norad), AutoMinHz, AutoMaxHz, _set.AutoBands);
     }
 
+    /// <summary>
+    /// Satelliti fra cui ascoltare, esclusi compresi: tutti quelli con un trasmettitore attivo nelle bande scelte, o i soli
+    /// preferiti. Con TLE più vecchi di due settimane (di solito oggetti rientrati) soltanto i preferiti.
+    /// </summary>
+    private List<TrackedSatellite> AutoPool()
+    {
+        if (_autoPool is { } p && (DateTime.UtcNow - _autoPoolAt).TotalSeconds < 10) return p;
+        _autoPoolAt = DateTime.UtcNow;
+        if (_set.AutoFavoritesOnly) return _autoPool = AutoFavorites().ToList();
+        var fav = _set.Favorites.ToHashSet();
+        var now = Now;
+        return _autoPool = _catalog.Satellites.Where(s => s.NoradId != TestSatellite.NoradId
+            && (fav.Contains(s.NoradId) || Math.Abs((now - s.Tle.EpochUtc).TotalDays) <= SatIdentifier.MaxTleAgeDays)
+            && AutoTx(s.NoradId) is not null).ToList();
+    }
+
+    /// <summary>Cambiata una scelta: la coda si rifà subito.</summary>
+    private void AutoChanged()
+    {
+        _autoPool = null;
+        _autoDirty = true;
+    }
+
     /// <summary>I preferiti in catalogo, senza il satellite di prova.</summary>
     private IEnumerable<TrackedSatellite> AutoFavorites() =>
         _set.Favorites.Distinct().Where(id => id != TestSatellite.NoradId).Select(id => _catalog.Find(id)).OfType<TrackedSatellite>();
@@ -171,10 +203,9 @@ public partial class MainWindow
     /// <summary>La finestra con quel satellite al bordo inferiore, spostata quanto basta perché nessuno cada sulla riga al centro.</summary>
     private FixedWindow? WindowFrom(int norad)
     {
-        var fav = AutoFavorites().Select(s => s.NoradId).ToList();
-        if (!fav.Contains(norad) || AutoTx(norad)?.DownlinkHz is not double low) return null;
+        if (AutoFavorites().All(s => s.NoradId != norad) || AutoTx(norad)?.DownlinkHz is not double low) return null;
         var mine = DownlinkBand.All.Where(b => _set.AutoBands.Contains(b.Code)).ToList();
-        var others = fav.Where(id => id != norad && !_set.AutoExcluded.Contains(id))
+        var others = AutoPool().Select(s => s.NoradId).Where(id => id != norad && !_set.AutoExcluded.Contains(id))
             .Select(id => (IReadOnlyList<double>)_tx.ForSatellite(id).Where(x => x.IsActive).Select(x => x.DownlinkHz ?? 0)
                 .Where(hz => mine.Count == 0 || mine.Any(b => hz >= b.LowHz && hz <= b.HighHz)).ToList()).ToList();
         return FixedWindow.From(low, others, AutoRate);
@@ -182,10 +213,12 @@ public partial class MainWindow
 
     private void ShowWindowButton() => AutoWindowButton.Classes.Set("on", AutoWindow() is not null);
 
+    private const int MaxRows = 150;                           // con tutta la banda sono circa 1400 passaggi al giorno
+
     private void FillAutoRows()
     {
         _autoRows.Clear();
-        var next = _autoQueue.Where(p => !AutoSkipped(p)).ToList();
+        var next = _autoQueue.Where(p => !AutoSkipped(p)).Take(MaxRows).ToList();
         var all = _autoRuns.Select(r => r.Item).Concat(next).ToList();
         bool window = AutoWindow() is not null;
         foreach (var p in all)
@@ -304,12 +337,12 @@ public partial class MainWindow
         StatusText.Text = $"Ascolto automatico: {p.Pass.Satellite.Name}, {p.Tx.Label}";
     }
 
-    /// <summary>Nel pannello SDR si vede il più alto fra quelli in ascolto adesso.</summary>
+    /// <summary>Nel pannello SDR si vede e si sente il più alto fra quelli in ascolto adesso, prima i preferiti.</summary>
     private void ShowRun()
     {
         var on = _autoRuns.Where(OnAir).ToList();
         string key = string.Join("|", on.Select(r => r.Stem));
-        var best = on.MaxBy(r => r.Pass.MaxElDeg);
+        var best = on.MaxBy(r => r.Pass.MaxElDeg + (_set.Favorites.Contains(r.Sat.NoradId) ? 1000 : 0));
         if (best is not null && best != _autoRun)
         {
             _autoRun = best;
@@ -395,6 +428,8 @@ public partial class MainWindow
     {
         var now = Now;
         r.FirstAir = now;
+        // con tutta la banda sarebbero oltre 100 GB al giorno
+        if (!_set.Favorites.Contains(r.Sat.NoradId)) return;
         if (_set.AutoAudio)
         {
             try
@@ -493,14 +528,23 @@ public partial class MainWindow
             catch (IOException) { }
             return;
         }
-        var (db, hz) = PassWaterfall.CentreTrace(rows, wf.BinHz);
+        double Doppl(int row) => run.Sat.Compute(wf.StartUtc.AddSeconds((row + 0.5) * wf.RowS), _set.Qth) is { } st
+            ? Doppler.Downlink(run.Tx.DownlinkHz ?? 0, st.Look.RangeRateKmS) - (run.Tx.DownlinkHz ?? 0) : 0;
+        var (db, hz) = PassWaterfall.CentreTrace(rows, wf.BinHz, dopplerHz: Doppl);
+        int packets = PassWaterfall.CentrePackets(rows, wf.BinHz, Doppl);
         var rec = new PassRecord
         {
             PngPath = run.Stem + ".png", Satellite = run.Sat.Name, NoradId = run.Sat.NoradId, Transmitter = run.Tx.Label,
             NominalHz = run.Tx.DownlinkHz ?? 0, Mode = run.Tx.Mode ?? "", StartUtc = wf.StartUtc,
             EndUtc = wf.StartUtc.AddSeconds(rows.Length * wf.RowS), AosUtc = run.Pass.Aos, TcaUtc = run.Pass.Tca, LosUtc = run.Pass.Los,
-            MaxElDeg = run.Pass.MaxElDeg, TraceDb = Math.Round(db, 2), TraceHz = Math.Round(hz), HeardS = Math.Round(heard),
+            MaxElDeg = run.Pass.MaxElDeg, TraceDb = Math.Round(db, 2), TraceHz = Math.Round(hz), Packets = packets, HeardS = Math.Round(heard),
         };
+        _heard.Add(rec.NoradId, rec.Heard, rec.MaxElDeg, heard, rec.EndUtc);
+        if (!rec.Heard && !_set.AutoSaveAll && !_set.Favorites.Contains(rec.NoradId))
+        {
+            StatusText.Text = $"Ascolto automatico: {run.Sat.Name}, nessun segnale ({why})";
+            return;
+        }
         try
         {
             var qth = _set.Qth;
@@ -508,8 +552,13 @@ public partial class MainWindow
             rec.Save();
             StatusText.Text = $"Ascolto automatico: salvato {run.Sat.Name} ({why})" + (run.Audio?.Error is { } e ? ", audio incompleto: " + e : "");
         }
-        catch (Exception ex) { StatusText.Text = "Ascolto automatico: immagine non salvata, " + ex.Message; }
-        RefreshSaved();
+        catch (Exception ex)
+        {
+            StatusText.Text = "Ascolto automatico: immagine non salvata, " + ex.Message;
+            return;
+        }
+        _savedRows.Insert(0, new SavedPassRow(rec, _set.UseLocalTime));
+        AutoSavedEmpty.IsVisible = false;
     }
 
     // ---- scheda
@@ -521,7 +570,7 @@ public partial class MainWindow
         static string Mmss(TimeSpan d) => d.TotalHours >= 1 ? $"{(int)d.TotalHours} h {d.Minutes:00} m" : $"{(int)d.TotalMinutes}:{d.Seconds:00}";
         (string text, IBrush brush) = _autoRun is { } a
             ? ((_autoRuns.Count > 1 ? (_autoRuns.All(OnAir) || _auto!.Turns.Fixed is not null ? "" : $"turno {Mmss(_auto!.Turn!.End > t ? _auto.Turn.End - t : TimeSpan.Zero)} · ")
-                    + string.Join(" + ", _autoRuns.Where(OnAir).Select(r => r.Sat.Name))
+                    + OnAirNames()
                     : $"{a.Sat.Name} · {Mmss(t - a.Start)} di {Mmss(a.Pass.Los - a.Start)}") + (_autoNote.Length > 0 ? " · " + _autoNote : ""), Palette.Red)
             : !_set.AutoListen ? ("spento", Palette.Dim)
             : wait.Length > 0 ? ("in attesa: " + wait, Palette.Text)
@@ -535,6 +584,13 @@ public partial class MainWindow
         for (int i = _autoRows.Count - 1; i >= 0; i--)
             if (_autoRows[i].Item.Pass.Los <= t) _autoRows.RemoveAt(i);
         AutoQueueEmpty.IsVisible = _autoRows.Count == 0;
+    }
+
+    /// <summary>I primi tre, da quello che si vede nella cascata, e quanti altri.</summary>
+    private string OnAirNames()
+    {
+        var on = _autoRuns.Where(OnAir).OrderBy(r => r == _autoRun ? 0 : 1).ThenByDescending(r => r.Pass.MaxElDeg).Select(r => r.Sat.Name).ToList();
+        return on.Count <= 3 ? string.Join(" + ", on) : $"{on.Count} insieme: {string.Join(" + ", on.Take(3))} + altri {on.Count - 3}";
     }
 
     private void OnAutoToggle(object? sender, RoutedEventArgs e)
@@ -589,7 +645,7 @@ public partial class MainWindow
                 _set.AutoBands.RemoveAll(c => c == b.Code);
                 if (toggle.IsChecked == true) _set.AutoBands.Add(b.Code);
                 AutoBandButton.Classes.Set("on", _set.AutoBands.Count > 0);
-                _autoDirty = true;
+                AutoChanged();
                 Tick();
             };
             var range = new TextBlock { Text = b.HighHz > AutoMaxHz ? "1–1,75 GHz" : b.Range, Margin = new Avalonia.Thickness(12, 0, 0, 0) };
@@ -608,7 +664,7 @@ public partial class MainWindow
     {
         foreach (var (band, count) in _autoBandRows)
         {
-            int n = _set.Favorites.Distinct().Count(id => id != TestSatellite.NoradId && _catalog.Find(id) is not null
+            int n = (_set.AutoFavoritesOnly ? AutoFavorites() : _catalog.Satellites).Select(s => s.NoradId).Count(id => id != TestSatellite.NoradId
                 && AutoPlan.PickTx(_tx.ForSatellite(id), null, AutoMinHz, AutoMaxHz, [band.Code]) is not null);
             count.Text = n == 1 ? "1 satellite" : $"{n} satelliti";
         }
@@ -619,20 +675,20 @@ public partial class MainWindow
     {
         AutoWindowRows.Children.Clear();
         var w = WindowFrom(_set.AutoWindowId);
-        int heard = 0;
+        var pool = AutoPool().Where(s => !_set.AutoExcluded.Contains(s.NoradId)).ToList();
+        int heard = w is null ? 0 : pool.Count(s => AutoTx(s.NoradId, w) is not null);
         var sats = AutoFavorites().Select(s => (Id: s.NoradId, s.Name, Tx: AutoTx(s.NoradId))).Where(x => x.Tx is not null)
             .Select(x => (x.Id, x.Name, Tx: (w is null ? null : AutoTx(x.Id, w)) ?? x.Tx!)).OrderBy(x => x.Tx.DownlinkHz).ToList();
         AddRow(0, "Nessuna: solo il passaggio più alto", "", Palette.Text);
         foreach (var (id, name, tx) in sats)
         {
             bool skipped = _set.AutoExcluded.Contains(id), inside = !skipped && w?.Hears(tx.DownlinkHz ?? 0) == true;
-            if (inside) heard++;
             AddRow(id, name, skipped ? "escluso" : (tx.DownlinkHz!.Value / 1e6).ToString("0.000", It) + " " + tx.Mode, inside ? Palette.Green : Palette.Dim);
         }
         ShowRates();
         AutoWindowText.Text = w is null ? "Un solo passaggio per volta."
             : $"{(w.LowHz / 1e6).ToString("0.000", It)}–{(w.HighHz / 1e6).ToString("0.000", It)} MHz, SDR a {(w.CentreHz / 1e6).ToString("0.000", It)}: "
-              + $"{heard} preferiti su {sats.Count}" + (_set.AutoTurns ? ". Non in uso: A TURNO è acceso" : "");
+              + $"{heard} satelliti su {pool.Count}" + (_set.AutoTurns ? ". Non in uso: A TURNO è acceso" : "");
 
         void AddRow(int id, string name, string freq, IBrush brush)
         {
@@ -686,39 +742,133 @@ public partial class MainWindow
         }
     }
 
+    // ---- satelliti da ascoltare
+
+    private enum SatView { All, Mute, Excluded }
+    private SatView _satView;
+
     private void OnAutoSatsOpened(object? sender, EventArgs e)
     {
-        AutoSatRows.Children.Clear();
+        AutoSearch.Text = "";
+        _satView = SatView.All;
+        FillSats();
+    }
+
+    private void OnAutoSearch(object? sender, TextChangedEventArgs e) => FillSats();
+
+    /// <summary>Tutta la banda o solo i preferiti.</summary>
+    private void OnAutoScope(object? sender, RoutedEventArgs e)
+    {
+        _set.AutoFavoritesOnly = sender == AutoScopeFav;
+        AutoChanged();
+        FillSats();
+        Tick();
+    }
+
+    private void OnAutoSaveAll(object? sender, RoutedEventArgs e)
+    {
+        _set.AutoSaveAll = !_set.AutoSaveAll;
+        FillSats();
+    }
+
+    private void OnAutoSatView(object? sender, RoutedEventArgs e)
+    {
+        var v = sender == AutoViewMute ? SatView.Mute : SatView.Excluded;
+        _satView = _satView == v ? SatView.All : v;
+        FillSats();
+    }
+
+    /// <summary>Esclude tutti i muti, o riammette tutti gli esclusi: quelli elencati in quel momento.</summary>
+    private void OnAutoSatBulk(object? sender, RoutedEventArgs e)
+    {
+        var ids = ListedSats().Select(s => s.NoradId).ToList();
+        if (_satView == SatView.Mute) _set.AutoExcluded.AddRange(ids.Except(_set.AutoExcluded).ToList());
+        else if (_satView == SatView.Excluded) _set.AutoExcluded.RemoveAll(ids.Contains);
+        _autoDirty = true;
+        FillSats();
+    }
+
+    private bool Muted(TrackedSatellite s) => _heard.IsMute(s.NoradId) && !_set.AutoExcluded.Contains(s.NoradId);
+
+    private List<TrackedSatellite> ListedSats()
+    {
+        string find = (AutoSearch.Text ?? "").Trim();
+        return AutoPool().Where(s => _satView switch { SatView.Mute => Muted(s), SatView.Excluded => _set.AutoExcluded.Contains(s.NoradId), _ => true })
+            .Where(s => find.Length == 0 || s.Name.Contains(find, StringComparison.CurrentCultureIgnoreCase) || s.NoradId.ToString(It).StartsWith(find))
+            .OrderBy(s => _set.Favorites.Contains(s.NoradId) ? 0 : 1).ThenBy(s => s.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+    }
+
+    private void FillSats()
+    {
         var window = AutoWindow();
-        foreach (var sat in _set.Favorites.Distinct().Where(id => id != TestSatellite.NoradId).Select(id => _catalog.Find(id))
-                     .OfType<TrackedSatellite>().OrderBy(s => s.Name, StringComparer.CurrentCultureIgnoreCase))
+        var pool = AutoPool();
+        AutoScopeAll.Classes.Set("on", !_set.AutoFavoritesOnly);
+        AutoScopeFav.Classes.Set("on", _set.AutoFavoritesOnly);
+        AutoSaveAllButton.Classes.Set("on", _set.AutoSaveAll);
+        AutoViewMute.Classes.Set("on", _satView == SatView.Mute);
+        AutoViewOut.Classes.Set("on", _satView == SatView.Excluded);
+        var list = ListedSats();
+        AutoSatRows.Children.Clear();
+        foreach (var sat in list) AutoSatRows.Children.Add(SatRow(sat, window));
+        AutoSatEmpty.IsVisible = list.Count == 0;
+        AutoSatEmpty.Text = _satView switch
         {
-            var tx = AutoTx(sat.NoradId, window);
-            int id = sat.NoradId;
-            var name = new TextBlock { Text = sat.Name, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = Palette.Text };
-            var freq = new TextBlock
-            {
-                Text = tx is null ? (window is not null && AutoTx(sat.NoradId) is not null ? "fuori finestra" : _set.AutoBands.Count > 0 ? "non in queste bande" : "non ricevibile") : (tx.DownlinkHz!.Value / 1e6).ToString("0.000", It) + " " + tx.Mode,
-                FontSize = 12, Foreground = Palette.Dim, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right,
-            };
-            var box = new CheckBox { IsChecked = tx is not null && !_set.AutoExcluded.Contains(id), IsEnabled = tx is not null };
-            if (this.TryFindResource("GsCheck", out var theme) && theme is Avalonia.Styling.ControlTheme ct) box.Theme = ct;
-            box.IsCheckedChanged += (_, _) =>
-            {
-                _set.AutoExcluded.Remove(id);
-                if (box.IsChecked != true) _set.AutoExcluded.Add(id);
-                _autoDirty = true;
-            };
-            Grid.SetColumn(name, 1);
-            Grid.SetColumn(freq, 2);
-            var row = new Grid
-            {
-                ColumnDefinitions = new ColumnDefinitions("24,*,Auto"), Margin = new Avalonia.Thickness(0, 0, 14, 0),
-                Background = Brushes.Transparent, Children = { box, name, freq },
-            };
-            row.Tapped += (_, e) => { if (box.IsEnabled && (e.Source == row || e.Source == name || e.Source == freq)) box.IsChecked = box.IsChecked != true; };
-            AutoSatRows.Children.Add(row);
-        }
+            SatView.Mute => $"Nessuno: è muto chi non dà segnali in {ListenLog.MutePasses} passaggi.", SatView.Excluded => "Nessun satellite escluso.", _ => "Nessun satellite.",
+        };
+        AutoSatBulk.IsVisible = _satView != SatView.All && list.Count > 0;
+        AutoSatBulk.Content = _satView == SatView.Mute ? $"ESCLUDI TUTTI ({list.Count})" : $"RIAMMETTI TUTTI ({list.Count})";
+        SatCounts(pool, window);
+    }
+
+    private void SatCounts(List<TrackedSatellite> pool, FixedWindow? window)
+    {
+        int excluded = pool.Count(s => _set.AutoExcluded.Contains(s.NoradId));
+        int outside = window is null ? 0 : pool.Count(s => !_set.AutoExcluded.Contains(s.NoradId) && AutoTx(s.NoradId, window) is null);
+        AutoSatCount.Text = $"{pool.Count - excluded - outside} da ascoltare · {pool.Count(Muted)} muti · {excluded} esclusi" + (outside > 0 ? $" · {outside} fuori finestra" : "");
+    }
+
+    private Grid SatRow(TrackedSatellite sat, FixedWindow? window)
+    {
+        int id = sat.NoradId;
+        var tx = AutoTx(id, window);
+        var log = _heard.Of(id);
+        var name = new TextBlock
+        {
+            Text = sat.Name, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis,
+            Foreground = _set.Favorites.Contains(id) ? Palette.Green : Palette.Text,
+        };
+        var freq = new TextBlock
+        {
+            Text = tx is null ? (window is not null && AutoTx(id) is not null ? "fuori finestra" : _set.AutoBands.Count > 0 ? "non in queste bande" : "non ricevibile")
+                : (tx.DownlinkHz!.Value / 1e6).ToString("0.000", It) + " " + tx.Mode,
+            FontSize = 12, Foreground = Palette.Dim, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right,
+        };
+        var seen = new TextBlock
+        {
+            Text = log is null ? "—" : $"{log.Heard}/{log.Passes}", FontSize = 12, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right,
+            Foreground = log?.Heard > 0 ? Palette.Green : _heard.IsMute(id) ? Palette.Red : Palette.Dim,
+        };
+        var box = new CheckBox { IsChecked = tx is not null && !_set.AutoExcluded.Contains(id), IsEnabled = tx is not null };
+        if (this.TryFindResource("GsCheck", out var theme) && theme is Avalonia.Styling.ControlTheme ct) box.Theme = ct;
+        box.IsCheckedChanged += (_, _) =>
+        {
+            _set.AutoExcluded.Remove(id);
+            if (box.IsChecked != true) _set.AutoExcluded.Add(id);
+            _autoDirty = true;
+            SatCounts(AutoPool(), AutoWindow());
+        };
+        Grid.SetColumn(name, 1);
+        Grid.SetColumn(freq, 2);
+        Grid.SetColumn(seen, 3);
+        var row = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("24,*,Auto,44"), Margin = new Avalonia.Thickness(0, 0, 14, 0),
+            Background = Brushes.Transparent, Children = { box, name, freq, seen },
+        };
+        ToolTip.SetTip(row, $"{sat.Name} · NORAD {id}" + (tx is null ? "" : "\n" + tx.Label) + (log is null ? "\nMai ascoltato"
+            : $"\nSegnale in {log.Heard} passaggi su {log.Passes}" + (log.LastHeardUtc is { } last ? $", l'ultimo il {last:dd/MM/yyyy HH:mm} UTC" : "")));
+        row.Tapped += (_, e) => { if (box.IsEnabled && (e.Source == row || e.Source == name || e.Source == freq || e.Source == seen)) box.IsChecked = box.IsChecked != true; };
+        return row;
     }
 
     private void RefreshSaved()

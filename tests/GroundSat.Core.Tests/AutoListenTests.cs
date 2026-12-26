@@ -122,6 +122,75 @@ public class AutoListenTests
         Assert.True(PassWaterfall.CentreTrace(none.Snapshot(), none.BinHz).Db < 1);
     }
 
+    /// <summary>Righe finte: rumore, e dove <paramref name="signal"/> non è null una banda di 5 kHz a quella distanza dal centro.</summary>
+    private static float[]?[] Fake(Func<int, double?> signal, double widthHz = 5000, double db = 8)
+    {
+        var rnd = new Random(3);
+        return Enumerable.Range(0, 1200).Select(t =>
+        {
+            var r = new float[819];
+            double? at = signal(t);
+            for (int c = 0; c < r.Length; c++)
+            {
+                r[c] = (float)(-60 + 0.8 * (rnd.NextDouble() - 0.5));
+                if (at is double hz && Math.Abs((c - 409) * 46.9 - hz) < widthHz / 2) r[c] += (float)db;
+            }
+            return r;
+        }).ToArray();
+    }
+
+    [Fact]
+    public void Packets_AreSeen_NoiseTerrestrialsAndWideBurstsAreNot()
+    {
+        static int B(float[]?[] r, Func<int, double>? doppler = null) => PassWaterfall.CentrePackets(r, 46.9, doppler);
+        Assert.Equal(0, B(Fake(_ => null)));
+        // un pacchetto ogni 40 righe: la traccia media non lo vede, il conto sì
+        var packets = Fake(t => t % 40 == 7 ? 800 : null);
+        Assert.True(PassWaterfall.CentreTrace(packets, 46.9).Db < 1);
+        Assert.Equal(30, B(packets));
+        Assert.Equal(30, B(packets, t => 9000 - 15.0 * t));            // il Doppler corre, loro restano al centro
+        Assert.Equal(0, B(Fake(t => t % 500 == 7 ? 800 : null)));      // troppo pochi
+        // impulsi che cadono a caso
+        var rnd = new Random(8);
+        Assert.Equal(0, B(Fake(t => t % 20 == 7 ? rnd.Next(-9000, 9000) : null)));
+        // pacchetti di una stazione a terra in un passaggio basso: nell'immagine si spostano piano, a terra stanno fermi
+        Assert.Equal(0, B(Fake(t => t % 10 == 7 ? 1500 - 2.5 * t : null, 3000), t => -1500 + 2.5 * t));
+        // terrestre continuo che attraversa il centro, e uno che ci sta accanto
+        Assert.Equal(0, B(Fake(t => 10_000 - t * 20_000.0 / 1200)));
+        Assert.Equal(0, B(Fake(_ => 12_000)));
+        // portante terrestre in un passaggio basso: nella traccia media sembrerebbe un segnale
+        var line = Fake(t => -3500 + t * 0.9, 100);
+        Assert.True(PassWaterfall.CentreTrace(line, 46.9).Db > 0.5);
+        Assert.Equal(0, PassWaterfall.CentreTrace(line, 46.9, dopplerHz: t => 500 - t * 0.9).Db is var d && d >= 1 ? 1 : 0);
+        Assert.True(PassWaterfall.CentreTrace(Fake(_ => 500, 100), 46.9, dopplerHz: t => 500 - t * 0.9).Db > 5);
+        // disturbo largo quanto il canale
+        Assert.Equal(0, B(Fake(t => t % 60 == 7 ? 0 : null, 40_000)));
+        Assert.Equal(0, B([]));
+    }
+
+    [Fact]
+    public void ListenLog_CountsAndRemembers()
+    {
+        string f = Path.Combine(Path.GetTempPath(), "gs_log_" + Guid.NewGuid().ToString("N") + ".json");
+        try
+        {
+            var log = new ListenLog(f);
+            Assert.False(log.Add(1, false, 6, 500, T0));               // troppo basso per dire che è muto
+            Assert.False(log.Add(1, false, 40, 60, T0));               // o troppo corto
+            for (int k = 0; k < ListenLog.MutePasses; k++) { Assert.False(log.IsMute(1)); Assert.True(log.Add(1, false, 40, 500, T0)); }
+            Assert.True(log.IsMute(1));
+            Assert.True(log.Add(2, true, 6, 60, T0));                  // un segnale conta sempre
+            var again = new ListenLog(f);
+            Assert.True(again.IsMute(1));
+            Assert.Equal((1, 1, T0), (again.Of(2)!.Heard, again.Of(2)!.Passes, again.Of(2)!.LastHeardUtc));
+            again.Add(1, true, 40, 500, T0);
+            Assert.False(again.IsMute(1));
+            File.WriteAllText(f, "rotto");
+            Assert.Null(new ListenLog(f).Of(1));
+        }
+        finally { File.Delete(f); }
+    }
+
     [Fact]
     public void HoleInTheSamples_LeavesEmptyRows()
     {

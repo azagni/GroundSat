@@ -38,7 +38,7 @@ public class ListenTurnsTests(ITestOutputHelper log)
     public void Groups_ByFrequency()
     {
         Assert.Equal("v,w a,b c", Groups(P("a", 435.2, 0, 9), P("c", 437.8, 0, 9), P("b", 436.0, 0, 9), P("v", 145.8, 0, 9), P("w", 145.99, 0, 9)));
-        Assert.Equal(2, ListenWindow.Groups(Enumerable.Range(0, 8).Select(i => P($"{i}", 145.8 + i * 0.02, 0, 9)), Fs).Count);
+        Assert.Equal(2, ListenWindow.Groups(Enumerable.Range(0, ListenWindow.MaxChannels + 8).Select(i => P($"{i}", 145.8 + i * 0.004, 0, 9)), Fs).Count);
     }
 
     [Fact]
@@ -161,6 +161,20 @@ public class ListenTurnsTests(ITestOutputHelper log)
         Assert.Equal(w.MiddleHz, w.ViewCentre(435.772e6, 2.5e6), 1.0);
     }
 
+    [Theory]
+    [InlineData(2.5e6), InlineData(10e6)]
+    public void FixedWindow_WideView_StartsAtTheChosenSatellite(double fs)
+    {
+        // 26/12/2026: con Span 1 MHz e ITAMSAT scelto la vista stava su SO-50, da 436,3 MHz
+        var w = FixedWindow.From(435.772e6, [[436.795e6], [437.8e6]], fs);
+        foreach (double span in new[] { 100e3, 250e3, 500e3, 1e6 })
+        {
+            double low = w.ViewFromStart(span) - span / 2;
+            Assert.InRange(435.772e6 - low, 10_000, 20_000);        // ITAMSAT al bordo, con il suo Doppler
+        }
+        Assert.InRange(w.ViewFromStart(w.WidthHz - 1) , w.LowHz, w.HighHz);
+    }
+
     [Fact]
     public void FixedWindow_MovesDown_ToKeepASatelliteOffTheCentre()
     {
@@ -171,7 +185,7 @@ public class ListenTurnsTests(ITestOutputHelper log)
     }
 
     [Fact]
-    public void FixedWindow_NeverRetunes_AndTakesNoMoreThanSix()
+    public void FixedWindow_NeverRetunes_AndRespectsTheLimit()
     {
         var w = FixedWindow.From(435.605e6, [], Fs);
         var s = new TurnScheduler(Fs) { Fixed = w };
@@ -189,6 +203,67 @@ public class ListenTurnsTests(ITestOutputHelper log)
             Assert.InRange(turn.Passes.Count, 1, ListenWindow.MaxChannels);
         }
         Assert.Equal(8, AutoPlan.BuildShared(all, T0, 20, Fs, [], w).Count);
+    }
+
+    [Fact]
+    public void FixedWindow_TakesTheHighest_WhenTooMany()
+    {
+        var w = FixedWindow.From(435.605e6, [], 10e6);
+        var s = new TurnScheduler(10e6) { Fixed = w };
+        var all = Enumerable.Range(0, 40).Select(i => P($"s{i:00}", 435.1 + i * 0.07, 0, 15, 10 + i)).ToList();
+        var turn = s.Update(all, T0.AddMinutes(1))!;
+        Assert.Equal(ListenWindow.MaxChannels, turn.Passes.Count);
+        Assert.DoesNotContain("s07", Names(turn.Passes));
+        Assert.Contains("s08", Names(turn.Passes));
+    }
+
+    /// <summary>
+    /// Il canale con il filtro spostato dà gli stessi campioni di NCO e decimatore, anche con il Doppler che corre e blocchi di
+    /// lunghezza qualsiasi.
+    /// </summary>
+    [Theory]
+    [InlineData(2.5e6), InlineData(10e6)]
+    public void Channel_EqualsShiftAndDecimate(double fs)
+    {
+        using var rx = new SdrReceiver(new SimSource(fs));
+        int factor = (int)Math.Round(fs / rx.ZoomRate);
+        var got = new List<float>();
+        var ch = new PassChannel(rx, (iq, _) => got.AddRange(iq.ToArray()));
+        rx.Channels = [ch];
+        var nco = new FrequencyShifter(fs);
+        var dec = new Decimator(factor);
+        var want = new List<float>();
+        var rnd = new Random(5);
+        double hz = -0.31 * fs, phase = 0;
+        for (int b = 0; b < 40; b++)
+        {
+            var x = new float[2 * rnd.Next(3000, 40000)];
+            for (int k = 0; k < x.Length / 2; k++)
+            {
+                phase += 2 * Math.PI * (hz + 700) / fs;
+                x[2 * k] = (float)(Math.Cos(phase) + 0.2 * (rnd.NextDouble() - 0.5));
+                x[2 * k + 1] = (float)(Math.Sin(phase) + 0.2 * (rnd.NextDouble() - 0.5));
+            }
+            ch.OffsetHz = nco.OffsetHz = hz;
+            rx.OnIq(x, 0);
+            var y = (float[])x.Clone();
+            nco.Process(y);
+            var o = new float[2 * (y.Length / 2 / factor + 2)];
+            int n = dec.Process(y, o);
+            want.AddRange(o.Take(2 * n));
+            hz += 40;                                                  // fino a 1,6 kHz: il filtro si ricalcola più volte
+        }
+        // le uscite dei due sono sfasate di meno di un campione decimato: si confrontano ampiezza, frequenza e continuità
+        Assert.InRange(got.Count - want.Count, -2, 2);
+        System.Numerics.Complex Z(List<float> v, int k) => new(v[2 * k], v[2 * k + 1]);
+        int m = Math.Min(got.Count, want.Count) / 2;
+        for (int k = 60; k < m - 1; k++)
+        {
+            Assert.InRange(Z(got, k).Magnitude, 0.95, 1.05);
+            var a = Z(got, k + 1) / Z(got, k);
+            var e = Z(want, k + 1) / Z(want, k);
+            Assert.True((a - e).Magnitude < 0.12, $"{k}: {a} {e}");
+        }
     }
 
     /// <summary>Due satelliti e un disturbo nella stessa banda: ogni canale ha il suo, al livello giusto.</summary>

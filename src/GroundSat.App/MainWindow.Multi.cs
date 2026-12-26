@@ -11,7 +11,7 @@ using GroundSat.Core.Tracking;
 namespace GroundSat.App;
 
 /// <summary>
-/// Scheda Multi RX: al posto della tabella dei passaggi una linea per ogni downlink dei satelliti dell'intero catalogo in
+/// Scheda Candidati: al posto della tabella dei passaggi una linea per ogni downlink dei satelliti dell'intero catalogo in
 /// vista o in arrivo entro un'ora, con lo stesso asse di frequenza della cascata SDR che sta sopra.
 /// </summary>
 public partial class MainWindow

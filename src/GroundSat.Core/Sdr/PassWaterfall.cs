@@ -128,18 +128,22 @@ public sealed class PassWaterfall
     /// C'è una traccia ferma al centro? Media nel tempo dell'eccesso sul rumore, riga per riga (al più 10 dB, così un forte
     /// segnale terrestre che attraversa il centro non conta), e il massimo entro <paramref name="searchHz"/> dal centro.
     /// </summary>
-    public static (double Db, double OffsetHz) CentreTrace(float[]?[] rows, double binHz, double searchHz = 3000)
+    /// <param name="dopplerHz">Doppler del satellite a ogni riga: se la traccia segue meglio una frequenza ferma a terra è una portante
+    /// terrestre, e non conta. In un passaggio basso il Doppler cambia poco e la media da sola non basta.</param>
+    public static (double Db, double OffsetHz) CentreTrace(float[]?[] rows, double binHz, double searchHz = 3000, Func<int, double>? dopplerHz = null)
     {
         double[]? sum = null;
         int n = 0;
-        foreach (var r in rows)
+        var excess = new List<(int Row, float[] Db)>();
+        for (int t = 0; t < rows.Length; t++)
         {
-            if (r is null) continue;
+            if (rows[t] is not { } r) continue;
             sum ??= new double[r.Length];
             var s = (float[])r.Clone();
             Array.Sort(s);
             double noise = s[s.Length / 2];
-            for (int c = 0; c < r.Length; c++) sum[c] += Math.Clamp(r[c] - noise, -10, 10);
+            for (int c = 0; c < r.Length; c++) sum[c] += s[c] = (float)Math.Clamp(r[c] - noise, -10, 10);
+            if (dopplerHz is not null) excess.Add((t, s));
             n++;
         }
         if (sum is null) return (0, 0);
@@ -152,7 +156,112 @@ public sealed class PassWaterfall
         int a = best, b = best;
         while (a > mid - half && sum[a - 1] >= sum[best] - 0.5 * n) a--;
         while (b < mid + half && sum[b + 1] >= sum[best] - 0.5 * n) b++;
-        return (sum[best] / n - floor, ((a + b) / 2.0 - mid) * binHz);
+        double db = sum[best] / n - floor;
+        if (dopplerHz is not null && db >= 1)
+        {
+            // la stessa media lungo le frequenze ferme a terra che passano vicino alla traccia
+            var shift = excess.Select(e => dopplerHz(e.Row) / binHz).ToArray();
+            double middle = shift.Order().ElementAt(n / 2), ground = 0;
+            int near = (int)Math.Round(3000 / binHz);
+            for (int g = best - near; g <= best + near; g++)
+            {
+                double v = 0;
+                for (int k = 0; k < n; k++)
+                {
+                    int c = (int)Math.Round(g + middle - shift[k]);
+                    if (c >= 0 && c < sum.Length) v += excess[k].Db[c];
+                }
+                ground = Math.Max(ground, v / n - floor);
+            }
+            if (ground > 1.3 * db) return (0, 0);
+        }
+        return (db, ((a + b) / 2.0 - mid) * binHz);
+    }
+
+    /// <summary>Pacchetti alla stessa frequenza perché contino come un segnale.</summary>
+    public const int MinPackets = 4;
+
+    /// <summary>
+    /// Pacchetti del satellite, che una traccia media non vede perché durano poco: la banda al centro (±5 kHz) sale di almeno 1 dB
+    /// e quelle accanto molto meno. Nella banda reale ci sono anche tanti impulsi larghi, che però cadono a caso; quelli di un
+    /// satellite, tolto il Doppler, sono tutti alla stessa frequenza. Contano quelli entro ±300 Hz, se sono almeno
+    /// <see cref="MinPackets"/>, la metà di tutti e con lo spettro simile fra loro (correlazione mediana: 0,73-0,81 in quelli veri,
+    /// 0,34 e 0,54 in due gruppi di impulsi capitati insieme per caso); altrimenti zero. Regolato su 22 passaggi veri del 26/12/2026 a Milano: tre
+    /// satelliti ricevuti (AISTECHSAT-2 ogni 30 s, SATURN ogni 60, GRBBETA ogni 15) e gli altri muti.
+    /// </summary>
+    /// <param name="dopplerHz">Doppler del satellite a ogni riga: se i pacchetti stanno insieme meglio su una frequenza ferma a
+    /// terra, sono terrestri.</param>
+    public static int CentrePackets(float[]?[] rows, double binHz, Func<int, double>? dopplerHz = null)
+    {
+        const double overDb = 1, sideDb = 1, sameHz = 300;
+        int[] at = [.. Enumerable.Range(0, rows.Length).Where(t => rows[t] is not null)];
+        if (at.Length < 10) return 0;
+        int cols = rows[at[0]]!.Length, mid = cols / 2;
+        int a = (int)(5000 / binHz), b = (int)(7000 / binHz), c = Math.Min(mid, (int)(9500 / binHz)), width = 2 * a + 1;
+        var band = new float[at.Length][];                     // potenza al centro, rumore = 1
+        double[] centre = new double[at.Length], side = new double[at.Length];
+        var sorted = new float[cols];
+        for (int n = 0; n < at.Length; n++)
+        {
+            var r = rows[at[n]]!;
+            r.CopyTo(sorted, 0);
+            Array.Sort(sorted);
+            float noise = sorted[cols / 2];
+            double Mean(int from, int to)
+            {
+                double sum = 0;
+                for (int k = from; k <= to; k++) sum += Math.Pow(10, (r[k] - noise) / 10);
+                return sum / (to - from + 1);
+            }
+            var p = band[n] = new float[width];
+            double all = 0;
+            for (int k = 0; k < width; k++) all += p[k] = (float)Math.Pow(10, (r[mid - a + k] - noise) / 10);
+            centre[n] = 10 * Math.Log10(all / width);
+            side[n] = 10 * Math.Log10(Math.Max(Mean(mid - c, mid - b), Mean(mid + b, mid + c)));
+        }
+        static double Median(IEnumerable<double> v) { var x = v.Order().ToArray(); return x[x.Length / 2]; }
+        // quello che c'è sempre, come una portante, non è un pacchetto
+        double c0 = Median(centre), s0 = Median(side);
+        var rest = Enumerable.Range(0, width).Select(k => Median(band.Select(p => (double)p[k]))).ToArray();
+        // spettro di un pacchetto, liscio su circa 300 Hz, a media zero e norma uno: il prodotto di due è la loro correlazione
+        double[] Smooth(List<int> own)
+        {
+            const int h = 3;
+            var e = Enumerable.Range(0, width).Select(k => own.Average(q => band[q][k]) - rest[k]).ToArray();
+            var s = Enumerable.Range(0, width).Select(k => e[Math.Max(0, k - h)..Math.Min(width, k + h + 1)].Average()).ToArray();
+            double m = s.Average(), norm = Math.Sqrt(s.Sum(x => (x - m) * (x - m)));
+            return [.. s.Select(x => norm > 0 ? (x - m) / norm : 0)];
+        }
+        bool Packet(int n) => centre[n] - c0 > overDb && side[n] - s0 < sideDb && centre[n] - c0 > side[n] - s0 + 0.7 * overDb;
+
+        var found = new List<(double Sat, double Ground, double[] Shape)>();
+        for (int n = 0; n < at.Length; n++)
+        {
+            if (!Packet(n)) continue;
+            int first = n, last = n;                           // righe vicine: lo stesso pacchetto
+            for (int k = n + 1; k < at.Length && at[k] - at[last] <= 2; k++) if (Packet(k)) last = k;
+            var own = Enumerable.Range(first, last - first + 1).Where(Packet).ToList();
+            double w = 0, m = 0;
+            for (int k = 0; k < width; k++)
+            {
+                double e = own.Average(q => band[q][k]) - rest[k];
+                if (e <= 0.5) continue;
+                w += e;
+                m += e * (k - a) * binHz;
+            }
+            if (w > 0) found.Add((m / w, m / w + (dopplerHz?.Invoke(at[(first + last) / 2]) ?? 0), Smooth(own)));
+            n = last;
+        }
+        static int Same(List<double> f) => f.Count == 0 ? 0 : f.Max(x => f.Count(y => Math.Abs(y - x) <= sameHz));
+        int same = Same([.. found.Select(f => f.Sat)]);
+        if (same < MinPackets || 2 * same < found.Count) return 0;
+        double sat = found.MaxBy(f => found.Count(g => Math.Abs(g.Sat - f.Sat) <= sameHz)).Sat;
+        var shapes = found.Where(f => Math.Abs(f.Sat - sat) <= sameHz).Select(f => f.Shape).ToArray();
+        var alike = new List<double>();
+        for (int i = 0; i < shapes.Length; i++)
+            for (int j = 0; j < i; j++) alike.Add(shapes[i].Zip(shapes[j], (x, y) => x * y).Sum());
+        if (Median(alike) < 0.65) return 0;
+        return dopplerHz is not null && Same([.. found.Select(f => f.Ground)]) > same ? 0 : same;
     }
 }
 
@@ -173,6 +282,10 @@ public sealed class PassRecord
     /// <summary>Traccia ferma al centro: dB medi sul rumore e scostamento dalla frequenza calcolata.</summary>
     public double TraceDb { get; set; }
     public double TraceHz { get; set; }
+    /// <summary>Pacchetti al centro (vedi <see cref="PassWaterfall.CentrePackets"/>).</summary>
+    public int Packets { get; set; }
+    /// <summary>Si è visto un segnale: una traccia ferma al centro, o dei pacchetti. In meno di due minuti il Doppler non distingue un segnale terrestre.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public bool Heard => (HeardS is 0 or >= 120) && (TraceDb >= 1 || Packets > 0);
     /// <summary>Secondi ascoltati davvero: meno della durata se il passaggio è stato ricevuto a turno.</summary>
     public double HeardS { get; set; }
 

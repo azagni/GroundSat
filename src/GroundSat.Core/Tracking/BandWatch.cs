@@ -22,7 +22,7 @@ public sealed record BandSignal(SatPass Pass, Transmitter Tx, Arrival Arrival, d
     public TrackedSatellite Satellite => Pass.Satellite;
 }
 
-/// <summary>I satelliti dell'intero catalogo in vista o in arrivo entro un'ora, con le frequenze a cui si ascoltano (Multi RX).</summary>
+/// <summary>I satelliti dell'intero catalogo in vista o in arrivo entro un'ora, con le frequenze a cui si ascoltano (Candidati).</summary>
 public static class BandWatch
 {
     public static readonly TimeSpan SoonSpan = TimeSpan.FromMinutes(10), Horizon = TimeSpan.FromHours(1);

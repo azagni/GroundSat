@@ -178,7 +178,7 @@ public sealed class AppSettings
     public bool RecordAuto { get; set; }
     /// <summary>Filtro dei passaggi: bande di downlink (HF, VHF, UHF, SHF, X); vuoto = tutti i satelliti.</summary>
     public List<string> PassBands { get; set; } = [];
-    /// <summary>Scheda della fascia bassa alla chiusura: 0 Passaggi, 1 Decoder, 2 Registrazioni, 3 Identifica, 4 Multi RX, 5 Auto.</summary>
+    /// <summary>Scheda della fascia bassa alla chiusura: 0 Passaggi, 1 Decoder, 2 Registrazioni, 3 Identifica, 4 Candidati, 5 Auto.</summary>
     public int BottomTab { get; set; }
 
     // ---- ascolto automatico dei passaggi (scheda Auto) ----
@@ -191,7 +191,11 @@ public sealed class AppSettings
     public int AutoWindowId { get; set; } = 44909;
     /// <summary>Bande per cui c'è l'antenna (codici di DownlinkBand); vuoto = tutte.</summary>
     public List<string> AutoBands { get; set; } = [];
-    /// <summary>Preferiti da non ascoltare (numeri NORAD).</summary>
+    /// <summary>Solo i preferiti; false = tutti i satelliti del catalogo con un trasmettitore nelle bande scelte.</summary>
+    public bool AutoFavoritesOnly { get; set; }
+    /// <summary>Immagine anche dei passaggi senza segnale (i preferiti la salvano sempre).</summary>
+    public bool AutoSaveAll { get; set; }
+    /// <summary>Satelliti da non ascoltare (numeri NORAD).</summary>
     public List<int> AutoExcluded { get; set; } = [];
     /// <summary>Oltre all'immagine: canale I/Q fra le registrazioni, audio demodulato.</summary>
     public bool AutoIq { get; set; }

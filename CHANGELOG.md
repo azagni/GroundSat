@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.9.7 — 26/12/2026
+
+- **Auto** ascolta **tutta la banda**, non più solo i preferiti: ogni satellite del catalogo con un trasmettitore attivo nelle BANDE
+  scelte. In SATELLITI si tolgono quelli che non interessano; con PREFERITI resta come prima.
+- Fino a **32 satelliti insieme** (prima 6): la ricezione di ogni canale costa circa un terzo.
+- Per ogni satellite si conta in quanti passaggi si è visto un segnale. **MUTI** elenca chi non ne ha dati in cinque passaggi, e si possono
+  escludere tutti insieme.
+- Si salva l'immagine dei passaggi con un segnale (traccia o pacchetti) e quelle dei preferiti; con SALVA TUTTO, tutte. Audio e I/Q solo
+  dei preferiti.
+- La scheda **Multi RX** si chiama **Candidati**.
+- **FINESTRA** con lo **Span** da 100 kHz in su: la cascata parte dal satellite scelto come bordo inferiore e resta lì, o dove la si
+  trascina. Prima si centrava sul satellite ascoltato o sul prossimo in coda, e quello scelto poteva restare fuori dalla vista (non
+  dalla ricezione). Fino a 40 kHz continua a ingrandire il satellite ascoltato.
+
 ## 0.9.6 — 26/12/2026
 
 - **FINESTRA** a 10 MS/s: copre tutto il segmento **435–438 MHz**, qualunque sia il satellite scelto. L'SDR si sintonizza

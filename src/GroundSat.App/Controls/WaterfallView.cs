@@ -93,7 +93,7 @@ public sealed class WaterfallView : Control
     public double NominalHz { get; set; } = double.NaN;
     private static readonly IBrush Nominal = new SolidColorBrush(Color.Parse("#ffd600"));
 
-    /// <summary>Downlink ricevuti dei satelliti in vista (Multi RX): triangoli verdi, come quello giallo.</summary>
+    /// <summary>Downlink ricevuti dei satelliti in vista (Candidati): triangoli verdi, come quello giallo.</summary>
     public IReadOnlyList<double> InViewHz { get; private set; } = [];
     private static readonly IBrush InView = new SolidColorBrush(Color.Parse("#39ff14"));
 

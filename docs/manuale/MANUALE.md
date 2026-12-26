@@ -8,7 +8,7 @@
 
 <p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e decodifica dei pacchetti in un'unica finestra</p>
 
-<p class="cop-ver">Versione 0.9.6 · dicembre 2026</p>
+<p class="cop-ver">Versione 0.9.7 · dicembre 2026</p>
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
@@ -131,13 +131,13 @@ I passi 3, 4 e 5 sono facoltativi: senza radio, rotore e SDR GroundSat funziona 
 | 11 | Strategia Doppler e tasto CAT | [§10](#10-strategie-doppler-full-rx-tx-iso), [§11](#11-comando-della-radio-cat) |
 | 12 | Satellite selezionato, stato e trasmettitore | [§9](#9-dati-del-satellite-trasmettitori-e-doppler) |
 | 13 | Frequenze RX/TX con il Doppler e dati di posizione | [§9](#9-dati-del-satellite-trasmettitori-e-doppler) |
-| 14 | Schede Passaggi · Multi RX · Decoder · Registrazioni · Identifica · Auto | [§8](#8-passaggi-e-linea-temporale), [§13](#13-ricevitore-sdr-e-cascata), [§14](#14-decoder-e-programmi-esterni) |
+| 14 | Schede Passaggi · Candidati · Decoder · Registrazioni · Identifica · Auto | [§8](#8-passaggi-e-linea-temporale), [§13](#13-ricevitore-sdr-e-cascata), [§14](#14-decoder-e-programmi-esterni) |
 
 La finestra si apre larga 1440 pixel e si può stringere fino a 1180; quando manca spazio le etichette dei
 comandi SDR e del decoder diventano suggerimenti, ma i comandi restano tutti visibili.
 
 Il riquadro in basso a sinistra ha sei **schede**: **Passaggi** (tabella e linea temporale, §8),
-**Multi RX** (tutti i satelliti di una banda sotto la cascata, §13),
+**Candidati** (tutti i satelliti di una banda sotto la cascata, §13),
 **Decoder** (pacchetti ricevuti e qualità del segnale, §14), **Registrazioni** (canale dell'SDR e riascolto, §13),
 **Identifica** (quale satellite si sta ascoltando, §13) e **Auto** (ascolto automatico dei passaggi, §13). Un clic sul nome cambia scheda; la scelta si ricorda alla riapertura.
 I comandi di ogni scheda sono nella riga sotto i nomi delle schede.
@@ -501,7 +501,7 @@ Con un satellite è **come la manopola della radio**: nei transponder si sceglie
 frequenza** torna alla nominale.
 
 **Spostarsi lungo la banda.** Si tiene premuto il tasto sinistro sulla **scala delle frequenze** e si trascina: verso destra
-compaiono le frequenze più basse, verso sinistra le più alte, e la cascata e le linee di Multi RX scorrono insieme. La
+compaiono le frequenze più basse, verso sinistra le più alte, e la cascata e le linee di Candidati scorrono insieme. La
 frequenza ascoltata non cambia finché resta nella finestra. Al bordo:
 
 - con **TERRA** viene portata dietro, così si può percorrere tutta la banda;
@@ -609,11 +609,11 @@ Nel riascolto l'orologio torna all'ora della registrazione (ambra, come nel temp
 SDR è il file: cascata, audio, decoder e DRIFT lavorano come durante il passaggio, e si può cambiare modo o
 decoder. **Rotore, CAT e trasmissione restano fermi.** Alla fine tornano satellite, trasmettitore e SDR di prima.
 
-### Multi RX: chi c'è sulla banda
+### Candidati: chi c'è sulla banda
 
-![Cascata e scheda Multi RX](img/pannello-multirx.png)
+![Cascata e scheda Candidati](img/pannello-candidati.png)
 
-La scheda **Multi RX** mostra tutti i satelliti del catalogo, non solo i preferiti, in vista o in arrivo entro
+La scheda **Candidati** mostra tutti i satelliti del catalogo, non solo i preferiti, in vista o in arrivo entro
 un'ora. Ognuno ha una linea verticale alla sua frequenza, sulla stessa colonna della cascata SDR che sta sopra: un
 segnale nella cascata ha sotto il nome di chi può averlo prodotto.
 
@@ -626,7 +626,7 @@ segnale nella cascata ha sotto il nome di chi può averlo prodotto.
 - **Frequenza.** È quella che si riceve, Doppler compreso. Chi non è ancora sorto sta dove comparirà all'AOS. Un transponder ha
   la linea al centro e una fascia tenue larga quanto la banda passante.
 - **Triangoli verdi** sul bordo della cascata: i satelliti in vista, sulla stessa colonna delle linee verdi. Quello giallo resta la
-  frequenza nominale del satellite selezionato, senza Doppler. Compaiono solo con la scheda Multi RX aperta e l'SDR acceso.
+  frequenza nominale del satellite selezionato, senza Doppler. Compaiono solo con la scheda Candidati aperta e l'SDR acceso.
 - **FILTRA** sceglie le bande, le stesse del filtro dei Passaggi (§8). Contano i soli trasmettitori attivi.
 - **Nomi.** Se le linee sono fitte non ci stanno tutti: hanno la precedenza i satelliti in vista e poi i primi in arrivo. Con il mouse su
   una linea si leggono nome, orari, elevazione, frequenza e modo. Lo **Span** della cascata allarga il disegno.
@@ -700,25 +700,48 @@ numero provvisorio e con quello definitivo. I TLE usati sono quelli in catalogo:
 
 ![Scheda Auto](img/pannello-auto.png)
 
-Con **AUTO** acceso GroundSat ascolta da solo i passaggi dei satelliti preferiti e ne salva il waterfall, come una stazione
-SatNOGS. All'AOS accende l'SDR se è fermo, segue il satellite corretto per il Doppler e al LOS salva l'immagine; poi rimette
+Con **AUTO** acceso GroundSat ascolta da solo i satelliti che passano e salva il waterfall di quelli che trasmettono, come una
+stazione SatNOGS ma con molti satelliti insieme. All'AOS accende l'SDR se è fermo, segue il satellite corretto per il Doppler e al LOS salva l'immagine; poi rimette
 l'SDR com'era. Il nome della scheda diventa **rosso** durante l'ascolto.
 
 | Comando | Funzione |
 |---|---|
 | **AUTO** | accende e spegne l'ascolto automatico; si ricorda alla riapertura. Spegnendolo a metà passaggio si salva la parte ricevuta |
-| **SATELLITI** | quali preferiti ascoltare, con la frequenza che verrà usata |
+| **SATELLITI** | chi ascoltare: tutti quelli delle bande scelte, tolti gli esclusi, o solo i preferiti (sotto) |
 | **BANDE** | bande che la stazione riceve: HF, VHF, UHF, SHF (fino a 1,75 GHz, limite dell'Airspy). Verde se c'è una scelta; nessuna accesa: tutte |
 | **− 20° +** | elevazione che il passaggio deve raggiungere per essere ascoltato |
 | **A TURNO** | i passaggi che si sovrappongono si ascoltano tutti, insieme o un minuto a testa. Spento: vale la FINESTRA |
 | **FINESTRA** | senza turni: il satellite al bordo inferiore di una finestra fissa dell'SDR (di serie RS-44). Verde quando è in uso; *Nessuna*: solo il passaggio più alto |
-| **I/Q** | salva anche il canale fra le Registrazioni, da riascoltare e decodificare (circa 11,5 MB al minuto) |
-| **AUDIO** | salva anche l'audio demodulato, un WAV accanto all'immagine (circa 5,8 MB al minuto) |
+| **I/Q** | dei preferiti salva anche il canale fra le Registrazioni, da riascoltare e decodificare (circa 11,5 MB al minuto) |
+| **AUDIO** | dei preferiti salva anche l'audio demodulato, un WAV accanto all'immagine (circa 5,8 MB al minuto) |
 | **CARTELLA** | apre la cartella delle immagini, `Immagini\GroundSat Passaggi` |
 
-A sinistra c'è la **coda** delle prossime 24 ore: in **rosso** chi si sta ascoltando, in **arancione** chi aspetta il suo turno.
+A sinistra c'è la **coda**, fino a 150 passaggi: in **rosso** chi si sta ascoltando, in **arancione** chi aspetta il suo turno.
 A destra i passaggi **salvati**: un doppio clic apre
 l'immagine, il cestino manda i file nel Cestino di Windows.
+
+**Quali satelliti.** In **SATELLITI** si sceglie fra due modi:
+
+- **TUTTI**: ogni satellite del catalogo con un trasmettitore attivo nelle BANDE scelte. In UHF sono circa 350, con circa 1400
+  passaggi al giorno sopra 5° e fino a 28 satelliti in vista insieme (a Milano). Chi ha TLE più vecchi di due settimane resta fuori;
+- **PREFERITI**: solo quelli di *Impostazioni › Satelliti*.
+
+![Scelta dei satelliti da ascoltare](img/auto-satelliti.png)
+
+Si toglie la spunta a chi non interessa. A destra ci sono i passaggi **con un segnale** su quelli ascoltati: 2/5 vuol dire due su
+cinque. Contano i passaggi sopra 10° ascoltati almeno due minuti. Chi in cinque passaggi non ha mai dato segnali è **muto**, in rosso:
+
+- **MUTI** elenca solo quelli, e **ESCLUDI TUTTI** li toglie dall'ascolto in un colpo;
+- **ESCLUSI** elenca chi è stato tolto, e **RIAMMETTI TUTTI** lo rimette.
+
+Un muto può essere spento, ma anche debole, attivo solo su comando o su un'altra frequenza: ogni tanto conviene riammetterli.
+Di ogni satellite si ascolta **una** frequenza: quella scelta nel suo pannello, o la prima adatta.
+
+**Cosa si salva.** L'immagine dei passaggi ascoltati almeno due minuti in cui si vede un segnale: una **traccia** ferma al centro, o almeno quattro **pacchetti** simili fra loro e alla stessa frequenza. I
+preferiti si salvano sempre. Con **SALVA TUTTO** si tengono anche i passaggi vuoti, circa 1 GB al giorno. Il giudizio è automatico
+e può sbagliare, circa un passaggio su sei nella prova fatta: due satelliti sulla stessa frequenza possono confondersi, e un segnale debole o che manda pochi pacchetti può sfuggire.
+Audio e I/Q, molto più ingombranti, si salvano solo per i preferiti. In altoparlante si sente un satellite solo: il preferito
+più alto o, se non ce ne sono, il più alto di tutti.
 
 **Passaggi sovrapposti.** Con **A TURNO** acceso si ascoltano tutti. La colonna **SDR** dice come:
 
@@ -735,7 +758,7 @@ satellite che trasmette di rado può restare muto proprio nei suoi turni: se int
 
 **Finestra fissa.** Con **A TURNO** spento l'SDR non si sposta mai: la finestra parte dal satellite scelto in **FINESTRA**, con il
 margine per il suo Doppler, e sale fin dove l'SDR riceve bene; con un SDR abbastanza veloce è tutto il segmento 435–438 MHz. Chi ci sta si riceve **per tutto il passaggio**, insieme agli altri,
-fino a 6 per volta; chi è fuori non entra in coda.
+fino a 32 per volta; chi è fuori non entra in coda.
 
 ![Scelta della finestra fissa](img/auto-finestra.png)
 
@@ -746,7 +769,7 @@ Un passaggio in corso si salva fino a quel punto e poi riprende. Con un Airspy R
 | Campioni I/Q | Finestra | Note |
 |---|---|---|
 | 2,5 MS/s | 1,8 MHz | verso i bordi il filtro del tuner attenua e la cascata si scurisce, ma si perde al più circa 1 dB di SNR |
-| 10 MS/s | 435–438 MHz | tutto il segmento, qualunque sia il satellite scelto (se è in un'altra banda: 3 MHz da lui in su). Su un i7-4770 circa 1,2 core con 6 satelliti insieme |
+| 10 MS/s | 435–438 MHz | tutto il segmento, qualunque sia il satellite scelto (se è in un'altra banda: 3 MHz da lui in su). Su un i7-4770 circa 1,3 core con 13 satelliti insieme, programma compreso; la sola ricezione di 28 ne prende 1,7, senza campioni persi in una breve prova |
 
 La sintonia dell'SDR sta lontana dai preferiti, perché al centro c'è una riga fissa: a 10 MS/s cade a 438,115 MHz, fuori dalla
 finestra; a 2,5 MS/s, se serve, la finestra scende al più di 100 kHz. Con un Airspy Mini, non misurato, si usa solo la parte
@@ -756,12 +779,17 @@ se contiene i passaggi già cominciati.
 ![La finestra intera nella cascata](img/auto-finestra-cascata.png)
 
 Con lo **Span** al massimo la cascata mostra la finestra intera, con un triangolo **verde** su ogni satellite in ascolto. Più
-stretto, ingrandisce il satellite ascoltato più alto o, nell'attesa, la frequenza del prossimo in coda. Trascinando la scala delle
-frequenze la vista si sposta dentro la finestra, mentre l'SDR resta fermo; al passaggio successivo torna da sola. Con AUTO acceso l'SDR resta sulla finestra **anche nell'attesa**: un
+stretto, l'SDR riceve sempre tutta la finestra e cambia solo la vista:
+
+- **da 100 kHz in su** parte dal satellite scelto in FINESTRA. Trascinando la scala delle frequenze si sposta e resta dov'è;
+- **fino a 40 kHz** ingrandisce il satellite ascoltato più alto o, nell'attesa, il prossimo in coda. Trascinata, torna da sola al
+  passaggio successivo.
+
+Con AUTO acceso l'SDR resta sulla finestra **anche nell'attesa**: un
 satellite selezionato che ne è fuori non si ascolta, e al posto della frequenza si legge «finestra Auto». Per usare l'SDR
 altrove: AUTO spento, o TERRA.
 
-Conviene la finestra fissa quando i preferiti stanno vicini: nessuna pausa e nessun pacchetto perso nei turni degli altri. Conviene
+Per tenere d'occhio tutta la banda 435–438 MHz: TUTTI, BANDE su UHF, FINESTRA e 10 MS/s. La finestra fissa conviene anche quando i preferiti stanno vicini: nessuna pausa e nessun pacchetto perso nei turni degli altri. Conviene
 A TURNO quando sono sparsi su tutta la banda o su bande diverse.
 
 **Quale frequenza.** Il trasmettitore scelto nel pannello del satellite (§9). Se è un transponder più largo di 30 kHz, che nel
@@ -780,7 +808,7 @@ c'è l'elevazione e le tacche arancioni segnano il TCA. Il ricevitore insegue il
 
 Nell'esempio, con segnali simulati, le due tracce verticali sono del satellite e le tre a S sono terrestri.
 
-**Traccia**, nell'elenco, è il segnale medio al centro (entro ±3 kHz) sopra il rumore; «—» se non si distingue. Un satellite che
+**Traccia**, nell'elenco, è il segnale medio al centro (entro ±3 kHz) sopra il rumore; il numero di **pacchetti** se trasmette solo ogni tanto, «—» se non si distingue. Un satellite che
 manda solo pochi pacchetti può restare sotto la soglia: l'immagine va comunque guardata.
 
 **Cosa non tocca.** Il satellite selezionato resta quello scelto, e con lui rotore, CAT e trasmissione: l'antenna **non segue**

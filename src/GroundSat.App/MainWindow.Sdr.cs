@@ -563,7 +563,7 @@ public partial class MainWindow
 
     /// <summary>La finestra fissa mostrata intera nella cascata (Span al massimo); null = riquadro largo quanto lo Span.</summary>
     private FixedWindow? _windowShown;
-    /// <summary>Vista trascinata dentro la finestra, e il satellite per cui vale: al successivo si torna in automatico.</summary>
+    /// <summary>Vista trascinata dentro la finestra, e la frequenza per cui vale: quando cambia si torna in automatico.</summary>
     private double? _windowPan;
     private double _windowPanFor = double.NaN;
 
@@ -644,7 +644,7 @@ public partial class MainWindow
                     else sim.SetFmAudio("sat", sa, 48000, 3000);
                     sim.SetSignal("nota", satHz + 1000, sa is null && ft4 is null ? 0.004 : 0);  // una nota a 1 kHz in USB
                     sim.SetSignal("qrm", t.NominalHz + 12_000, 0.005);           // un disturbo terrestre fisso
-                    foreach (var r in _autoRuns)                                 // gli altri passaggi dell'ascolto automatico
+                    foreach (var r in _autoRuns.Take(6))                         // gli altri passaggi dell'ascolto automatico
                         sim.SetSignal("sat" + r.Sat.NoradId, SatTarget(r.Sat, r.Tx, auto: true)?.RxHz ?? 0, r == _autoRun ? 0 : 0.01);
                     sim.SetSignal("beacon", rx.Source.CenterHz - 0.25 * fs, 0.05);
                 }
@@ -661,12 +661,14 @@ public partial class MainWindow
 
         long center = rx.Source.CenterHz;
         bool zoom = window is null && !full && span <= ZoomMaxSpan && (t is not null || held is not null);
-        // nell'attesa la vista sta sul prossimo passaggio: quando comincia è già al suo posto
-        double about = held is null ? double.NaN
+        // vista larga: dal satellite scelto in su, sempre lì. Stretta: sul satellite ascoltato o, nell'attesa, sul prossimo
+        // passaggio, così quando comincia è già al suo posto
+        bool fromStart = held is not null && span > ZoomMaxSpan;
+        double about = held is null ? double.NaN : fromStart ? held.StartHz
             : t?.NominalHz ?? _autoQueue.FirstOrDefault(p => !AutoSkipped(p))?.Tx.DownlinkHz ?? held.CentreHz;
         if (window is not null || held is null || about != _windowPanFor) (_windowPan, _windowPanFor) = (null, about);
         double frame = window is not null ? window.MiddleHz
-            : held is not null ? held.ViewCentre(_windowPan ?? (t is null ? about : Frame(t, shown)), shown) : panned ? _sdrFrame : full || t is null ? center : Frame(t, shown);
+            : held is not null ? held.ViewCentre(_windowPan ?? (fromStart ? held.ViewFromStart(shown) : t is null ? about : Frame(t, shown)), shown) : panned ? _sdrFrame : full || t is null ? center : Frame(t, shown);
         if (zoom) rx.ZoomOffsetHz = frame - center;
         // risoluzione: circa 1024 righe FFT sull'ampiezza mostrata (almeno una per pixel). Zoom fino a
         // 8192 punti (5,9 Hz, finestra 170 ms sovrapposta); spettro largo fino a 65536 solo quando si vede
@@ -696,7 +698,7 @@ public partial class MainWindow
         Waterfall.MoveTo(frame);                                // le righe già disegnate restano sulla loro frequenza
         (Waterfall.FlatCenterHz, Waterfall.FlatHz) = (center, ViewPan.Flat * fs);
         Waterfall.RelativeScale = false;
-        // finestra intera: un triangolo verde per ogni satellite in ascolto (in Multi RX ci pensa la sua scheda)
+        // finestra intera: un triangolo verde per ogni satellite in ascolto (in Candidati ci pensa la sua scheda)
         if (!_multi) Waterfall.SetInView(held is null ? [] : _autoRuns.Select(r => r.Channel).OfType<PassChannel>().Select(c => center + c.OffsetHz).ToList());
         if (t is not null)
         {

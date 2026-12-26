@@ -222,14 +222,14 @@
 
     <!-- ===================== passaggi + dati ===================== -->
     <Grid Grid.Row="4" ColumnDefinitions="*,12,380">
-      <!-- schede: Passaggi · Multi RX · Decoder · Registrazioni · Identifica (i comandi di ognuna sono nella riga sotto) -->
+      <!-- schede: Passaggi · Candidati · Decoder · Registrazioni · Identifica (i comandi di ognuna sono nella riga sotto) -->
       <Border Classes="panel" Padding="12,4,12,12">
         <Grid RowDefinitions="34,10,*">
           <Border Height="1" VerticalAlignment="Bottom" Background="{StaticResource GsLine}" Margin="-12,0" />
           <Grid>
             <StackPanel Orientation="Horizontal" Spacing="20">
               <RadioButton x:Name="TabPasses" Classes="tab" GroupName="bottom" Content="Passaggi" IsChecked="True" IsCheckedChanged="OnBottomTab" />
-              <RadioButton x:Name="TabMulti" Classes="tab" GroupName="bottom" Content="Multi RX" IsCheckedChanged="OnBottomTab"
+              <RadioButton x:Name="TabMulti" Classes="tab" GroupName="bottom" Content="Candidati" IsCheckedChanged="OnBottomTab"
                            ToolTip.Tip="Tutti i satelliti del catalogo in vista o in arrivo entro un'ora, ognuno sulla sua frequenza sotto la cascata" />
               <RadioButton x:Name="TabDecoder" Classes="tab" GroupName="bottom" Content="Decoder" IsCheckedChanged="OnBottomTab" />
               <RadioButton x:Name="TabOther" Classes="tab" GroupName="bottom" Content="Registrazioni" IsCheckedChanged="OnBottomTab" />
@@ -300,7 +300,7 @@
                 <TextBlock Classes="label small c7" Text="Stato" />
               </DockPanel>
             </Border>
-            <!-- Multi RX: al posto della tabella, con lo stesso asse di frequenza della cascata qui sopra -->
+            <!-- Candidati: al posto della tabella, con lo stesso asse di frequenza della cascata qui sopra -->
             <TextBlock x:Name="MultiLegend" FontSize="12" VerticalAlignment="Center" IsVisible="False" />
             <c:BandWatchView x:Name="Multi" Grid.Row="2" IsVisible="False" />
             <Panel x:Name="PassTable" Grid.Row="2">
@@ -622,16 +622,38 @@
             <Grid Grid.ColumnSpan="3" ColumnDefinitions="Auto,8,Auto,8,Auto,8,86,8,Auto,8,Auto,8,Auto,8,Auto,12,*,12,Auto">
               <ToggleButton x:Name="AutoToggle" Classes="pill small" Content="AUTO" MinWidth="64" HorizontalContentAlignment="Center"
                             IsCheckedChanged="OnAutoToggle"
-                            ToolTip.Tip="Ascolta da solo i passaggi in coda, uno alla volta. Usa solo l'SDR: rotore, CAT e trasmissione non cambiano. Acceso, il PC non va in sospensione" />
+                            ToolTip.Tip="Ascolta da solo i passaggi in coda. Usa solo l'SDR: rotore, CAT e trasmissione non cambiano. Acceso, il PC non va in sospensione" />
               <Button Grid.Column="2" Classes="pill small" Content="SATELLITI" MinWidth="80" HorizontalContentAlignment="Center"
-                      ToolTip.Tip="Quali preferiti ascoltare">
+                      ToolTip.Tip="Quali satelliti ascoltare: tutta la banda, tolti gli esclusi, o solo i preferiti">
                 <Button.Flyout>
                   <Flyout Placement="TopEdgeAlignedLeft" FlyoutPresenterClasses="bands" Opened="OnAutoSatsOpened">
-                    <StackPanel Width="340" Spacing="8">
-                      <TextBlock Classes="title" Text="PREFERITI DA ASCOLTARE" />
-                      <ScrollViewer MaxHeight="340"><StackPanel x:Name="AutoSatRows" Spacing="2" /></ScrollViewer>
+                    <StackPanel Width="400" Spacing="8">
+                      <TextBlock Classes="title" Text="SATELLITI DA ASCOLTARE" />
+                      <Grid ColumnDefinitions="*,8,*,8,*">
+                        <Button x:Name="AutoScopeAll" Classes="pill small" Content="TUTTI" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="OnAutoScope"
+                                ToolTip.Tip="Tutti i satelliti del catalogo con un trasmettitore attivo nelle BANDE scelte" />
+                        <Button x:Name="AutoScopeFav" Grid.Column="2" Classes="pill small" Content="PREFERITI" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="OnAutoScope"
+                                ToolTip.Tip="Solo i preferiti di Impostazioni › Satelliti" />
+                        <Button x:Name="AutoSaveAllButton" Grid.Column="4" Classes="pill small" Content="SALVA TUTTO" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="OnAutoSaveAll"
+                                ToolTip.Tip="Salva l'immagine anche dei passaggi senza segnale: con tutta la banda circa 1 GB al giorno. Spento: solo con un segnale, e sempre i preferiti" />
+                      </Grid>
+                      <Grid ColumnDefinitions="*,8,80,8,80">
+                        <TextBox x:Name="AutoSearch" Watermark="Cerca nome o NORAD" FontSize="12" TextChanged="OnAutoSearch" />
+                        <Button x:Name="AutoViewMute" Grid.Column="2" Classes="pill small" Content="MUTI" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalAlignment="Center" Click="OnAutoSatView"
+                                ToolTip.Tip="Mostra solo chi non ha dato segnali in almeno 5 passaggi sopra 10°" />
+                        <Button x:Name="AutoViewOut" Grid.Column="4" Classes="pill small" Content="ESCLUSI" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalAlignment="Center" Click="OnAutoSatView"
+                                ToolTip.Tip="Mostra solo quelli tolti dall'ascolto" />
+                      </Grid>
+                      <ScrollViewer Height="300">
+                        <StackPanel>
+                          <StackPanel x:Name="AutoSatRows" Spacing="2" />
+                          <TextBlock x:Name="AutoSatEmpty" Classes="label" IsVisible="False" />
+                        </StackPanel>
+                      </ScrollViewer>
+                      <Button x:Name="AutoSatBulk" Classes="pill small" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" IsVisible="False" Click="OnAutoSatBulk" />
+                      <TextBlock x:Name="AutoSatCount" FontSize="12" FontFeatures="+tnum" Foreground="{StaticResource GsText}" />
                       <TextBlock Classes="label" TextWrapping="Wrap"
-                                 Text="Si ascolta il trasmettitore scelto nel pannello del satellite; al posto di un transponder largo, il suo beacon. I preferiti si cambiano in Impostazioni › Satelliti." />
+                                 Text="Togliere la spunta a chi non interessa. Verdi i preferiti. A destra i passaggi con un segnale su quelli ascoltati; in rosso i muti." />
                     </StackPanel>
                   </Flyout>
                 </Button.Flyout>
@@ -681,10 +703,10 @@
               </Button>
               <ToggleButton x:Name="AutoIqToggle" Grid.Column="12" Classes="pill small" Content="I/Q" MinWidth="44" HorizontalContentAlignment="Center"
                             IsCheckedChanged="OnAutoOption"
-                            ToolTip.Tip="Salva anche il canale I/Q fra le Registrazioni, da riascoltare: circa 11,5 MB al minuto. Vale dal prossimo passaggio" />
+                            ToolTip.Tip="Dei preferiti salva anche il canale I/Q fra le Registrazioni, da riascoltare: circa 11,5 MB al minuto. Vale dal prossimo passaggio" />
               <ToggleButton x:Name="AutoAudioToggle" Grid.Column="14" Classes="pill small" Content="AUDIO" MinWidth="56" HorizontalContentAlignment="Center"
                             IsCheckedChanged="OnAutoOption"
-                            ToolTip.Tip="Salva anche l'audio demodulato (WAV accanto all'immagine): circa 5,8 MB al minuto. Vale dal prossimo passaggio" />
+                            ToolTip.Tip="Dei preferiti salva anche l'audio demodulato (WAV accanto all'immagine): circa 5,8 MB al minuto. Vale dal prossimo passaggio" />
               <TextBlock x:Name="AutoStatus" Grid.Column="16" FontSize="12" FontFeatures="+tnum" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
               <Button Grid.Column="18" Classes="pill small" Content="CARTELLA" MinWidth="80" HorizontalContentAlignment="Center" Click="OnAutoFolder" />
             </Grid>

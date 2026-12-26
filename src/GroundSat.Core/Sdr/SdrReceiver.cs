@@ -2,6 +2,9 @@
 // Copyright (C) 2026 Alberto Zagni I2KBD
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
+
 namespace GroundSat.Core.Sdr;
 
 /// <summary>
@@ -23,25 +26,124 @@ public delegate void IqTap(ReadOnlySpan<float> iq);
 /// <summary>Blocco di un canale con la frequenza assoluta portata a zero.</summary>
 public delegate void ChannelBlock(ReadOnlySpan<float> iq, double refHz);
 
-/// <summary>Un canale in più, ricevuto insieme agli altri dalla stessa finestra della sorgente.</summary>
+/// <summary>I campioni della sorgente, I e Q separati, con in testa la coda del blocco prima: li leggono tutti i canali.</summary>
+internal sealed class SharedIq(int history)
+{
+    public float[] I = new float[history], Q = new float[history];
+    /// <summary>Campioni nuovi, dopo <see cref="History"/> vecchi.</summary>
+    public int Length;
+    /// <summary>Numero d'ordine del primo campione nuovo.</summary>
+    public long First;
+    public int History { get; } = history;
+
+    public void Push(ReadOnlySpan<float> iq)
+    {
+        // in testa vanno gli ultimi campioni di prima
+        Array.Copy(I, Length, I, 0, History);
+        Array.Copy(Q, Length, Q, 0, History);
+        First += Length;
+        Length = iq.Length / 2;
+        if (I.Length < History + Length)
+        {
+            Array.Resize(ref I, History + Length);
+            Array.Resize(ref Q, History + Length);
+        }
+        for (int k = 0, n = History; k < Length; k++, n++)
+        {
+            I[n] = iq[2 * k];
+            Q[n] = iq[2 * k + 1];
+        }
+    }
+}
+
+/// <summary>
+/// Un canale in più, ricevuto insieme agli altri dalla stessa finestra della sorgente. Invece di spostare in frequenza tutti i
+/// campioni e poi decimare, sposta il filtro sulla frequenza voluta e calcola solo i campioni d'uscita: il risultato è lo
+/// stesso, e a 10 MS/s ce ne stanno decine.
+/// </summary>
 public sealed class PassChannel(SdrReceiver rx, ChannelBlock tap)
 {
-    private readonly FrequencyShifter _nco = new(rx.Source.SampleRate);
-    private readonly Decimator _dec = new((int)Math.Round(rx.Source.SampleRate / rx.ZoomRate));
-    private float[] _work = [], _out = [];
+    /// <summary>Il filtro si ricalcola quando il Doppler si è spostato di tanto (la frequenza portata a zero resta esatta).</summary>
+    private const double RetapHz = 250;
+    private readonly double _fs = rx.Source.SampleRate;
+    private readonly int _factor = rx.ChannelFactor;
+    private readonly float[] _low = rx.ChannelTaps;
+    private readonly float[] _c = new float[rx.ChannelTaps.Length], _s = new float[rx.ChannelTaps.Length];
+    private float[] _out = [];
+    private double _tapsHz = double.NaN, _phase, _offsetHz;
 
     /// <summary>Frequenza da portare a zero, relativa al centro della sorgente (Hz).</summary>
-    public double OffsetHz { get => _nco.OffsetHz; set => _nco.OffsetHz = value; }
+    public double OffsetHz { get => Volatile.Read(ref _offsetHz); set => Volatile.Write(ref _offsetHz, value); }
 
-    internal void Process(float[] iq, int length, long centreHz)
+    private void Retap(double hz)
     {
-        if (_work.Length < length) _work = new float[length];
-        if (_out.Length < length / _dec.Factor + 2) _out = new float[length / _dec.Factor + 2];
-        iq.AsSpan(0, length).CopyTo(_work);
-        double offset = _nco.OffsetHz;
-        _nco.Process(_work.AsSpan(0, length));
-        int n = _dec.Process(_work.AsSpan(0, length), _out);
+        _tapsHz = hz;
+        double w = 2 * Math.PI * hz / _fs;
+        int mid = _low.Length / 2;
+        // riferito al centro del filtro: ricalcolandolo la fase in uscita non salta
+        for (int j = 0; j < _low.Length; j++)
+        {
+            var (sin, cos) = Math.SinCos(w * (j - mid));
+            _c[j] = (float)(_low[j] * cos);
+            _s[j] = (float)(_low[j] * sin);
+        }
+    }
+
+    internal void Process(SharedIq x, long centreHz)
+    {
+        double offset = OffsetHz;
+        if (!(Math.Abs(offset - _tapsHz) <= RetapHz)) Retap(offset);
+        double step = 2 * Math.PI * offset / _fs * _factor;
+        int taps = _low.Length, n = 0;
+        if (_out.Length < 2 * (x.Length / _factor + 2)) _out = new float[2 * (x.Length / _factor + 2)];
+        for (int k = (int)((_factor - x.First % _factor) % _factor); k < x.Length; k += _factor)
+        {
+            var i = new ReadOnlySpan<float>(x.I, x.History + k - taps + 1, taps);
+            var q = new ReadOnlySpan<float>(x.Q, x.History + k - taps + 1, taps);
+            var (re, im) = Mix(i, q, _c, _s);
+            var (sin, cos) = Math.SinCos(_phase);
+            _out[2 * n] = (float)(re * cos + im * sin);
+            _out[2 * n + 1] = (float)(im * cos - re * sin);
+            n++;
+            _phase = Math.IEEERemainder(_phase + step, 2 * Math.PI);
+        }
         tap(_out.AsSpan(0, 2 * n), centreHz + offset);
+    }
+
+    /// <summary>
+    /// Somma di (i + jq)·(c − js). I quattro prodotti in un solo passaggio e due vettori per volta: circa sei volte più svelto
+    /// di quattro prodotti scalari separati.
+    /// </summary>
+    private static (double Re, double Im) Mix(ReadOnlySpan<float> i, ReadOnlySpan<float> q, ReadOnlySpan<float> c, ReadOnlySpan<float> s)
+    {
+        int n = c.Length, k = 0;
+        if (i.Length != n || q.Length != n || s.Length != n) throw new ArgumentException("lunghezze diverse");
+        ref float ri = ref MemoryMarshal.GetReference(i), rq = ref MemoryMarshal.GetReference(q);
+        ref float rc = ref MemoryMarshal.GetReference(c), rs = ref MemoryMarshal.GetReference(s);
+        Vector256<float> re0 = default, re1 = default, im0 = default, im1 = default, rf0 = default, rf1 = default, ig0 = default, ig1 = default;
+        for (; k + 16 <= n; k += 16)
+        {
+            nuint a = (nuint)k, b = a + 8;
+            var i0 = Vector256.LoadUnsafe(ref ri, a); var q0 = Vector256.LoadUnsafe(ref rq, a);
+            var c0 = Vector256.LoadUnsafe(ref rc, a); var s0 = Vector256.LoadUnsafe(ref rs, a);
+            re0 = Vector256.MultiplyAddEstimate(i0, c0, re0);
+            rf0 = Vector256.MultiplyAddEstimate(q0, s0, rf0);
+            im0 = Vector256.MultiplyAddEstimate(q0, c0, im0);
+            ig0 = Vector256.MultiplyAddEstimate(i0, s0, ig0);
+            var i1 = Vector256.LoadUnsafe(ref ri, b); var q1 = Vector256.LoadUnsafe(ref rq, b);
+            var c1 = Vector256.LoadUnsafe(ref rc, b); var s1 = Vector256.LoadUnsafe(ref rs, b);
+            re1 = Vector256.MultiplyAddEstimate(i1, c1, re1);
+            rf1 = Vector256.MultiplyAddEstimate(q1, s1, rf1);
+            im1 = Vector256.MultiplyAddEstimate(q1, c1, im1);
+            ig1 = Vector256.MultiplyAddEstimate(i1, s1, ig1);
+        }
+        double re = Vector256.Sum(re0 + re1 + rf0 + rf1), im = Vector256.Sum(im0 + im1 - ig0 - ig1);
+        for (; k < n; k++)
+        {
+            re += i[k] * c[k] + q[k] * s[k];
+            im += q[k] * c[k] - i[k] * s[k];
+        }
+        return (re, im);
     }
 }
 
@@ -88,7 +190,12 @@ public sealed class SdrReceiver : IDisposable
     /// <summary>Canali dell'ascolto automatico (la lista si sostituisce, non si modifica).</summary>
     public IReadOnlyList<PassChannel> Channels { get => _channels; set => _channels = value; }
     private volatile IReadOnlyList<PassChannel> _channels = [];
-    private float[] _shared = [];
+    private readonly SharedIq _shared;
+    /// <summary>Filtro e decimazione dei canali: gli stessi dello zoom.</summary>
+    internal float[] ChannelTaps { get; }
+    internal int ChannelFactor { get; }
+    /// <summary>Un core resta a chi legge la sorgente e all'interfaccia.</summary>
+    private static readonly ParallelOptions Cores = new() { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount - 1) };
 
     /// <summary>Il decoder resta in attesa: quello che si sente non è del suo satellite.</summary>
     public bool HoldDecoder { get => _hold; set => _hold = value; }
@@ -126,6 +233,9 @@ public sealed class SdrReceiver : IDisposable
         ZoomRate = fs / factor;
         _nco = new FrequencyShifter(fs);
         _dec = new Decimator(factor);
+        ChannelFactor = factor;
+        ChannelTaps = factor == 1 ? [1f] : Decimator.LowPass(_dec.TapCount, 0.5 / factor * 0.9);
+        _shared = new SharedIq(ChannelTaps.Length);
         _ncoA = new FrequencyShifter(fs);
         _decA = new Decimator(factor);
         int wide = 1 << (int)Math.Round(Math.Log2(Math.Max(256, fs / wideBinHz)));
@@ -153,12 +263,10 @@ public sealed class SdrReceiver : IDisposable
         var extra = _channels;
         if (extra.Count > 0)
         {
-            if (_shared.Length < iq.Length) _shared = new float[iq.Length];
-            iq.CopyTo(_shared);
-            int length = iq.Length;
+            _shared.Push(iq);
             long at = Source.CenterHz;
-            if (extra.Count == 1) extra[0].Process(_shared, length, at);
-            else Parallel.For(0, extra.Count, k => extra[k].Process(_shared, length, at));
+            if (extra.Count == 1) extra[0].Process(_shared, at);
+            else Parallel.For(0, extra.Count, Cores, k => extra[k].Process(_shared, at));
         }
 
         var dm = _demod;
