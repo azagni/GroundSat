@@ -1033,7 +1033,7 @@ public partial class MainWindow : Window
             StartRotator();
             StartCat();
             StartServers();
-            if (_sdr is not null) { StopSdr(); StartSdr(); }   // sorgente, velocità e uscita audio subito
+            RestartSdr();                                         // sorgente, velocità e uscita audio subito
             Map.SetObserver(_set.Qth, QthLabel());
             AddTestSatellite();                                   // il QTH può essere cambiato
             _passesDirty = true;

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.6 — 26/12/2026
+
+- **FINESTRA** a 10 MS/s: copre tutto il segmento **435–438 MHz**, qualunque sia il satellite scelto. L'SDR si sintonizza
+  poco sopra 438 MHz, così la riga fissa al centro della sua banda resta fuori.
+- **FINESTRA**: i *Campioni I/Q* dell'SDR si scelgono anche nel suo pannello, con effetto immediato. Un passaggio automatico in
+  corso si salva fino a quel punto e poi riprende.
+
 ## 0.9.5 — 26/12/2026
 
 - **FINESTRA** più larga, sulla base di misure su un Airspy R2: **1,8 MHz** a 2,5 MS/s (prima 1,35), con circa 1 dB di SNR in meno

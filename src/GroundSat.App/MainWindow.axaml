@@ -668,9 +668,13 @@
                     <StackPanel Width="340" Spacing="8">
                       <TextBlock Classes="title" Text="FINESTRA FISSA: BORDO INFERIORE" />
                       <ScrollViewer MaxHeight="340"><StackPanel x:Name="AutoWindowRows" Spacing="2" /></ScrollViewer>
+                      <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Classes="label" Text="Campioni I/Q dell'SDR" VerticalAlignment="Center" />
+                        <StackPanel x:Name="AutoRatePills" Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="0,0,14,0" />
+                      </Grid>
                       <TextBlock x:Name="AutoWindowText" FontSize="12" FontFeatures="+tnum" Foreground="{StaticResource GsText}" TextWrapping="Wrap" />
                       <TextBlock Classes="label" TextWrapping="Wrap"
-                                 Text="In verde chi si riceve, tutti insieme e senza risintonizzare. La larghezza dipende dai campioni I/Q dell'SDR. Scegliendo un satellite A TURNO si spegne." />
+                                 Text="In verde chi si riceve, tutti insieme e senza risintonizzare. A 10 MS/s l'SDR copre tutti i 435–438 MHz, con più carico per il PC. Scegliendo un satellite A TURNO si spegne." />
                     </StackPanel>
                   </Flyout>
                 </Button.Flyout>

@@ -442,6 +442,17 @@ public partial class MainWindow
         StatusText.Text = "SDR: " + _sdrInfo + (_audio is { } ao ? " · audio su " + ao.DeviceName : audioErr);
     }
 
+    /// <summary>Nuova sorgente o velocità: subito. Un passaggio automatico in corso si salva fin qui e poi riprende.</summary>
+    private void RestartSdr()
+    {
+        _autoDirty = true;
+        if (_sdr is null) return;
+        bool auto = _auto is not null;
+        StopSdr();
+        StartSdr();
+        if (auto) _autoDone.Clear();
+    }
+
     private void StopSdr()
     {
         EndAuto("SDR fermo", sdrStopping: true);

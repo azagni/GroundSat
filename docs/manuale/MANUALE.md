@@ -8,7 +8,7 @@
 
 <p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e decodifica dei pacchetti in un'unica finestra</p>
 
-<p class="cop-ver">Versione 0.9.5 · dicembre 2026</p>
+<p class="cop-ver">Versione 0.9.6 · dicembre 2026</p>
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
@@ -734,22 +734,24 @@ satellite che trasmette di rado può restare muto proprio nei suoi turni: se int
 ![Waterfall di un passaggio a turno](img/passaggio-turni.png)
 
 **Finestra fissa.** Con **A TURNO** spento l'SDR non si sposta mai: la finestra parte dal satellite scelto in **FINESTRA**, con il
-margine per il suo Doppler, e sale fin dove l'SDR riceve bene. Chi ci sta si riceve **per tutto il passaggio**, insieme agli altri,
+margine per il suo Doppler, e sale fin dove l'SDR riceve bene; con un SDR abbastanza veloce è tutto il segmento 435–438 MHz. Chi ci sta si riceve **per tutto il passaggio**, insieme agli altri,
 fino a 6 per volta; chi è fuori non entra in coda.
 
 ![Scelta della finestra fissa](img/auto-finestra.png)
 
 Nell'elenco, in ordine di frequenza, è **verde** chi si riceve; sotto ci sono i limiti e la sintonia dell'SDR. La larghezza
-dipende dai *Campioni I/Q* (*Impostazioni › SDR*). Con un Airspy R2:
+dipende dai *Campioni I/Q*, che si scelgono qui sotto l'elenco, con effetto immediato, o in *Impostazioni › SDR* (poi **Salva**).
+Un passaggio in corso si salva fino a quel punto e poi riprende. Con un Airspy R2:
 
 | Campioni I/Q | Finestra | Note |
 |---|---|---|
 | 2,5 MS/s | 1,8 MHz | verso i bordi il filtro del tuner attenua e la cascata si scurisce, ma si perde al più circa 1 dB di SNR |
-| 10 MS/s | da 2 MHz in su | arriva fino all'ultimo preferito, con sensibilità uniforme. Su un i7-4770 circa 1,2 core con 6 satelliti insieme |
+| 10 MS/s | 435–438 MHz | tutto il segmento, qualunque sia il satellite scelto (se è in un'altra banda: 3 MHz da lui in su). Su un i7-4770 circa 1,2 core con 6 satelliti insieme |
 
-La sintonia dell'SDR sta lontana dai preferiti, perché al centro c'è una riga fissa: a 2,5 MS/s, se serve, la finestra scende al
-più di 100 kHz. Con le altre velocità (Airspy Mini) la finestra è solo la banda piatta, 0,54 volte la velocità. Cambiando finestra durante un ascolto, la nuova vale subito solo se
-contiene i passaggi già cominciati.
+La sintonia dell'SDR sta lontana dai preferiti, perché al centro c'è una riga fissa: a 10 MS/s cade a 438,115 MHz, fuori dalla
+finestra; a 2,5 MS/s, se serve, la finestra scende al più di 100 kHz. Con un Airspy Mini, non misurato, si usa solo la parte
+centrale della banda: 1,6 MHz a 3 MS/s, 435–438 MHz a 6 MS/s. Cambiando finestra durante un ascolto, la nuova vale subito solo
+se contiene i passaggi già cominciati.
 
 ![La finestra intera nella cascata](img/auto-finestra-cascata.png)
 
@@ -1165,7 +1167,7 @@ Vedi §15.
 | Campo | Significato |
 |---|---|
 | Sorgente | Airspy R2 / Mini oppure Simulazione |
-| Campioni I/Q | R2: 2,5 o 10 MS/s; Mini: 3 o 6 MS/s. Per un satellite basta la più bassa; 10 allarga la FINESTRA della scheda Auto |
+| Campioni I/Q | R2: 2,5 o 10 MS/s; Mini: 3 o 6 MS/s. Per un satellite basta la più bassa; con 10 la FINESTRA della scheda Auto copre 435–438 MHz |
 | Preset di guadagno | *Linearity* con segnali forti vicini, *Sensitivity* per il minimo rumore |
 | Bias-tee | 4,5 V sul connettore d'antenna, solo per alimentare un LNA |
 | Uscita audio | scheda su cui suona l'audio demodulato e il segnale di AOS |

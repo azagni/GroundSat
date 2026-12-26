@@ -59,10 +59,8 @@ public static class ListenWindow
 /// <param name="CentreHz">Sintonia dell'SDR, non per forza a metà.</param>
 public sealed record FixedWindow(long CentreHz, double LowHz, double HighHz)
 {
-    /// <summary>Con un SDR più veloce la finestra non cresce oltre questa larghezza, se più in su non c'è un satellite da ascoltare.</summary>
-    public const double WideHz = 2e6;
-    /// <summary>Spazio lasciato sopra l'ultimo satellite.</summary>
-    private const double HeadHz = 25_000;
+    /// <summary>Segmento satellitare UHF: se l'SDR lo copre, la finestra è questo, con 15 kHz in più ai lati per il Doppler.</summary>
+    private const double SegmentLowHz = 435e6, SegmentHighHz = 438e6, SegmentMarginHz = 15_000;
     private const int StepHz = 5_000, MaxShiftHz = 100_000;
 
     /// <summary>
@@ -91,30 +89,25 @@ public sealed record FixedWindow(long CentreHz, double LowHz, double HighHz)
     {
         var (below, above) = Usable(sampleRate);
         double low = Math.Floor((lowHz - Margin(lowHz)) / 10) * 10, reach = (below + above) * sampleRate;
+        double wide = SegmentHighHz - SegmentLowHz + 2 * SegmentMarginHz;
+        if (reach >= wide)
+        {
+            if (lowHz is >= SegmentLowHz and <= SegmentHighHz) low = SegmentLowHz - SegmentMarginHz;
+            double high = low + wide, first = high - above * sampleRate, last = low + below * sampleRate;
+            // il centro va fuori dalla finestra, dove la riga in continua non copre nessuno; se non si può, dove ne copre di meno
+            if (high + MaxShiftHz <= last) return new((long)high + MaxShiftHz, low, high);
+            return Enumerable.Range(0, (int)((last - first) / StepHz) + 1).Select(k => new FixedWindow((long)first + k * StepHz, low, high))
+                .OrderByDescending(w => w.Hears(lowHz)).ThenByDescending(w => others.Count(o => o.Any(w.Hears)))
+                .ThenBy(w => Math.Abs(w.CentreHz - w.MiddleHz)).First();
+        }
+        // tutta la banda utile: per togliere un satellite dalla riga in continua si può solo scendere un po'
         var windows = new List<FixedWindow>();
-        if (reach <= WideHz)
+        for (int shift = 0; shift <= MaxShiftHz; shift += StepHz)
         {
-            // tutta la banda utile: per togliere un satellite dalla riga in continua si può solo scendere un po'
-            for (int shift = 0; shift <= MaxShiftHz; shift += StepHz)
-            {
-                long c = (long)Math.Floor((low - shift + below * sampleRate) / 10) * 10;
-                windows.Add(new(c, c - below * sampleRate, c + above * sampleRate));
-            }
+            long c = (long)Math.Floor((low - shift + below * sampleRate) / 10) * 10;
+            windows.Add(new(c, c - below * sampleRate, c + above * sampleRate));
         }
-        else
-        {
-            // l'SDR riceve ben più della finestra: il centro va dove non c'è nessuno, vicino alla metà
-            double last = others.SelectMany(o => o).Where(hz => hz >= lowHz && hz + Margin(hz) + HeadHz <= low + reach).DefaultIfEmpty(lowHz).Max();
-            double high = Math.Max(low + WideHz, last + Margin(last) + HeadHz);
-            for (int k = 0; k <= 200; k++)
-            {
-                long c = (long)Math.Round((low + high) / 2 / StepHz + (k % 2 == 0 ? k / 2 : -(k + 1) / 2)) * StepHz;
-                if (c - below * sampleRate <= low && c + above * sampleRate >= high) windows.Add(new(c, low, high));
-            }
-        }
-        double Clear(FixedWindow w) => Math.Min(MaxShiftHz, others.SelectMany(o => o).Append(lowHz).Min(hz => Math.Abs(hz - w.CentreHz)));
-        var ranked = windows.Where(w => w.Hears(lowHz)).OrderByDescending(w => others.Count(o => o.Any(w.Hears)));
-        return (reach <= WideHz ? ranked : ranked.ThenByDescending(Clear)).FirstOrDefault() ?? windows[0];
+        return windows.Where(w => w.Hears(lowHz)).OrderByDescending(w => others.Count(o => o.Any(w.Hears))).FirstOrDefault() ?? windows[0];
     }
 }
 

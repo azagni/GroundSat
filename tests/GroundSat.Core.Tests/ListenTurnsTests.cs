@@ -135,8 +135,14 @@ public class ListenTurnsTests(ITestOutputHelper log)
         Assert.Equal(1.8e6, w.WidthHz, 1.0);
         // a 10 MS/s ci stanno tutti quelli più in alto
         var wide = FixedWindow.From(435.605e6, others, 10e6);
-        Assert.Equal(9, others.Count(o => o.Any(wide.Hears)));
-        Assert.InRange(wide.WidthHz, 2.0e6, 2.4e6);                   // fino all'ultimo satellite, non tutti i 9 MHz
+        Assert.Equal(10, others.Count(o => o.Any(wide.Hears)));
+        Assert.Equal((434.985e6, 438.015e6), (wide.LowHz, wide.HighHz));   // tutto il segmento, qualunque sia il satellite scelto
+        Assert.True(wide.CentreHz > wide.HighHz && wide.CentreHz - wide.LowHz <= 4.5e6);
+        Assert.True(wide.Hears(435.0e6) && wide.Hears(438.0e6) && !wide.Hears(438.1e6));
+        Assert.Equal(145.9e6, FixedWindow.From(145.9e6, [], 10e6).LowHz, 10_000.0);     // fuori dal segmento: dal satellite in su
+        var six = FixedWindow.From(435.605e6, others, 6e6);             // Mini: il centro resta dentro, ma non su un satellite
+        Assert.Equal(wide.WidthHz, six.WidthHz, 1.0);
+        Assert.All(others, o => Assert.Contains(o, six.Hears));
         Assert.True(others.SelectMany(o => o).Min(hz => Math.Abs(hz - wide.CentreHz)) >= 99_000);
         // da TIGRISAT: tutta la banda, con ogni preferito
         Assert.All(others, o => Assert.Contains(o, FixedWindow.From(435.0e6, others, 10e6).Hears));

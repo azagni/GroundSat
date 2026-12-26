@@ -320,7 +320,7 @@
 
               <TextBlock Grid.Row="1" Classes="label" Text="Campioni I/Q" />
               <ComboBox Grid.Row="1" Grid.Column="1" x:Name="SdrRateBox" HorizontalAlignment="Stretch" VerticalAlignment="Center"
-                        ToolTip.Tip="R2: 2,5 o 10 MS/s; Mini: 3 o 6 MS/s. Per un satellite basta la più bassa; 10 allarga la FINESTRA della scheda Auto">
+                        ToolTip.Tip="R2: 2,5 o 10 MS/s; Mini: 3 o 6 MS/s. Per un satellite basta la più bassa; con 10 la FINESTRA della scheda Auto copre 435–438 MHz">
                 <ComboBoxItem Content="2,5 MS/s" Tag="2500000" />
                 <ComboBoxItem Content="3 MS/s" Tag="3000000" />
                 <ComboBoxItem Content="6 MS/s" Tag="6000000" />

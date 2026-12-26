@@ -629,6 +629,7 @@ public partial class MainWindow
             if (inside) heard++;
             AddRow(id, name, skipped ? "escluso" : (tx.DownlinkHz!.Value / 1e6).ToString("0.000", It) + " " + tx.Mode, inside ? Palette.Green : Palette.Dim);
         }
+        ShowRates();
         AutoWindowText.Text = w is null ? "Un solo passaggio per volta."
             : $"{(w.LowHz / 1e6).ToString("0.000", It)}–{(w.HighHz / 1e6).ToString("0.000", It)} MHz, SDR a {(w.CentreHz / 1e6).ToString("0.000", It)}: "
               + $"{heard} preferiti su {sats.Count}" + (_set.AutoTurns ? ". Non in uso: A TURNO è acceso" : "");
@@ -656,6 +657,32 @@ public partial class MainWindow
                 OnAutoWindowOpened(null, EventArgs.Empty);
             };
             AutoWindowRows.Children.Add(row);
+        }
+    }
+
+    /// <summary>Le velocità dell'SDR, da cambiare senza passare dalle Impostazioni.</summary>
+    private void ShowRates()
+    {
+        AutoRatePills.Children.Clear();
+        IReadOnlyList<int> rates = _sdr?.Source is AirspySource a ? a.SampleRates.Select(x => (int)x).ToList()
+            : _set.SdrSampleRate is 3_000_000 or 6_000_000 ? [3_000_000, 6_000_000] : [2_500_000, 10_000_000];
+        foreach (int rate in rates)
+        {
+            var b = new Button { Content = Rate(rate), MinWidth = 72, HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Center };
+            b.Classes.Add("pill");
+            b.Classes.Add("small");
+            b.Classes.Set("on", rate == (int)AutoRate);
+            b.Click += (_, _) =>
+            {
+                if (rate == (int)AutoRate) return;
+                if (_sdr is not null && _auto is null && AutoBusy() is { } why) { StatusText.Text = "Campioni I/Q non cambiati: " + why; return; }
+                _set.SdrSampleRate = rate;
+                if (_set.Save() is string err) StatusText.Text = "Impostazioni non salvate: " + err;
+                RestartSdr();
+                Tick();
+                OnAutoWindowOpened(null, EventArgs.Empty);
+            };
+            AutoRatePills.Children.Add(b);
         }
     }
 
