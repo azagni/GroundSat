@@ -8,7 +8,7 @@
 
 <p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e decodifica dei pacchetti in un'unica finestra</p>
 
-<p class="cop-ver">Versione 0.9.4 · dicembre 2026</p>
+<p class="cop-ver">Versione 0.9.5 · dicembre 2026</p>
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
@@ -472,7 +472,7 @@ hardware).
 | 1 | Frequenza | frequenza del cursore in kHz (verde con il satellite in vista); passandoci sopra Doppler, trasmettitore, modo e dettagli della sorgente |
 | 2 | **Modo** | *Auto* usa il modo del trasmettitore SatNOGS; una scelta a mano (USB, LSB, CW, FM) vale per quel trasmettitore e si ricorda |
 | 3 | **DOPPLER** | acceso: il cursore segue il Doppler e il segnale resta sotto il cursore; spento: il cursore resta sulla nominale e la traccia scorre. Si ricorda per trasmettitore |
-| 4 | **Span** | larghezza della cascata: 3, 6, 12, 24, 40, 100, 250, 500 kHz, 1 MHz o tutta la banda |
+| 4 | **Span** | larghezza della cascata: 3, 6, 12, 24, 40, 100, 250, 500 kHz, 1, 2, 3 MHz (se la sorgente ci arriva) o tutta la banda |
 | 5 | **RF** | guadagno della sorgente, passi 0–21 del preset scelto |
 | 6 | **AF** | volume dell'audio demodulato, 0…100 (a zero: muto) |
 | 7 | **Gain** | contrasto dei colori della cascata, da ×1 (60 dB dal rumore al colore pieno) a ×5 (12 dB): a destra i segnali deboli spiccano. Agisce solo sui colori: il guadagno del ricevitore è RF |
@@ -734,21 +734,28 @@ satellite che trasmette di rado può restare muto proprio nei suoi turni: se int
 ![Waterfall di un passaggio a turno](img/passaggio-turni.png)
 
 **Finestra fissa.** Con **A TURNO** spento l'SDR non si sposta mai: la finestra parte dal satellite scelto in **FINESTRA**, con il
-margine per il suo Doppler, e sale fin dove l'SDR è piatto. Chi ci sta si riceve **per tutto il passaggio**, insieme agli altri,
+margine per il suo Doppler, e sale fin dove l'SDR riceve bene. Chi ci sta si riceve **per tutto il passaggio**, insieme agli altri,
 fino a 6 per volta; chi è fuori non entra in coda.
 
 ![Scelta della finestra fissa](img/auto-finestra.png)
 
 Nell'elenco, in ordine di frequenza, è **verde** chi si riceve; sotto ci sono i limiti e la sintonia dell'SDR. La larghezza
-dipende dai *Campioni I/Q* (*Impostazioni › SDR*): 1,35 MHz a 2,5 MS/s, 5,4 MHz a 10 MS/s, che copre tutti i 435–438 MHz ma con
-più carico per il PC (la banda piatta è misurata a 2,5 MS/s; a 10 è una stima). Se un satellite cadrebbe sulla riga al
-centro, la finestra scende di quanto basta, al più 100 kHz. Cambiando finestra durante un ascolto, la nuova vale subito solo se
+dipende dai *Campioni I/Q* (*Impostazioni › SDR*). Con un Airspy R2:
+
+| Campioni I/Q | Finestra | Note |
+|---|---|---|
+| 2,5 MS/s | 1,8 MHz | verso i bordi il filtro del tuner attenua e la cascata si scurisce, ma si perde al più circa 1 dB di SNR |
+| 10 MS/s | da 2 MHz in su | arriva fino all'ultimo preferito, con sensibilità uniforme. Su un i7-4770 circa 1,2 core con 6 satelliti insieme |
+
+La sintonia dell'SDR sta lontana dai preferiti, perché al centro c'è una riga fissa: a 2,5 MS/s, se serve, la finestra scende al
+più di 100 kHz. Con le altre velocità (Airspy Mini) la finestra è solo la banda piatta, 0,54 volte la velocità. Cambiando finestra durante un ascolto, la nuova vale subito solo se
 contiene i passaggi già cominciati.
 
 ![La finestra intera nella cascata](img/auto-finestra-cascata.png)
 
-Con lo **Span** da 500 kHz in su la cascata mostra la finestra intera, con un triangolo **verde** su ogni satellite in ascolto;
-più stretto, ingrandisce il satellite ascoltato più alto. Con AUTO acceso l'SDR resta sulla finestra **anche nell'attesa**: un
+Con lo **Span** al massimo la cascata mostra la finestra intera, con un triangolo **verde** su ogni satellite in ascolto. Più
+stretto, ingrandisce il satellite ascoltato più alto o, nell'attesa, la frequenza del prossimo in coda. Trascinando la scala delle
+frequenze la vista si sposta dentro la finestra, mentre l'SDR resta fermo; al passaggio successivo torna da sola. Con AUTO acceso l'SDR resta sulla finestra **anche nell'attesa**: un
 satellite selezionato che ne è fuori non si ascolta, e al posto della frequenza si legge «finestra Auto». Per usare l'SDR
 altrove: AUTO spento, o TERRA.
 
@@ -1158,7 +1165,7 @@ Vedi §15.
 | Campo | Significato |
 |---|---|
 | Sorgente | Airspy R2 / Mini oppure Simulazione |
-| Campioni I/Q | R2: 2,5 o 10 MS/s; Mini: 3 o 6 MS/s. Per i satelliti basta la più bassa |
+| Campioni I/Q | R2: 2,5 o 10 MS/s; Mini: 3 o 6 MS/s. Per un satellite basta la più bassa; 10 allarga la FINESTRA della scheda Auto |
 | Preset di guadagno | *Linearity* con segnali forti vicini, *Sensitivity* per il minimo rumore |
 | Bias-tee | 4,5 V sul connettore d'antenna, solo per alimentare un LNA |
 | Uscita audio | scheda su cui suona l'audio demodulato e il segnale di AOS |

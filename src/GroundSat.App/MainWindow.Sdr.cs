@@ -43,12 +43,26 @@ public partial class MainWindow
     private bool _spanShort;
     private void ShowSpan()
     {
-        string s = SpanLabel(_windowShown is { } w ? w.HighHz - w.LowHz : SdrSpans[Math.Clamp(_set.SdrSpanIndex, 0, SdrSpans.Length - 1)], _sdr?.Source.SampleRate ?? _set.SdrSampleRate);
+        string s = SpanLabel(_windowShown is { } w ? w.WidthHz : SpanNow(), _sdr?.Source.SampleRate ?? _set.SdrSampleRate);
         SdrSpanText.Text = _spanShort ? s.Replace(" kHz", "k").Replace(" MHz", "M") : s;
     }
 
     /// <summary>Ampiezze dello slider (Hz); 0 = tutta la banda della sorgente.</summary>
-    private static readonly double[] SdrSpans = [3e3, 6e3, 12e3, 24e3, 40e3, 100e3, 250e3, 500e3, 1e6, 0];
+    private static readonly double[] SdrSpans = [3e3, 6e3, 12e3, 24e3, 40e3, 100e3, 250e3, 500e3, 1e6, 2e6, 3e6, 0];
+
+    /// <summary>Lo slider finisce su «tutta la banda»: le ampiezze che la sorgente non copre non ci sono.</summary>
+    private void FitSpans()
+    {
+        double fs = _sdr?.Source.SampleRate ?? _set.SdrSampleRate;
+        bool was = _sdrUpdating;
+        _sdrUpdating = true;                                    // la scelta salvata non cambia
+        SdrSpanSlider.Maximum = SdrSpans.Count(s => s > 0 && s < fs);
+        SdrSpanSlider.Value = Math.Clamp(_set.SdrSpanIndex, 0, SdrSpanSlider.Maximum);
+        _sdrUpdating = was;
+    }
+
+    private double SpanNow() => SdrSpans[Math.Clamp(_set.SdrSpanIndex, 0, SdrSpans.Length - 1)] is var s && s < (_sdr?.Source.SampleRate ?? _set.SdrSampleRate) ? s : 0;
+
     private const double ZoomMaxSpan = 40e3;
 
     /// <summary>Istantanea per il thread dei campioni: dove ritagliare.</summary>
@@ -116,8 +130,7 @@ public partial class MainWindow
     {
         SdrHeader.SizeChanged += (_, e) => CompactSdrHeader(e.NewSize.Width);
         _sdrUpdating = true;
-        SdrSpanSlider.Maximum = SdrSpans.Length - 1;
-        SdrSpanSlider.Value = Math.Clamp(_set.SdrSpanIndex, 0, SdrSpans.Length - 1);
+        FitSpans();
         SdrGainSlider.Value = Math.Clamp(_set.SdrGain, 0, 21);
         SdrGainText.Text = _set.SdrGain.ToString(It);
         SdrVolumeSlider.Value = Math.Clamp(_set.SdrVolume, 0, 100);
@@ -420,6 +433,7 @@ public partial class MainWindow
         }
         _sdrTimer ??= new DispatcherTimer(TimeSpan.FromMilliseconds(50), DispatcherPriority.Background, (_, _) => SdrFollow());
         _sdrTimer.Start();
+        FitSpans();
         SdrStartButton.Content = "STOP";
         SdrStartButton.Classes.Add("stop");
         ShowSpan();
@@ -472,7 +486,14 @@ public partial class MainWindow
 
     private void SdrPan(double centerHz, bool done)
     {
-        if (AutoHolds() || _windowShown is not null || _sdr is not { } rx || SdrTargetNow() is not { } t) return;
+        if (HeldWindow() is { } held)
+        {
+            // l'SDR non si muove: si sposta solo la vista, dentro la finestra
+            if (_windowShown is null) _windowPan = held.ViewCentre(centerHz, Waterfall.SpanHz);
+            SdrFollow();
+            return;
+        }
+        if (AutoHolds() || _sdr is not { } rx || SdrTargetNow() is not { } t) return;
         double fs = rx.Source.SampleRate, shown = Waterfall.SpanHz;
         if (_set.SdrTerra)
         {
@@ -529,10 +550,11 @@ public partial class MainWindow
 
     // ---- finestra fissa dell'ascolto automatico
 
-    /// <summary>Da questa ampiezza in su la cascata mostra la finestra fissa intera; sotto, il satellite ascoltato.</summary>
-    private const double WindowSpanHz = 500e3;
-    /// <summary>La finestra fissa mostrata intera nella cascata; null = riquadro normale.</summary>
+    /// <summary>La finestra fissa mostrata intera nella cascata (Span al massimo); null = riquadro largo quanto lo Span.</summary>
     private FixedWindow? _windowShown;
+    /// <summary>Vista trascinata dentro la finestra, e il satellite per cui vale: al successivo si torna in automatico.</summary>
+    private double? _windowPan;
+    private double _windowPanFor = double.NaN;
 
     /// <summary>
     /// La finestra su cui l'SDR sta fermo: durante i passaggi automatici, e con AUTO acceso anche nell'attesa, a meno che
@@ -547,13 +569,13 @@ public partial class MainWindow
         if (_sdr is not { } rx) return;
         var t = SdrTargetNow();
         double fs = rx.Source.SampleRate;
-        double span = SdrSpans[Math.Clamp(_set.SdrSpanIndex, 0, SdrSpans.Length - 1)];
+        double span = SpanNow();
 
         var held = HeldWindow();
         // nell'attesa si ascolta il satellite selezionato solo se cade nella finestra
         bool outside = held is not null && _auto is null && t is not null && !held.Hears(t.RxHz);
         if (outside) t = null;
-        var window = held is not null && (span <= 0 || span >= WindowSpanHz || t is null) ? held : null;
+        var window = held is not null && (span <= 0 || span >= held.WidthHz) ? held : null;
         if (window != _windowShown)
         {
             _windowShown = window;
@@ -562,7 +584,7 @@ public partial class MainWindow
         }
 
         bool full = window is null && (span <= 0 || span >= fs);
-        double shown = window is not null ? window.HighHz - window.LowHz : full ? fs : span;
+        double shown = window is not null ? window.WidthHz : full ? fs : span;
         bool panned = _auto is null && held is null && PanHolds(t, shown);
 
         try
@@ -627,8 +649,13 @@ public partial class MainWindow
         }
 
         long center = rx.Source.CenterHz;
-        bool zoom = window is null && !full && span <= ZoomMaxSpan && t is not null;
-        double frame = window is not null ? window.CentreHz : panned ? _sdrFrame : full || t is null ? center : Frame(t, shown);
+        bool zoom = window is null && !full && span <= ZoomMaxSpan && (t is not null || held is not null);
+        // nell'attesa la vista sta sul prossimo passaggio: quando comincia è già al suo posto
+        double about = held is null ? double.NaN
+            : t?.NominalHz ?? _autoQueue.FirstOrDefault(p => !AutoSkipped(p))?.Tx.DownlinkHz ?? held.CentreHz;
+        if (window is not null || held is null || about != _windowPanFor) (_windowPan, _windowPanFor) = (null, about);
+        double frame = window is not null ? window.MiddleHz
+            : held is not null ? held.ViewCentre(_windowPan ?? (t is null ? about : Frame(t, shown)), shown) : panned ? _sdrFrame : full || t is null ? center : Frame(t, shown);
         if (zoom) rx.ZoomOffsetHz = frame - center;
         // risoluzione: circa 1024 righe FFT sull'ampiezza mostrata (almeno una per pixel). Zoom fino a
         // 8192 punti (5,9 Hz, finestra 170 ms sovrapposta); spettro largo fino a 65536 solo quando si vede
@@ -659,7 +686,7 @@ public partial class MainWindow
         (Waterfall.FlatCenterHz, Waterfall.FlatHz) = (center, ViewPan.Flat * fs);
         Waterfall.RelativeScale = false;
         // finestra intera: un triangolo verde per ogni satellite in ascolto (in Multi RX ci pensa la sua scheda)
-        if (!_multi) Waterfall.SetInView(window is null ? [] : _autoRuns.Select(r => r.Channel).OfType<PassChannel>().Select(c => center + c.OffsetHz).ToList());
+        if (!_multi) Waterfall.SetInView(held is null ? [] : _autoRuns.Select(r => r.Channel).OfType<PassChannel>().Select(c => center + c.OffsetHz).ToList());
         if (t is not null)
         {
             double dop = t.RxHz - t.NominalHz;

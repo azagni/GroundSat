@@ -13,6 +13,29 @@ namespace GroundSat.Core.Tests;
 
 public class NetTests
 {
+    private sealed class Echo(int port) : GroundSat.Core.Net.LineServer(port, true)
+    {
+        public override string? Handle(string line, out bool close) { close = false; return line + "\n"; }
+    }
+
+    /// <summary>Fermato mentre il suo thread sta per mettersi in ascolto: un'eccezione lì chiuderebbe il programma.</summary>
+    [Fact]
+    public void Server_StoppedAtOnce_DoesNotThrowInItsThread()
+    {
+        // più server che core: il thread viene sospeso proprio fra il controllo e l'ascolto
+        var all = Enumerable.Range(0, 4 * Environment.ProcessorCount).Select(k => new Thread(() =>
+        {
+            for (int i = 0; i < 250; i++)
+            {
+                var s = new Echo(0);
+                Thread.SpinWait((i * 7 + k) % 60 * 50);
+                s.Dispose();
+            }
+        })).ToList();
+        all.ForEach(t => t.Start());
+        all.ForEach(t => t.Join());
+    }
+
     private sealed class FakeRig : IRigEndpoint
     {
         public RigSnapshot? Snapshot { get; set; } = new(435_901_230, 145_898_770, "USB", 2400);

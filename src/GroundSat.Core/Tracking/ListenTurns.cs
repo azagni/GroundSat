@@ -53,30 +53,68 @@ public static class ListenWindow
 
 /// <summary>
 /// Finestra dell'SDR che non si sposta mai: il satellite scelto sta al bordo inferiore, e si riceve chi sta più in alto fin dove
-/// arriva la banda piatta. Il margine ai bordi è più stretto che in <see cref="ListenWindow"/>: il Doppler e un canale SSB. Un 9k6
-/// all'estremo arriva a 0,68 MHz dal centro (a 2,5 MS/s), e il filtro del tuner taglia da 0,7.
+/// l'SDR arriva. È più larga di <see cref="ListenWindow"/>: verso il bordo il filtro del tuner attenua insieme il satellite e il
+/// rumore, e finché il rumore resta sopra il fondo dell'ADC si perde poco.
 /// </summary>
-public sealed record FixedWindow(long CentreHz, double SampleRate)
+/// <param name="CentreHz">Sintonia dell'SDR, non per forza a metà.</param>
+public sealed record FixedWindow(long CentreHz, double LowHz, double HighHz)
 {
-    /// <summary>Quanto si può abbassare la finestra per togliere un satellite dalla riga in continua (Hz).</summary>
-    private const int MaxShiftHz = 100_000;
+    /// <summary>Con un SDR più veloce la finestra non cresce oltre questa larghezza, se più in su non c'è un satellite da ascoltare.</summary>
+    public const double WideHz = 2e6;
+    /// <summary>Spazio lasciato sopra l'ultimo satellite.</summary>
+    private const double HeadHz = 25_000;
+    private const int StepHz = 5_000, MaxShiftHz = 100_000;
 
-    private double Reach => ListenWindow.Flat * SampleRate;
+    /// <summary>
+    /// Banda utile sotto e sopra il centro, in frazione della velocità. Misurata il 26/12/2026 su un Airspy R2 a 436 MHz e guadagno 21:
+    /// a 2,5 MS/s da −950 a +850 kHz (all'estremo il rumore cala di 13 dB e il fondo è a −20: 1 dB di SNR); a 10 MS/s piatta entro
+    /// ±4 dB fino a ±4,5 MHz. Alle altre velocità (Mini) non è misurata: solo la banda piatta.
+    /// </summary>
+    public static (double Below, double Above) Usable(double sampleRate) =>
+        sampleRate == 2.5e6 ? (0.38, 0.34) : sampleRate == 10e6 ? (0.45, 0.45) : (ListenWindow.Flat, ListenWindow.Flat);
+
     private static double Margin(double hz) => 3_000 + 2.6e-5 * hz;
 
-    public double LowHz => CentreHz - Reach;
-    public double HighHz => CentreHz + Reach;
+    public double WidthHz => HighHz - LowHz;
+    public double MiddleHz => (LowHz + HighHz) / 2;
 
     public bool Hears(double hz) =>
-        Math.Abs(hz - CentreHz) >= ListenWindow.DcGuardHz && Math.Abs(hz - CentreHz) + Margin(hz) <= Reach;
+        Math.Abs(hz - CentreHz) >= ListenWindow.DcGuardHz && hz - Margin(hz) >= LowHz && hz + Margin(hz) <= HighHz;
+
+    /// <summary>Centro di una vista larga <paramref name="spanHz"/>, il più vicino a quello chiesto, senza uscire dalla finestra.</summary>
+    public double ViewCentre(double wantedHz, double spanHz) =>
+        spanHz >= WidthHz ? MiddleHz : Math.Clamp(wantedHz, LowHz + spanHz / 2, HighHz - spanHz / 2);
 
     /// <param name="lowHz">Frequenza del satellite al bordo inferiore.</param>
     /// <param name="others">Per ogni altro satellite, le frequenze su cui si può ascoltare.</param>
     public static FixedWindow From(double lowHz, IReadOnlyCollection<IReadOnlyList<double>> others, double sampleRate)
     {
-        long top = (long)Math.Floor((lowHz - Margin(lowHz) + ListenWindow.Flat * sampleRate) / 10) * 10;
-        return Enumerable.Range(0, MaxShiftHz / 5000 + 1).Select(i => new FixedWindow(top - 5000L * i, sampleRate))
-            .Where(w => w.Hears(lowHz)).MaxBy(w => others.Count(o => o.Any(w.Hears))) ?? new FixedWindow(top, sampleRate);
+        var (below, above) = Usable(sampleRate);
+        double low = Math.Floor((lowHz - Margin(lowHz)) / 10) * 10, reach = (below + above) * sampleRate;
+        var windows = new List<FixedWindow>();
+        if (reach <= WideHz)
+        {
+            // tutta la banda utile: per togliere un satellite dalla riga in continua si può solo scendere un po'
+            for (int shift = 0; shift <= MaxShiftHz; shift += StepHz)
+            {
+                long c = (long)Math.Floor((low - shift + below * sampleRate) / 10) * 10;
+                windows.Add(new(c, c - below * sampleRate, c + above * sampleRate));
+            }
+        }
+        else
+        {
+            // l'SDR riceve ben più della finestra: il centro va dove non c'è nessuno, vicino alla metà
+            double last = others.SelectMany(o => o).Where(hz => hz >= lowHz && hz + Margin(hz) + HeadHz <= low + reach).DefaultIfEmpty(lowHz).Max();
+            double high = Math.Max(low + WideHz, last + Margin(last) + HeadHz);
+            for (int k = 0; k <= 200; k++)
+            {
+                long c = (long)Math.Round((low + high) / 2 / StepHz + (k % 2 == 0 ? k / 2 : -(k + 1) / 2)) * StepHz;
+                if (c - below * sampleRate <= low && c + above * sampleRate >= high) windows.Add(new(c, low, high));
+            }
+        }
+        double Clear(FixedWindow w) => Math.Min(MaxShiftHz, others.SelectMany(o => o).Append(lowHz).Min(hz => Math.Abs(hz - w.CentreHz)));
+        var ranked = windows.Where(w => w.Hears(lowHz)).OrderByDescending(w => others.Count(o => o.Any(w.Hears)));
+        return (reach <= WideHz ? ranked : ranked.ThenByDescending(Clear)).FirstOrDefault() ?? windows[0];
     }
 }
 

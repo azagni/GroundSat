@@ -132,9 +132,27 @@ public class ListenTurnsTests(ITestOutputHelper log)
         Assert.True(w.Hears(435.605e6));
         Assert.Equal(7, others.Count(o => o.Any(w.Hears)));
         Assert.InRange(435.605e6 - w.LowHz, 14_000, 15_000);          // Doppler e canale, niente di più
-        Assert.Equal(1.35e6, w.HighHz - w.LowHz, 1.0);
+        Assert.Equal(1.8e6, w.WidthHz, 1.0);
         // a 10 MS/s ci stanno tutti quelli più in alto
-        Assert.Equal(9, others.Count(o => o.Any(FixedWindow.From(435.605e6, others, 10e6).Hears)));
+        var wide = FixedWindow.From(435.605e6, others, 10e6);
+        Assert.Equal(9, others.Count(o => o.Any(wide.Hears)));
+        Assert.InRange(wide.WidthHz, 2.0e6, 2.4e6);                   // fino all'ultimo satellite, non tutti i 9 MHz
+        Assert.True(others.SelectMany(o => o).Min(hz => Math.Abs(hz - wide.CentreHz)) >= 99_000);
+        // da TIGRISAT: tutta la banda, con ogni preferito
+        Assert.All(others, o => Assert.Contains(o, FixedWindow.From(435.0e6, others, 10e6).Hears));
+        // velocità non misurata: solo la banda piatta
+        Assert.Equal(1.62e6, FixedWindow.From(435.605e6, others, 3e6).WidthHz, 1.0);
+    }
+
+    [Fact]
+    public void FixedWindow_ViewStaysInside()
+    {
+        var w = FixedWindow.From(435.772e6, [], Fs);
+        Assert.Equal(436.5e6, w.ViewCentre(436.5e6, 250e3));
+        Assert.Equal(w.LowHz + 250e3, w.ViewCentre(435.772e6, 500e3), 1.0);
+        Assert.Equal(w.HighHz - 20e3, w.ViewCentre(439e6, 40e3), 1.0);
+        Assert.Equal(w.MiddleHz, w.ViewCentre(435.772e6, 1.8e6), 1.0);
+        Assert.Equal(w.MiddleHz, w.ViewCentre(435.772e6, 2.5e6), 1.0);
     }
 
     [Fact]

@@ -65,7 +65,7 @@ public abstract class LineServer : IDisposable
             TcpClient c;
             try { c = _listener.AcceptTcpClient(); }
             catch (SocketException) { return; }
-            catch (ObjectDisposedException) { return; }
+            catch (InvalidOperationException) { return; }     // fermato fra il controllo e l'ascolto, o già chiuso
             new Thread(() => Serve(c)) { IsBackground = true, Name = $"GroundSat client {Port}" }.Start();
         }
     }
@@ -90,7 +90,7 @@ public abstract class LineServer : IDisposable
             }
         }
         catch (IOException) { }
-        catch (ObjectDisposedException) { }
+        catch (InvalidOperationException) { }                 // chiuso da noi, o client già scollegato
         finally { Interlocked.Decrement(ref _clients); }
     }
 

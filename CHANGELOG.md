@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.9.5 — 26/12/2026
+
+- **FINESTRA** più larga, sulla base di misure su un Airspy R2: **1,8 MHz** a 2,5 MS/s (prima 1,35), con circa 1 dB di SNR in meno
+  al bordo; a **10 MS/s** almeno 2 MHz, e di più se serve per arrivare all'ultimo preferito, senza perdite ai bordi.
+- Cascata SDR: Span anche da **2** e **3 MHz**; lo slider finisce sempre su tutta la banda della sorgente.
+- **FINESTRA**: lo **Span** agisce sempre. Al massimo si vede la finestra intera; più stretto, la cascata si ingrandisce sul
+  satellite ascoltato o, nell'attesa, sul prossimo in coda. Prima, nell'attesa, restava fissa sulla finestra intera.
+- **FINESTRA**: trascinando la scala delle frequenze si sposta la vista dentro la finestra, anche durante un passaggio
+  automatico; l'SDR resta fermo.
+- Rete: fermando un server rigctld o rotctld, in rari casi il programma poteva chiudersi di colpo.
+
 ## 0.9.4 — 26/12/2026
 
 - **FINESTRA**: la cascata mostra la finestra intera, dal satellite scelto al bordo superiore, con un triangolo verde su ogni
