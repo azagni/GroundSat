@@ -8,7 +8,7 @@
 
 <p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e decodifica dei pacchetti in un'unica finestra</p>
 
-<p class="cop-ver">Versione 0.9.2 · dicembre 2026</p>
+<p class="cop-ver">Versione 0.9.3 · dicembre 2026</p>
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
@@ -710,7 +710,8 @@ l'SDR com'era. Il nome della scheda diventa **rosso** durante l'ascolto.
 | **SATELLITI** | quali preferiti ascoltare, con la frequenza che verrà usata |
 | **BANDE** | bande che la stazione riceve: HF, VHF, UHF, SHF (fino a 1,75 GHz, limite dell'Airspy). Verde se c'è una scelta; nessuna accesa: tutte |
 | **− 20° +** | elevazione che il passaggio deve raggiungere per essere ascoltato |
-| **A TURNO** | i passaggi che si sovrappongono si ascoltano tutti, insieme o un minuto a testa. Spento: solo il più alto |
+| **A TURNO** | i passaggi che si sovrappongono si ascoltano tutti, insieme o un minuto a testa. Spento: vale la FINESTRA |
+| **FINESTRA** | senza turni: il satellite al bordo inferiore di una finestra fissa dell'SDR (di serie RS-44). Verde quando è in uso; *Nessuna*: solo il passaggio più alto |
 | **I/Q** | salva anche il canale fra le Registrazioni, da riascoltare e decodificare (circa 11,5 MB al minuto) |
 | **AUDIO** | salva anche l'audio demodulato, un WAV accanto all'immagine (circa 5,8 MB al minuto) |
 | **CARTELLA** | apre la cartella delle immagini, `Immagini\GroundSat Passaggi` |
@@ -732,8 +733,23 @@ satellite che trasmette di rado può restare muto proprio nei suoi turni: se int
 
 ![Waterfall di un passaggio a turno](img/passaggio-turni.png)
 
+**Finestra fissa.** Con **A TURNO** spento l'SDR non si sposta mai: la finestra parte dal satellite scelto in **FINESTRA**, con il
+margine per il suo Doppler, e sale fin dove l'SDR è piatto. Chi ci sta si riceve **per tutto il passaggio**, insieme agli altri,
+fino a 6 per volta; chi è fuori non entra in coda.
+
+![Scelta della finestra fissa](img/auto-finestra.png)
+
+Nell'elenco, in ordine di frequenza, è **verde** chi si riceve; sotto ci sono i limiti e la sintonia dell'SDR. La larghezza
+dipende dai *Campioni I/Q* (*Impostazioni › SDR*): 1,35 MHz a 2,5 MS/s, 5,4 MHz a 10 MS/s, che copre tutti i 435–438 MHz ma con
+più carico per il PC (la banda piatta è misurata a 2,5 MS/s; a 10 è una stima). Se un satellite cadrebbe sulla riga al
+centro, la finestra scende di quanto basta, al più 100 kHz. Cambiando finestra durante un ascolto, la nuova vale subito solo se
+contiene i passaggi già cominciati.
+
+Conviene la finestra fissa quando i preferiti stanno vicini: nessuna pausa e nessun pacchetto perso nei turni degli altri. Conviene
+A TURNO quando sono sparsi su tutta la banda o su bande diverse.
+
 **Quale frequenza.** Il trasmettitore scelto nel pannello del satellite (§9). Se è un transponder più largo di 30 kHz, che nel
-waterfall non starebbe, si ascolta il suo beacon. Con **BANDE** contano solo i trasmettitori nelle bande accese: se quello
+waterfall non starebbe, si ascolta il suo beacon: in CW se c'è, il più vicino al transponder. Con **BANDE** contano solo i trasmettitori nelle bande accese: se quello
 scelto è in VHF e la stazione riceve solo l'UHF, si ascolta quello in UHF; se non ce n'è, il satellite non entra in coda.
 BANDE vale solo per l'ascolto automatico e non cambia il FILTRA dei Passaggi.
 

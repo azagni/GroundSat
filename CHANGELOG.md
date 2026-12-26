@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.3 — 26/12/2026
+
+- Scheda **Auto**, tasto **FINESTRA**: senza turni l'SDR resta fermo su una finestra che parte dal satellite scelto (di serie
+  RS-44) ed è larga quanto la banda piatta, 1,35 MHz a 2,5 MS/s. Chi ci sta si riceve insieme agli altri, fino a 6 per volta e senza
+  mai risintonizzare; gli altri non entrano in coda. In uso con A TURNO spento, al posto del solo passaggio più alto.
+- Corretto il trasmettitore dei satelliti con un transponder largo: si ascolta il beacon CW più vicino al transponder. Di RS-44
+  si ascoltava Doka-B a 435,215 MHz invece del beacon a 435,605.
+
 ## 0.9.2 — 26/12/2026
 
 - Scheda **Auto**, tasto **A TURNO** (acceso di serie): i passaggi che si sovrappongono si ascoltano tutti. Quelli nella stessa

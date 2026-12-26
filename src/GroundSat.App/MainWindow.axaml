@@ -619,7 +619,7 @@
 
           <!-- Ascolto automatico: coda dei passaggi e immagini salvate -->
           <Grid x:Name="AutoBody" Grid.Row="2" IsVisible="False" RowDefinitions="Auto,8,Auto,2,*" ColumnDefinitions="*,16,*">
-            <Grid Grid.ColumnSpan="3" ColumnDefinitions="Auto,8,Auto,8,Auto,8,86,8,Auto,8,Auto,8,Auto,12,*,12,Auto">
+            <Grid Grid.ColumnSpan="3" ColumnDefinitions="Auto,8,Auto,8,Auto,8,86,8,Auto,8,Auto,8,Auto,8,Auto,12,*,12,Auto">
               <ToggleButton x:Name="AutoToggle" Classes="pill small" Content="AUTO" MinWidth="64" HorizontalContentAlignment="Center"
                             IsCheckedChanged="OnAutoToggle"
                             ToolTip.Tip="Ascolta da solo i passaggi in coda, uno alla volta. Usa solo l'SDR: rotore, CAT e trasmissione non cambiano. Acceso, il PC non va in sospensione" />
@@ -660,15 +660,29 @@
               </Border>
               <ToggleButton x:Name="AutoTurnToggle" Grid.Column="8" Classes="pill small" Content="A TURNO" MinWidth="68" HorizontalContentAlignment="Center"
                             IsCheckedChanged="OnAutoOption"
-                            ToolTip.Tip="Passaggi che si sovrappongono: insieme se stanno nella stessa finestra dell'SDR, altrimenti un minuto a testa. Spento: solo il più alto" />
-              <ToggleButton x:Name="AutoIqToggle" Grid.Column="10" Classes="pill small" Content="I/Q" MinWidth="44" HorizontalContentAlignment="Center"
+                            ToolTip.Tip="Passaggi che si sovrappongono: insieme se stanno nella stessa finestra dell'SDR, altrimenti un minuto a testa. Spento: quelli nella FINESTRA fissa, o solo il più alto se non c'è" />
+              <Button x:Name="AutoWindowButton" Grid.Column="10" Classes="pill small" Content="FINESTRA" MinWidth="76" HorizontalContentAlignment="Center"
+                      ToolTip.Tip="Senza turni: l'SDR resta fermo su una finestra che parte dal satellite scelto. Verde: in uso">
+                <Button.Flyout>
+                  <Flyout Placement="TopEdgeAlignedLeft" FlyoutPresenterClasses="bands" Opened="OnAutoWindowOpened">
+                    <StackPanel Width="340" Spacing="8">
+                      <TextBlock Classes="title" Text="FINESTRA FISSA: BORDO INFERIORE" />
+                      <ScrollViewer MaxHeight="340"><StackPanel x:Name="AutoWindowRows" Spacing="2" /></ScrollViewer>
+                      <TextBlock x:Name="AutoWindowText" FontSize="12" FontFeatures="+tnum" Foreground="{StaticResource GsText}" TextWrapping="Wrap" />
+                      <TextBlock Classes="label" TextWrapping="Wrap"
+                                 Text="In verde chi si riceve, tutti insieme e senza risintonizzare. La larghezza dipende dai campioni I/Q dell'SDR. Scegliendo un satellite A TURNO si spegne." />
+                    </StackPanel>
+                  </Flyout>
+                </Button.Flyout>
+              </Button>
+              <ToggleButton x:Name="AutoIqToggle" Grid.Column="12" Classes="pill small" Content="I/Q" MinWidth="44" HorizontalContentAlignment="Center"
                             IsCheckedChanged="OnAutoOption"
                             ToolTip.Tip="Salva anche il canale I/Q fra le Registrazioni, da riascoltare: circa 11,5 MB al minuto. Vale dal prossimo passaggio" />
-              <ToggleButton x:Name="AutoAudioToggle" Grid.Column="12" Classes="pill small" Content="AUDIO" MinWidth="56" HorizontalContentAlignment="Center"
+              <ToggleButton x:Name="AutoAudioToggle" Grid.Column="14" Classes="pill small" Content="AUDIO" MinWidth="56" HorizontalContentAlignment="Center"
                             IsCheckedChanged="OnAutoOption"
                             ToolTip.Tip="Salva anche l'audio demodulato (WAV accanto all'immagine): circa 5,8 MB al minuto. Vale dal prossimo passaggio" />
-              <TextBlock x:Name="AutoStatus" Grid.Column="14" FontSize="12" FontFeatures="+tnum" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-              <Button Grid.Column="16" Classes="pill small" Content="CARTELLA" MinWidth="80" HorizontalContentAlignment="Center" Click="OnAutoFolder" />
+              <TextBlock x:Name="AutoStatus" Grid.Column="16" FontSize="12" FontFeatures="+tnum" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              <Button Grid.Column="18" Classes="pill small" Content="CARTELLA" MinWidth="80" HorizontalContentAlignment="Center" Click="OnAutoFolder" />
             </Grid>
             <Border Grid.Row="2" Padding="6,0" ClipToBounds="True">
               <DockPanel>

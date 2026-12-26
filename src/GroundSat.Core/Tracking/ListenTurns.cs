@@ -51,6 +51,35 @@ public static class ListenWindow
     internal static double Hz(AutoPass p) => p.Tx.DownlinkHz ?? 0;
 }
 
+/// <summary>
+/// Finestra dell'SDR che non si sposta mai: il satellite scelto sta al bordo inferiore, e si riceve chi sta più in alto fin dove
+/// arriva la banda piatta. Il margine ai bordi è più stretto che in <see cref="ListenWindow"/>: il Doppler e un canale SSB. Un 9k6
+/// all'estremo arriva a 0,68 MHz dal centro (a 2,5 MS/s), e il filtro del tuner taglia da 0,7.
+/// </summary>
+public sealed record FixedWindow(long CentreHz, double SampleRate)
+{
+    /// <summary>Quanto si può abbassare la finestra per togliere un satellite dalla riga in continua (Hz).</summary>
+    private const int MaxShiftHz = 100_000;
+
+    private double Reach => ListenWindow.Flat * SampleRate;
+    private static double Margin(double hz) => 3_000 + 2.6e-5 * hz;
+
+    public double LowHz => CentreHz - Reach;
+    public double HighHz => CentreHz + Reach;
+
+    public bool Hears(double hz) =>
+        Math.Abs(hz - CentreHz) >= ListenWindow.DcGuardHz && Math.Abs(hz - CentreHz) + Margin(hz) <= Reach;
+
+    /// <param name="lowHz">Frequenza del satellite al bordo inferiore.</param>
+    /// <param name="others">Per ogni altro satellite, le frequenze su cui si può ascoltare.</param>
+    public static FixedWindow From(double lowHz, IReadOnlyCollection<IReadOnlyList<double>> others, double sampleRate)
+    {
+        long top = (long)Math.Floor((lowHz - Margin(lowHz) + ListenWindow.Flat * sampleRate) / 10) * 10;
+        return Enumerable.Range(0, MaxShiftHz / 5000 + 1).Select(i => new FixedWindow(top - 5000L * i, sampleRate))
+            .Where(w => w.Hears(lowHz)).MaxBy(w => others.Count(o => o.Any(w.Hears))) ?? new FixedWindow(top, sampleRate);
+    }
+}
+
 /// <summary>Un turno d'ascolto: i passaggi ricevuti insieme e il centro dell'SDR.</summary>
 public sealed record ListenTurn(IReadOnlyList<AutoPass> Passes, long CentreHz, DateTime Start, DateTime End);
 
@@ -69,10 +98,14 @@ public sealed class TurnScheduler(double sampleRate)
 
     public ListenTurn? Current { get; private set; }
 
+    /// <summary>Finestra fissa al posto dei turni: l'SDR non si risintonizza mai.</summary>
+    public FixedWindow? Fixed { get; set; }
+
     /// <param name="live">Passaggi in corso.</param>
     public ListenTurn? Update(IReadOnlyList<AutoPass> live, DateTime t)
     {
         if (live.Count == 0) return Current = null;
+        if (Fixed is { } w) return Set(Hear(live, w.CentreHz, Current?.Passes ?? [], w.Hears), w.CentreHz, t, t + TurnTime);
         if (Current is { } now)
             foreach (var p in now.Passes) _heard[p] = t;
 
@@ -104,10 +137,11 @@ public sealed class TurnScheduler(double sampleRate)
     }
 
     /// <summary>Tutti i passaggi che si sentono da quel centro: prima quelli già scelti, poi i più alti.</summary>
-    private List<AutoPass> Hear(IReadOnlyList<AutoPass> live, long centre, IReadOnlyList<AutoPass> first)
+    private List<AutoPass> Hear(IReadOnlyList<AutoPass> live, long centre, IReadOnlyList<AutoPass> first, Func<double, bool>? hears = null)
     {
+        hears ??= hz => ListenWindow.Fits(centre, hz, sampleRate);
         var got = live.Where(first.Contains).ToList();
-        got.AddRange(live.Where(p => !first.Contains(p) && ListenWindow.Fits(centre, ListenWindow.Hz(p), sampleRate))
+        got.AddRange(live.Where(p => !first.Contains(p) && hears(ListenWindow.Hz(p)))
                          .OrderByDescending(p => p.Pass.MaxElDeg).Take(Math.Max(0, ListenWindow.MaxChannels - got.Count)));
         return live.Where(got.Contains).ToList();
     }

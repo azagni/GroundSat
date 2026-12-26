@@ -123,6 +123,50 @@ public class ListenTurnsTests(ITestOutputHelper log)
         Assert.Equal("a,c,d,e,g", string.Join(",", AutoPlan.BuildShared(all, T0, 20, Fs, [all[1]]).Select(p => p.Tx.Uuid).Order()));
     }
 
+    [Fact]
+    public void FixedWindow_StartsAtTheChosenSatellite()
+    {
+        // i preferiti di I2KBD in 70 cm, con RS-44 (beacon) al bordo inferiore
+        double[][] others = [[435.772e6], [435.795e6], [436.68e6], [436.775e6], [436.785e6], [436.795e6], [436.925e6], [435.0e6], [437.625e6], [435.4e6, 437.55e6, 437.8e6]];
+        var w = FixedWindow.From(435.605e6, others, Fs);
+        Assert.True(w.Hears(435.605e6));
+        Assert.Equal(7, others.Count(o => o.Any(w.Hears)));
+        Assert.InRange(435.605e6 - w.LowHz, 14_000, 15_000);          // Doppler e canale, niente di più
+        Assert.Equal(1.35e6, w.HighHz - w.LowHz, 1.0);
+        // a 10 MS/s ci stanno tutti quelli più in alto
+        Assert.Equal(9, others.Count(o => o.Any(FixedWindow.From(435.605e6, others, 10e6).Hears)));
+    }
+
+    [Fact]
+    public void FixedWindow_MovesDown_ToKeepASatelliteOffTheCentre()
+    {
+        double top = FixedWindow.From(435.605e6, [], Fs).CentreHz;
+        double[][] others = [[top + 10_000]];
+        var w = FixedWindow.From(435.605e6, others, Fs);
+        Assert.True(w.CentreHz < top && w.Hears(top + 10_000) && w.Hears(435.605e6));
+    }
+
+    [Fact]
+    public void FixedWindow_NeverRetunes_AndTakesNoMoreThanSix()
+    {
+        var w = FixedWindow.From(435.605e6, [], Fs);
+        var s = new TurnScheduler(Fs) { Fixed = w };
+        AutoPass[] all = [P("rs44", 435.605, 0, 20, 30), P("lasarsat", 436.925, 5, 15, 80), P("iss", 437.8, 5, 15, 90),
+                          .. Enumerable.Range(0, 6).Select(i => P($"x{i}", 435.7 + i * 0.02, 10, 14, 40 + i))];
+        for (double m = 0; m < 20; m += 0.25)
+        {
+            var t = T0.AddMinutes(m);
+            var turn = s.Update(all.Where(p => p.Pass.Aos <= t && p.Pass.Los > t).ToList(), t)!;
+            Assert.Equal(w.CentreHz, turn.CentreHz);
+            string n = Names(turn.Passes);
+            Assert.Contains("rs44", n);                               // chi è già in ascolto non cede il posto
+            Assert.Equal(m is >= 5 and < 15, n.Contains("lasarsat"));
+            Assert.DoesNotContain("iss", n);
+            Assert.InRange(turn.Passes.Count, 1, ListenWindow.MaxChannels);
+        }
+        Assert.Equal(8, AutoPlan.BuildShared(all, T0, 20, Fs, [], w).Count);
+    }
+
     /// <summary>Due satelliti e un disturbo nella stessa banda: ogni canale ha il suo, al livello giusto.</summary>
     [Fact]
     public void Channels_ReceiveTogether_EachItsOwnSignal()

@@ -57,7 +57,7 @@ public sealed class SavedPassRow(PassRecord r, bool local)
 /// <summary>
 /// Ascolto automatico, come una stazione SatNOGS: i passaggi dei preferiti uno alla volta, corretti per il Doppler, e per
 /// ognuno l'immagine del waterfall. I passaggi che si
-/// sovrappongono si ricevono insieme, se stanno nella stessa finestra dell'SDR, o a turno. Finché dura, l'SDR segue il passaggio e non il satellite selezionato, che resta com'è:
+/// sovrappongono si ricevono insieme, se stanno nella stessa finestra dell'SDR, o a turno; oppure la finestra è fissa. Finché dura, l'SDR segue il passaggio e non il satellite selezionato, che resta com'è:
 /// rotore, CAT e trasmissione non ne sanno niente.
 /// </summary>
 public partial class MainWindow
@@ -113,6 +113,7 @@ public partial class MainWindow
         _autoUpdating = false;
         AutoElText.Text = $"{_set.AutoMinElDeg}°";
         InitAutoBands();
+        ShowWindowButton();
         StayAwake(_set.AutoListen);
         RefreshSaved();
     }
@@ -126,16 +127,18 @@ public partial class MainWindow
         _autoDirty = false;
         _autoPlanning = true;
         _autoKey = (t, _passesVersion);
+        var window = AutoWindow();
+        ShowWindowButton();
         var sats = _set.Favorites.Distinct().Where(id => id != TestSatellite.NoradId && !_set.AutoExcluded.Contains(id))
             .Select(id => _catalog.Find(id)).OfType<TrackedSatellite>()
-            .Select(s => (Sat: s, Tx: AutoTx(s.NoradId))).Where(x => x.Tx is not null).ToList();
-        var (qth, min, top, turns, rate) = (_set.Qth, _set.MinElevationDeg, (double)_set.AutoMinElDeg, _set.AutoTurns, AutoRate);
+            .Select(s => (Sat: s, Tx: AutoTx(s.NoradId, window))).Where(x => x.Tx is not null).ToList();
+        var (qth, min, top, shared, rate) = (_set.Qth, _set.MinElevationDeg, (double)_set.AutoMinElDeg, _set.AutoTurns || window is not null, AutoRate);
         var run = _autoRuns.Select(r => r.Item).ToList();
         Task.Run(() =>
         {
             var all = sats.SelectMany(x =>
                 PassPredictor.Predict(x.Sat, qth, t, TimeSpan.FromHours(24), min).Select(p => new AutoPass(p, x.Tx!))).ToList();
-            return turns ? AutoPlan.BuildShared(all, t, top, rate, run) : AutoPlan.Build(all, t, top, [.. run.Select(r => r.Pass)]);
+            return shared ? AutoPlan.BuildShared(all, t, top, rate, run, window) : AutoPlan.Build(all, t, top, [.. run.Select(r => r.Pass)]);
         })
             .ContinueWith(task =>
             {
@@ -148,18 +151,46 @@ public partial class MainWindow
 
     private double AutoRate => _sdr?.Source.SampleRate ?? Math.Max(2_500_000, _set.SdrSampleRate);
 
-    private Transmitter? AutoTx(int norad) =>
-        AutoPlan.PickTx(_tx.ForSatellite(norad), _set.SelectedTransmitter.GetValueOrDefault(norad), AutoMinHz, AutoMaxHz, _set.AutoBands);
+    /// <param name="window">Con una finestra fissa contano solo i trasmettitori che ci stanno.</param>
+    private Transmitter? AutoTx(int norad, FixedWindow? window = null)
+    {
+        IEnumerable<Transmitter> all = _tx.ForSatellite(norad);
+        if (window is not null && norad == _set.AutoWindowId) return AutoTx(norad);
+        if (window is not null) all = all.Where(x => x.DownlinkHz is double hz && window.Hears(hz));
+        return AutoPlan.PickTx(all, _set.SelectedTransmitter.GetValueOrDefault(norad), AutoMinHz, AutoMaxHz, _set.AutoBands);
+    }
+
+    /// <summary>I preferiti in catalogo, senza il satellite di prova.</summary>
+    private IEnumerable<TrackedSatellite> AutoFavorites() =>
+        _set.Favorites.Distinct().Where(id => id != TestSatellite.NoradId).Select(id => _catalog.Find(id)).OfType<TrackedSatellite>();
+
+    /// <summary>La finestra fissa in uso; null con A TURNO acceso o se non c'è una scelta valida.</summary>
+    private FixedWindow? AutoWindow() => _set.AutoTurns ? null : WindowFrom(_set.AutoWindowId);
+
+    /// <summary>La finestra con quel satellite al bordo inferiore, spostata quanto basta perché nessuno cada sulla riga al centro.</summary>
+    private FixedWindow? WindowFrom(int norad)
+    {
+        var fav = AutoFavorites().Select(s => s.NoradId).ToList();
+        if (!fav.Contains(norad) || AutoTx(norad)?.DownlinkHz is not double low) return null;
+        var mine = DownlinkBand.All.Where(b => _set.AutoBands.Contains(b.Code)).ToList();
+        var others = fav.Where(id => id != norad && !_set.AutoExcluded.Contains(id))
+            .Select(id => (IReadOnlyList<double>)_tx.ForSatellite(id).Where(x => x.IsActive).Select(x => x.DownlinkHz ?? 0)
+                .Where(hz => mine.Count == 0 || mine.Any(b => hz >= b.LowHz && hz <= b.HighHz)).ToList()).ToList();
+        return FixedWindow.From(low, others, AutoRate);
+    }
+
+    private void ShowWindowButton() => AutoWindowButton.Classes.Set("on", AutoWindow() is not null);
 
     private void FillAutoRows()
     {
         _autoRows.Clear();
         var next = _autoQueue.Where(p => !AutoSkipped(p)).ToList();
         var all = _autoRuns.Select(r => r.Item).Concat(next).ToList();
+        bool window = AutoWindow() is not null;
         foreach (var p in all)
         {
             var with = AutoPlan.Together(p, all);
-            string how = with.Count == 0 ? "" : ListenWindow.Groups([.. with, p], AutoRate).Count == 1 ? "insieme" : "a turno";
+            string how = with.Count == 0 ? "" : window || ListenWindow.Groups([.. with, p], AutoRate).Count == 1 ? "insieme" : "a turno";
             var run = _autoRuns.FirstOrDefault(r => r.Item == p);
             _autoRows.Add(new AutoRow(p, _set.UseLocalTime, run is null ? Palette.Text : OnAir(run) ? Palette.Red : AutoRow.Waiting,
                                       how, string.Join(", ", with.Select(w => w.Pass.Satellite.Name))));
@@ -200,7 +231,9 @@ public partial class MainWindow
 
             string wait = "";
             var due = _set.AutoListen ? _autoQueue.Where(p => p.Pass.Aos <= t && !AutoSkipped(p)).ToList() : [];
-            if (!_set.AutoTurns) due = _autoRuns.Count > 0 ? [] : due.Take(1).ToList();
+            var window = AutoWindow();
+            if (window is not null) due = due.Where(p => window.Hears(p.Tx.DownlinkHz ?? 0)).ToList();
+            else if (!_set.AutoTurns) due = _autoRuns.Count > 0 ? [] : due.Take(1).ToList();
             if (due.Count > 0 && _auto is null)
             {
                 if (AutoBusy() is { } why) wait = why;
@@ -209,6 +242,8 @@ public partial class MainWindow
             }
             if (_auto is { } session)
             {
+                // cambiata a metà ascolto: subito, a meno che non tagli fuori un passaggio già cominciato
+                if (session.Turns.Fixed != window && (window is null || _autoRuns.All(r => window.Hears(r.Tx.DownlinkHz ?? 0)))) session.Turns.Fixed = window;
                 foreach (var p in due) AddRun(p, t);
                 session.Turn = session.Turns.Update(_autoRuns.Select(r => r.Item).ToList(), t);
                 ShowRun();
@@ -484,7 +519,7 @@ public partial class MainWindow
         if (!AutoBody.IsVisible) return;
         static string Mmss(TimeSpan d) => d.TotalHours >= 1 ? $"{(int)d.TotalHours} h {d.Minutes:00} m" : $"{(int)d.TotalMinutes}:{d.Seconds:00}";
         (string text, IBrush brush) = _autoRun is { } a
-            ? ((_autoRuns.Count > 1 ? (_autoRuns.All(OnAir) ? "" : $"turno {Mmss(_auto!.Turn!.End > t ? _auto.Turn.End - t : TimeSpan.Zero)} · ")
+            ? ((_autoRuns.Count > 1 ? (_autoRuns.All(OnAir) || _auto!.Turns.Fixed is not null ? "" : $"turno {Mmss(_auto!.Turn!.End > t ? _auto.Turn.End - t : TimeSpan.Zero)} · ")
                     + string.Join(" + ", _autoRuns.Where(OnAir).Select(r => r.Sat.Name))
                     : $"{a.Sat.Name} · {Mmss(t - a.Start)} di {Mmss(a.Pass.Los - a.Start)}") + (_autoNote.Length > 0 ? " · " + _autoNote : ""), Palette.Red)
             : !_set.AutoListen ? ("spento", Palette.Dim)
@@ -520,6 +555,7 @@ public partial class MainWindow
         _set.AutoAudio = AutoAudioToggle.IsChecked == true;
         if (_set.AutoTurns == (AutoTurnToggle.IsChecked == true)) return;
         _set.AutoTurns = AutoTurnToggle.IsChecked == true;
+        ShowWindowButton();
         _autoDirty = true;
         Tick();
     }
@@ -577,18 +613,64 @@ public partial class MainWindow
         }
     }
 
+    /// <summary>I preferiti ricevibili in ordine di frequenza: quello scelto sta al bordo inferiore, in verde chi si riceve con lui.</summary>
+    private void OnAutoWindowOpened(object? sender, EventArgs e)
+    {
+        AutoWindowRows.Children.Clear();
+        var w = WindowFrom(_set.AutoWindowId);
+        int heard = 0;
+        var sats = AutoFavorites().Select(s => (Id: s.NoradId, s.Name, Tx: AutoTx(s.NoradId))).Where(x => x.Tx is not null)
+            .Select(x => (x.Id, x.Name, Tx: (w is null ? null : AutoTx(x.Id, w)) ?? x.Tx!)).OrderBy(x => x.Tx.DownlinkHz).ToList();
+        AddRow(0, "Nessuna: solo il passaggio più alto", "", Palette.Text);
+        foreach (var (id, name, tx) in sats)
+        {
+            bool skipped = _set.AutoExcluded.Contains(id), inside = !skipped && w?.Hears(tx.DownlinkHz ?? 0) == true;
+            if (inside) heard++;
+            AddRow(id, name, skipped ? "escluso" : (tx.DownlinkHz!.Value / 1e6).ToString("0.000", It) + " " + tx.Mode, inside ? Palette.Green : Palette.Dim);
+        }
+        AutoWindowText.Text = w is null ? "Un solo passaggio per volta."
+            : $"{(w.LowHz / 1e6).ToString("0.000", It)}–{(w.HighHz / 1e6).ToString("0.000", It)} MHz, SDR a {(w.CentreHz / 1e6).ToString("0.000", It)}: "
+              + $"{heard} preferiti su {sats.Count}" + (_set.AutoTurns ? ". Non in uso: A TURNO è acceso" : "");
+
+        void AddRow(int id, string name, string freq, IBrush brush)
+        {
+            var label = new TextBlock { Text = name, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = brush };
+            var right = new TextBlock { Text = freq, FontSize = 12, Foreground = brush };
+            var box = new CheckBox { IsChecked = id == (w is null ? 0 : _set.AutoWindowId), IsHitTestVisible = false, Focusable = false };
+            if (this.TryFindResource("GsCheck", out var theme) && theme is Avalonia.Styling.ControlTheme ct) box.Theme = ct;
+            Grid.SetColumn(label, 1);
+            Grid.SetColumn(right, 2);
+            var row = new Grid
+            {
+                ColumnDefinitions = new ColumnDefinitions("24,*,Auto"), Margin = new Avalonia.Thickness(0, 0, 14, 0),
+                Background = Brushes.Transparent, Children = { box, label, right },
+            };
+            row.Tapped += (_, _) =>
+            {
+                _set.AutoWindowId = id;
+                if (id != 0) AutoTurnToggle.IsChecked = false;
+                ShowWindowButton();
+                _autoDirty = true;
+                Tick();
+                OnAutoWindowOpened(null, EventArgs.Empty);
+            };
+            AutoWindowRows.Children.Add(row);
+        }
+    }
+
     private void OnAutoSatsOpened(object? sender, EventArgs e)
     {
         AutoSatRows.Children.Clear();
+        var window = AutoWindow();
         foreach (var sat in _set.Favorites.Distinct().Where(id => id != TestSatellite.NoradId).Select(id => _catalog.Find(id))
                      .OfType<TrackedSatellite>().OrderBy(s => s.Name, StringComparer.CurrentCultureIgnoreCase))
         {
-            var tx = AutoTx(sat.NoradId);
+            var tx = AutoTx(sat.NoradId, window);
             int id = sat.NoradId;
             var name = new TextBlock { Text = sat.Name, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = Palette.Text };
             var freq = new TextBlock
             {
-                Text = tx is null ? (_set.AutoBands.Count > 0 ? "non in queste bande" : "non ricevibile") : (tx.DownlinkHz!.Value / 1e6).ToString("0.000", It) + " " + tx.Mode,
+                Text = tx is null ? (window is not null && AutoTx(sat.NoradId) is not null ? "fuori finestra" : _set.AutoBands.Count > 0 ? "non in queste bande" : "non ricevibile") : (tx.DownlinkHz!.Value / 1e6).ToString("0.000", It) + " " + tx.Mode,
                 FontSize = 12, Foreground = Palette.Dim, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right,
             };
             var box = new CheckBox { IsChecked = tx is not null && !_set.AutoExcluded.Contains(id), IsEnabled = tx is not null };

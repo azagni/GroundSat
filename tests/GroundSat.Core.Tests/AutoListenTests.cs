@@ -53,6 +53,18 @@ public class AutoListenTests
         Assert.Null(Pick(null, s, off));
     }
 
+    /// <summary>RS-44: il beacon è quello accanto al transponder, non i trasmettitori di servizio più in basso.</summary>
+    [Fact]
+    public void WideTransponder_IsHeardOnItsOwnCwBeacon()
+    {
+        Transmitter[] all = [new() { Uuid = "doka", DownlinkLow = 435_215_000, Mode = "DOKA" }, new() { Uuid = "fsk", DownlinkLow = 435_315_000, Mode = "FSK" },
+                             new() { Uuid = "bcn", DownlinkLow = 435_605_000, Mode = "CW" },
+                             new() { Uuid = "tp", Type = "Transponder", DownlinkLow = 435_610_000, DownlinkHigh = 435_670_000, Mode = "USB" },
+                             new() { Uuid = "bpsk", DownlinkLow = 435_660_000, Mode = "BPSK" }];
+        foreach (string? u in new[] { null, "tp", "bcn" }) Assert.Equal("bcn", AutoPlan.PickTx(all, u, 24e6, 1.75e9)?.Uuid);
+        Assert.Equal("doka", AutoPlan.PickTx(all, "doka", 24e6, 1.75e9)?.Uuid);
+    }
+
     [Fact]
     public void Transmitter_OnlyInTheBandsTheStationReceives()
     {
