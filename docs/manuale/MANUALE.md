@@ -8,7 +8,7 @@
 
 <p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e decodifica dei pacchetti in un'unica finestra</p>
 
-<p class="cop-ver">Versione 0.9.7 · dicembre 2026</p>
+<p class="cop-ver">Versione 0.9.8 · dicembre 2026</p>
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
@@ -716,7 +716,10 @@ l'SDR com'era. Il nome della scheda diventa **rosso** durante l'ascolto.
 | **AUDIO** | dei preferiti salva anche l'audio demodulato, un WAV accanto all'immagine (circa 5,8 MB al minuto) |
 | **CARTELLA** | apre la cartella delle immagini, `Immagini\GroundSat Passaggi` |
 
-A sinistra c'è la **coda**, fino a 150 passaggi: in **rosso** chi si sta ascoltando, in **arancione** chi aspetta il suo turno.
+A sinistra c'è la **coda**, fino a 150 passaggi in ordine di AOS, compresi quelli già cominciati: in **rosso** chi si sta ascoltando,
+in **arancione** chi aspetta il suo turno, in **verde** chi è in vista ma non si ascolta (per esempio con AUTO spento), in bianco chi
+deve ancora sorgere. Per i passaggi in corso la Durata è il tempo che manca al LOS, con il segno meno. L'intestazione dice se gli
+orari sono locali o UTC (*Impostazioni › Stazione*).
 A destra i passaggi **salvati**: un doppio clic apre
 l'immagine, il cestino manda i file nel Cestino di Windows.
 

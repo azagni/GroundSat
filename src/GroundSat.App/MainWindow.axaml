@@ -712,10 +712,10 @@
             </Grid>
             <Border Grid.Row="2" Padding="6,0" ClipToBounds="True">
               <DockPanel>
-                <TextBlock Classes="label small a0" Text="AOS" />
+                <TextBlock x:Name="AutoAosHead" Classes="label small a0" Width="52" Text="AOS loc." ToolTip.Tip="Ora locale o UTC: si sceglie in Impostazioni › Stazione" />
                 <TextBlock Classes="label small a1" Text="In coda" />
                 <TextBlock Classes="label small a2" Text="El." />
-                <TextBlock Classes="label small a3" Text="Durata" />
+                <TextBlock Classes="label small a3" Text="Durata" ToolTip.Tip="Durata del passaggio. Con il segno meno: è in corso, e questo è il tempo che manca al LOS" />
                 <TextBlock Classes="label small a4" Text="MHz" />
                 <TextBlock Classes="label small" Text="SDR" ToolTip.Tip="Passaggi che si sovrappongono. I: ricevuto insieme agli altri. T: a turno, un minuto a testa" />
               </DockPanel>
@@ -724,7 +724,7 @@
               <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="app:AutoRow">
                   <DockPanel Background="Transparent" ToolTip.Tip="{Binding Tip}">
-                    <TextBlock Classes="cell a0" Text="{Binding Time}" FontFamily="{StaticResource GsMono}" Foreground="{Binding Brush}" />
+                    <TextBlock Classes="cell a0" Width="52" Text="{Binding Time}" FontFamily="{StaticResource GsMono}" Foreground="{Binding Brush}" />
                     <TextBlock Classes="cell a1" Text="{Binding Name}" Foreground="{Binding Brush}" TextTrimming="CharacterEllipsis" />
                     <TextBlock Classes="cell a2" Text="{Binding Elevation}" />
                     <TextBlock Classes="cell a3" Text="{Binding Length}" FontFamily="{StaticResource GsMono}" />

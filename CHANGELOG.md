@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.8 — 26/12/2026
+
+- **Auto**, coda: l'intestazione dice se gli orari sono **locali o UTC**; un passaggio in corso e non ascoltato è **verde**, e per quelli
+  in corso la Durata diventa il tempo che manca al LOS (−8:12).
+- **Auto**, coda: il suggerimento di una riga non elenca più decine di satelliti ricevuti insieme, ma dice quanti sono.
+
 ## 0.9.7 — 26/12/2026
 
 - **Auto** ascolta **tutta la banda**, non più solo i preferiti: ogni satellite del catalogo con un trasmettitore attivo nelle BANDE

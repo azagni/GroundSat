@@ -18,7 +18,7 @@ using GroundSat.Core.Tracking;
 namespace GroundSat.App;
 
 /// <summary>Riga della coda: un passaggio che sarà ascoltato da solo.</summary>
-public sealed class AutoRow(AutoPass p, bool local, IBrush brush, string how, string with)
+public sealed class AutoRow(AutoPass p, bool local, IBrush brush, string how, IReadOnlyList<string> with) : Notifier
 {
     /// <summary>In corso, ma adesso è il turno di un altro.</summary>
     public static readonly IBrush Waiting = new SolidColorBrush(Color.Parse("#ff9a00"));
@@ -27,14 +27,29 @@ public sealed class AutoRow(AutoPass p, bool local, IBrush brush, string how, st
     public string Time { get; } = T(p.Pass.Aos, local).ToString("HH:mm");
     public string Name => Item.Pass.Satellite.Name;
     public string Elevation => $"{Item.Pass.MaxElDeg:0}°";
-    public string Length => $"{(int)Item.Pass.Duration.TotalMinutes}:{Item.Pass.Duration.Seconds:00}";
+    /// <summary>Durata del passaggio o, quando è in corso, quanto manca al LOS, con il segno meno.</summary>
+    public string Length { get => _length; private set => Set(ref _length, value); }
+    private string _length = Mmss(p.Pass.Duration);
+    private static string Mmss(TimeSpan d) => $"{(int)d.TotalMinutes}:{d.Seconds:00}";
     public string Frequency => (Item.Tx.DownlinkHz!.Value / 1e6).ToString("0.000", System.Globalization.CultureInfo.GetCultureInfo("it-IT"));
-    public string Tip => $"{Name} · {T(p.Pass.Aos, local):dd/MM HH:mm:ss}–{T(p.Pass.Los, local):HH:mm:ss}\n{Item.Tx.Label}"
-        + (with.Length > 0 ? $"\n{(How == "insieme" ? "Ricevuto insieme a" : "A turno con")} {with}" : "");
-    public IBrush Brush { get; } = brush;
+    public string Tip => $"{Name} · {T(p.Pass.Aos, local):dd/MM HH:mm:ss}–{T(p.Pass.Los, local):HH:mm:ss} {(local ? "ora locale" : "UTC")} · {Mmss(p.Pass.Duration)}\n{Item.Tx.Label}"
+        + (with.Count == 0 ? "" : with.Count <= 4 ? $"\n{(How == "insieme" ? "Ricevuto insieme a" : "A turno con")} {string.Join(", ", with)}"
+            : $"\n{(How == "insieme" ? "Ricevuto insieme ad" : "A turno con")} altri {with.Count} che passano in quel tempo");
+    /// <summary>Rosso in ascolto, arancione in attesa del turno, verde in corso ma non ascoltato.</summary>
+    public IBrush Brush { get => _brush; private set => Set(ref _brush, value); }
+    private IBrush _brush = brush;
     /// <summary>Come divide l'SDR con quelli che gli si sovrappongono.</summary>
     public string How { get; } = how;
     public string Mark => How.Length == 0 ? "" : How == "insieme" ? "I" : "T";
+
+    /// <summary>Ogni mezzo secondo: i passaggi in corso si distinguono da quelli che devono venire.</summary>
+    public void Update(DateTime t)
+    {
+        if (t < Item.Pass.Aos || t >= Item.Pass.Los) return;
+        var left = Item.Pass.Los - t;
+        Length = "−" + (left.TotalMinutes >= 100 ? $"{(int)left.TotalHours}h{left.Minutes:00}m" : Mmss(left));
+        if (Brush == Palette.Text) Brush = Palette.Green;
+    }
 }
 
 /// <summary>Riga dei passaggi salvati.</summary>
@@ -227,7 +242,8 @@ public partial class MainWindow
             string how = with.Count == 0 ? "" : window || ListenWindow.Groups([.. with, p], AutoRate).Count == 1 ? "insieme" : "a turno";
             var run = _autoRuns.FirstOrDefault(r => r.Item == p);
             _autoRows.Add(new AutoRow(p, _set.UseLocalTime, run is null ? Palette.Text : OnAir(run) ? Palette.Red : AutoRow.Waiting,
-                                      how, string.Join(", ", with.Select(w => w.Pass.Satellite.Name))));
+                                      how, with.Select(w => w.Pass.Satellite.Name).ToList()));
+            _autoRows[^1].Update(Now);
         }
         AutoQueueEmpty.IsVisible = _autoRows.Count == 0;
     }
@@ -583,6 +599,8 @@ public partial class MainWindow
         // passaggi finiti, o iniziati e ormai troppo corti
         for (int i = _autoRows.Count - 1; i >= 0; i--)
             if (_autoRows[i].Item.Pass.Los <= t) _autoRows.RemoveAt(i);
+            else _autoRows[i].Update(t);
+        AutoAosHead.Text = _set.UseLocalTime ? "AOS loc." : "AOS UTC";
         AutoQueueEmpty.IsVisible = _autoRows.Count == 0;
     }
 

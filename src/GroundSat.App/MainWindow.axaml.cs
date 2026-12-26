@@ -1041,6 +1041,8 @@ public partial class MainWindow : Window
             _radarKey = (-1, DateTime.MinValue);
             SyncDecoderChoices(force: true);
             RefreshGallery(force: true);
+            AutoChanged();                                        // preferiti e orari della scheda Auto
+            RefreshSaved();
             Tick();
         }
     }
