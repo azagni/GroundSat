@@ -36,19 +36,43 @@ public static class AutoPlan
 
     /// <summary>
     /// Passaggi scelti, in ordine di tempo. Fra due che si sovrappongono resta quello con l'elevazione massima più alta;
-    /// <paramref name="running"/>, il passaggio in ascolto adesso, non si interrompe mai.
+    /// <paramref name="running"/>, i passaggi in ascolto adesso, non si interrompono mai.
     /// </summary>
-    public static List<AutoPass> Build(IEnumerable<AutoPass> passes, DateTime utc, double minMaxElDeg, SatPass? running = null)
+    public static List<AutoPass> Build(IEnumerable<AutoPass> passes, DateTime utc, double minMaxElDeg, params IReadOnlyCollection<SatPass> running)
     {
         var kept = new List<AutoPass>();
         foreach (var p in passes.Where(p => p.Pass.Los - utc >= MinLeft && p.Pass.MaxElDeg >= minMaxElDeg)
                                 .OrderByDescending(p => p.Pass.MaxElDeg).ThenBy(p => p.Pass.Aos))
         {
-            if (running is not null && Overlap(p.Pass, running)) continue;
+            if (running.Any(r => Overlap(p.Pass, r))) continue;
             if (!kept.Any(k => Overlap(k.Pass, p.Pass))) kept.Add(p);
         }
         return kept.OrderBy(p => p.Pass.Aos).ToList();
     }
+
+    /// <summary>Gruppi che al più si alternano: con di più, a ognuno resterebbero pochi minuti.</summary>
+    public const int MaxGroups = 4;
+
+    /// <summary>
+    /// Come <see cref="Build"/>, ma i passaggi che si sovrappongono restano tutti: si ricevono insieme o a turno. Solo quando
+    /// i turni sarebbero più di <see cref="MaxGroups"/> cadono i più bassi. Quelli già in ascolto contano e non si ripetono.
+    /// </summary>
+    public static List<AutoPass> BuildShared(IEnumerable<AutoPass> passes, DateTime utc, double minMaxElDeg, double sampleRate,
+                                             IReadOnlyCollection<AutoPass> running)
+    {
+        var kept = new List<AutoPass>(running);
+        foreach (var p in passes.Where(p => p.Pass.Los - utc >= MinLeft && p.Pass.MaxElDeg >= minMaxElDeg)
+                                .OrderByDescending(p => p.Pass.MaxElDeg).ThenBy(p => p.Pass.Aos))
+        {
+            if (running.Any(r => r.Pass.Satellite == p.Pass.Satellite && r.Tx.Uuid == p.Tx.Uuid && Overlap(r.Pass, p.Pass))) continue;
+            if (ListenWindow.Groups([.. Together(p, kept), p], sampleRate).Count <= MaxGroups) kept.Add(p);
+        }
+        return kept.Skip(running.Count).OrderBy(p => p.Pass.Aos).ToList();
+    }
+
+    /// <summary>Passaggi della lista che si sovrappongono a <paramref name="p"/>, lui escluso.</summary>
+    public static List<AutoPass> Together(AutoPass p, IEnumerable<AutoPass> all) =>
+        all.Where(k => !ReferenceEquals(k, p) && k.Pass.Aos < p.Pass.Los && p.Pass.Aos < k.Pass.Los).ToList();
 
     private static bool Overlap(SatPass a, SatPass b) => a.Aos < b.Los + Gap && b.Aos < a.Los + Gap;
 }

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.2 — 26/12/2026
+
+- Scheda **Auto**, tasto **A TURNO** (acceso di serie): i passaggi che si sovrappongono si ascoltano tutti. Quelli nella stessa
+  finestra dell'SDR si ricevono **insieme**, senza interruzioni; gli altri **un minuto a testa**, e il minuto attorno al TCA spetta
+  a chi è al massimo. Al più 4 gruppi alla volta, i più alti. Spento: solo il più alto, come prima.
+- Un'immagine per satellite con tutti i suoi minuti, nel posto giusto: le pause restano scure. Audio e I/Q hanno il silenzio nelle
+  pause, così durata e Doppler nel riascolto sono quelli veri.
+- Corretto lo scostamento della «Traccia» con i segnali forti: si leggeva sul bordo della riga invece che al centro.
+
 ## 0.9.1 — 26/12/2026
 
 - Scheda **Auto**, tasto **BANDE**: si ascoltano solo le bande per cui c'è l'antenna (HF, VHF, UHF, SHF fino a 1,75 GHz). Se un

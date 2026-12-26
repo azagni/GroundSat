@@ -470,7 +470,7 @@ public partial class MainWindow
 
     private void SdrPan(double centerHz, bool done)
     {
-        if (_sdr is not { } rx || SdrTargetNow() is not { } t) return;
+        if (AutoHolds() || _sdr is not { } rx || SdrTargetNow() is not { } t) return;
         double fs = rx.Source.SampleRate, shown = Waterfall.SpanHz;
         if (_set.SdrTerra)
         {
@@ -535,7 +535,7 @@ public partial class MainWindow
 
         bool full = span <= 0 || span >= fs;
         double shown = full ? fs : span;
-        bool panned = PanHolds(t, shown);
+        bool panned = _auto is null && PanHolds(t, shown);
 
         try
         {
@@ -549,7 +549,8 @@ public partial class MainWindow
                 // poi va spento e riacceso
                 static bool Inside(double rxHz, long c, double fs) => rxHz - c >= 0.02 * fs && rxHz - c <= 0.4 * fs;
                 bool newSat = t.NominalHz != _sdrNominal;
-                if (!panned && (newSat || !Inside(t.RxHz, rx.Source.CenterHz, fs)))
+                if (_auto is not null) AutoTune(rx);
+                else if (!panned && (newSat || !Inside(t.RxHz, rx.Source.CenterHz, fs)))
                 {
                     long want = (long)(Math.Round((t.NominalHz - 0.1 * fs) / 1000) * 1000);
                     if (!Inside(t.RxHz, want, fs)) want = (long)(Math.Round((t.RxHz - 0.1 * fs) / 1000) * 1000);
@@ -575,6 +576,8 @@ public partial class MainWindow
                     else sim.SetFmAudio("sat", sa, 48000, 3000);
                     sim.SetSignal("nota", satHz + 1000, sa is null && ft4 is null ? 0.004 : 0);  // una nota a 1 kHz in USB
                     sim.SetSignal("qrm", t.NominalHz + 12_000, 0.005);           // un disturbo terrestre fisso
+                    foreach (var r in _autoRuns)                                 // gli altri passaggi dell'ascolto automatico
+                        sim.SetSignal("sat" + r.Sat.NoradId, SatTarget(r.Sat, r.Tx, auto: true)?.RxHz ?? 0, r == _autoRun ? 0 : 0.01);
                     sim.SetSignal("beacon", rx.Source.CenterHz - 0.25 * fs, 0.05);
                 }
             }

@@ -619,7 +619,7 @@
 
           <!-- Ascolto automatico: coda dei passaggi e immagini salvate -->
           <Grid x:Name="AutoBody" Grid.Row="2" IsVisible="False" RowDefinitions="Auto,8,Auto,2,*" ColumnDefinitions="*,16,*">
-            <Grid Grid.ColumnSpan="3" ColumnDefinitions="Auto,8,Auto,8,Auto,8,86,8,Auto,8,Auto,12,*,12,Auto">
+            <Grid Grid.ColumnSpan="3" ColumnDefinitions="Auto,8,Auto,8,Auto,8,86,8,Auto,8,Auto,8,Auto,12,*,12,Auto">
               <ToggleButton x:Name="AutoToggle" Classes="pill small" Content="AUTO" MinWidth="64" HorizontalContentAlignment="Center"
                             IsCheckedChanged="OnAutoToggle"
                             ToolTip.Tip="Ascolta da solo i passaggi in coda, uno alla volta. Usa solo l'SDR: rotore, CAT e trasmissione non cambiano. Acceso, il PC non va in sospensione" />
@@ -658,14 +658,17 @@
                   <Button Grid.Column="2" Classes="step" Content="+" Tag="1" Click="OnAutoEl" />
                 </Grid>
               </Border>
-              <ToggleButton x:Name="AutoIqToggle" Grid.Column="8" Classes="pill small" Content="I/Q" MinWidth="44" HorizontalContentAlignment="Center"
+              <ToggleButton x:Name="AutoTurnToggle" Grid.Column="8" Classes="pill small" Content="A TURNO" MinWidth="68" HorizontalContentAlignment="Center"
+                            IsCheckedChanged="OnAutoOption"
+                            ToolTip.Tip="Passaggi che si sovrappongono: insieme se stanno nella stessa finestra dell'SDR, altrimenti un minuto a testa. Spento: solo il più alto" />
+              <ToggleButton x:Name="AutoIqToggle" Grid.Column="10" Classes="pill small" Content="I/Q" MinWidth="44" HorizontalContentAlignment="Center"
                             IsCheckedChanged="OnAutoOption"
                             ToolTip.Tip="Salva anche il canale I/Q fra le Registrazioni, da riascoltare: circa 11,5 MB al minuto. Vale dal prossimo passaggio" />
-              <ToggleButton x:Name="AutoAudioToggle" Grid.Column="10" Classes="pill small" Content="AUDIO" MinWidth="56" HorizontalContentAlignment="Center"
+              <ToggleButton x:Name="AutoAudioToggle" Grid.Column="12" Classes="pill small" Content="AUDIO" MinWidth="56" HorizontalContentAlignment="Center"
                             IsCheckedChanged="OnAutoOption"
                             ToolTip.Tip="Salva anche l'audio demodulato (WAV accanto all'immagine): circa 5,8 MB al minuto. Vale dal prossimo passaggio" />
-              <TextBlock x:Name="AutoStatus" Grid.Column="12" FontSize="12" FontFeatures="+tnum" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-              <Button Grid.Column="14" Classes="pill small" Content="CARTELLA" MinWidth="80" HorizontalContentAlignment="Center" Click="OnAutoFolder" />
+              <TextBlock x:Name="AutoStatus" Grid.Column="14" FontSize="12" FontFeatures="+tnum" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              <Button Grid.Column="16" Classes="pill small" Content="CARTELLA" MinWidth="80" HorizontalContentAlignment="Center" Click="OnAutoFolder" />
             </Grid>
             <Border Grid.Row="2" Padding="6,0" ClipToBounds="True">
               <DockPanel>
@@ -673,7 +676,8 @@
                 <TextBlock Classes="label small a1" Text="In coda" />
                 <TextBlock Classes="label small a2" Text="El." />
                 <TextBlock Classes="label small a3" Text="Durata" />
-                <TextBlock Classes="label small" Text="MHz" />
+                <TextBlock Classes="label small a4" Text="MHz" />
+                <TextBlock Classes="label small" Text="SDR" ToolTip.Tip="Passaggi che si sovrappongono. I: ricevuto insieme agli altri. T: a turno, un minuto a testa" />
               </DockPanel>
             </Border>
             <ListBox x:Name="AutoQueue" Grid.Row="4" Classes="compact">
@@ -684,7 +688,8 @@
                     <TextBlock Classes="cell a1" Text="{Binding Name}" Foreground="{Binding Brush}" TextTrimming="CharacterEllipsis" />
                     <TextBlock Classes="cell a2" Text="{Binding Elevation}" />
                     <TextBlock Classes="cell a3" Text="{Binding Length}" FontFamily="{StaticResource GsMono}" />
-                    <TextBlock Classes="cell" Text="{Binding Frequency}" Foreground="{StaticResource GsDim}" />
+                    <TextBlock Classes="cell a4" Text="{Binding Frequency}" Foreground="{StaticResource GsDim}" />
+                    <TextBlock Classes="cell" Text="{Binding Mark}" Foreground="{StaticResource GsDim}" />
                   </DockPanel>
                 </DataTemplate>
               </ListBox.ItemTemplate>

@@ -43,11 +43,13 @@ internal static class PassImage
             var line = new Pen(new SolidColorBrush(Color.Parse("#2a3542")));
             g.DrawRectangle(line, plot);
 
+            double total = rows.Length * rowS;
             // titolo
             Text(g, r.Satellite, 20, Palette.Green, Left, 12, FontWeight.Bold);
             string f = $"{r.NominalHz / 1e6:0.000###} MHz".Replace('.', ',') + (r.Mode.Length > 0 ? " " + r.Mode : "");
             Text(g, f, 15, Palette.Text, Left + w, 16, align: 1);
-            Text(g, $"{r.StartUtc:dd/MM/yyyy  HH:mm:ss}–{r.EndUtc:HH:mm:ss} UTC · el. max {r.MaxElDeg:0}° · {station}", 12, Palette.Dim, Left, 44);
+            Text(g, $"{r.StartUtc:dd/MM/yyyy  HH:mm:ss}–{r.EndUtc:HH:mm:ss} UTC · el. max {r.MaxElDeg:0}° · {station}"
+                + (r.HeardS > 0 && r.HeardS < 0.95 * total ? $" · a turno, ascoltati {(int)r.HeardS / 60}:{(int)r.HeardS % 60:00}" : ""), 12, Palette.Dim, Left, 44);
             Text(g, $"NORAD {r.NoradId}", 12, Palette.Dim, Left + w, 44, align: 1);
 
             // frequenza
@@ -62,7 +64,6 @@ internal static class PassImage
             Text(g, "kHz dalla frequenza del satellite, corretta per il Doppler", 11, Palette.Dim, Left + w / 2.0, Top + h + 30, align: 0.5);
 
             // tempo ed elevazione
-            double total = rows.Length * rowS;
             double step = new double[] { 10, 30, 60, 120, 300, 600, 1800, 3600, 7200 }.FirstOrDefault(s => total / s <= 12, 14400);
             var first = new DateTime((long)Math.Ceiling(r.StartUtc.Ticks / (step * 1e7)) * (long)(step * 1e7), DateTimeKind.Utc);
             for (var t = first; (t - r.StartUtc).TotalSeconds < total; t = t.AddSeconds(step))

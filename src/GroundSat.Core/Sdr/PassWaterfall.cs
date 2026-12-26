@@ -84,6 +84,12 @@ public sealed class PassWaterfall
         }
     }
 
+    /// <summary>Il canale riprende dopo una pausa o una risintonia: una FFT non deve unire campioni di prima e di dopo.</summary>
+    public void Resume()
+    {
+        lock (_lock) _fill = 0;
+    }
+
     private void Close()
     {
         if (_n > 0 && _row >= 0 && _row < _rows.Length)
@@ -142,7 +148,11 @@ public sealed class PassWaterfall
         double floor = all[all.Length / 2] / n;
         int mid = sum.Length / 2, half = Math.Min(mid, (int)Math.Round(searchHz / binHz)), best = mid;
         for (int c = mid - half; c <= mid + half; c++) if (sum[c] > sum[best]) best = c;
-        return (sum[best] / n - floor, (best - mid) * binHz);
+        // un segnale forte satura a 10 dB su più colonne: la sua frequenza è a metà del tratto, non sul bordo
+        int a = best, b = best;
+        while (a > mid - half && sum[a - 1] >= sum[best] - 0.5 * n) a--;
+        while (b < mid + half && sum[b + 1] >= sum[best] - 0.5 * n) b++;
+        return (sum[best] / n - floor, ((a + b) / 2.0 - mid) * binHz);
     }
 }
 
@@ -163,6 +173,8 @@ public sealed class PassRecord
     /// <summary>Traccia ferma al centro: dB medi sul rumore e scostamento dalla frequenza calcolata.</summary>
     public double TraceDb { get; set; }
     public double TraceHz { get; set; }
+    /// <summary>Secondi ascoltati davvero: meno della durata se il passaggio è stato ricevuto a turno.</summary>
+    public double HeardS { get; set; }
 
     [System.Text.Json.Serialization.JsonIgnore] public string PngPath { get; set; } = "";
 
@@ -209,6 +221,26 @@ public sealed class MonoWavWriter : IDisposable
         w.Write("RIFF"u8); w.Write((uint)(36 + _bytes)); w.Write("WAVEfmt "u8);
         w.Write(16); w.Write((short)1); w.Write((short)1); w.Write(_rate); w.Write(_rate * 2); w.Write((short)2); w.Write((short)16);
         w.Write("data"u8); w.Write((uint)_bytes);
+    }
+
+    /// <summary>Silenzio fino al campione indicato.</summary>
+    public void FillTo(long samples)
+    {
+        lock (_lock)
+        {
+            if (_closed || Error is not null || samples * 2 <= _bytes) return;
+            var zeros = new byte[1 << 17];
+            try
+            {
+                while (_bytes < samples * 2)
+                {
+                    int n = (int)Math.Min(zeros.Length, samples * 2 - _bytes);
+                    _file.Write(zeros, 0, n);
+                    _bytes += n;
+                }
+            }
+            catch (IOException ex) { Error = ex.Message; }
+        }
     }
 
     public void Write(ReadOnlySpan<float> audio)

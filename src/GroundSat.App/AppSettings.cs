@@ -185,6 +185,8 @@ public sealed class AppSettings
     public bool AutoListen { get; set; }
     /// <summary>Elevazione massima minima di un passaggio da ascoltare (gradi).</summary>
     public int AutoMinElDeg { get; set; } = 20;
+    /// <summary>I passaggi che si sovrappongono si ascoltano tutti, insieme o a turno; false = solo il più alto.</summary>
+    public bool AutoTurns { get; set; } = true;
     /// <summary>Bande per cui c'è l'antenna (codici di DownlinkBand); vuoto = tutte.</summary>
     public List<string> AutoBands { get; set; } = [];
     /// <summary>Preferiti da non ascoltare (numeri NORAD).</summary>

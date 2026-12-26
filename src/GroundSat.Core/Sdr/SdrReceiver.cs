@@ -20,6 +20,31 @@ namespace GroundSat.Core.Sdr;
 /// <summary>Blocco I,Q interlacciato del canale di sintonia (il buffer si riusa: va elaborato subito).</summary>
 public delegate void IqTap(ReadOnlySpan<float> iq);
 
+/// <summary>Blocco di un canale con la frequenza assoluta portata a zero.</summary>
+public delegate void ChannelBlock(ReadOnlySpan<float> iq, double refHz);
+
+/// <summary>Un canale in più, ricevuto insieme agli altri dalla stessa finestra della sorgente.</summary>
+public sealed class PassChannel(SdrReceiver rx, ChannelBlock tap)
+{
+    private readonly FrequencyShifter _nco = new(rx.Source.SampleRate);
+    private readonly Decimator _dec = new((int)Math.Round(rx.Source.SampleRate / rx.ZoomRate));
+    private float[] _work = [], _out = [];
+
+    /// <summary>Frequenza da portare a zero, relativa al centro della sorgente (Hz).</summary>
+    public double OffsetHz { get => _nco.OffsetHz; set => _nco.OffsetHz = value; }
+
+    internal void Process(float[] iq, int length, long centreHz)
+    {
+        if (_work.Length < length) _work = new float[length];
+        if (_out.Length < length / _dec.Factor + 2) _out = new float[length / _dec.Factor + 2];
+        iq.AsSpan(0, length).CopyTo(_work);
+        double offset = _nco.OffsetHz;
+        _nco.Process(_work.AsSpan(0, length));
+        int n = _dec.Process(_work.AsSpan(0, length), _out);
+        tap(_out.AsSpan(0, 2 * n), centreHz + offset);
+    }
+}
+
 public sealed class SdrReceiver : IDisposable
 {
     private readonly FrequencyShifter _nco;
@@ -60,9 +85,14 @@ public sealed class SdrReceiver : IDisposable
         set => _tap = value;
     }
 
-    /// <summary>Presa dell'ascolto automatico, sullo stesso canale; finché c'è, il decoder resta in attesa.</summary>
-    public IqTap? PassTap { get => _passTap; set => _passTap = value; }
-    private volatile IqTap? _passTap;
+    /// <summary>Canali dell'ascolto automatico (la lista si sostituisce, non si modifica).</summary>
+    public IReadOnlyList<PassChannel> Channels { get => _channels; set => _channels = value; }
+    private volatile IReadOnlyList<PassChannel> _channels = [];
+    private float[] _shared = [];
+
+    /// <summary>Il decoder resta in attesa: quello che si sente non è del suo satellite.</summary>
+    public bool HoldDecoder { get => _hold; set => _hold = value; }
+    private volatile bool _hold;
 
     /// <summary>Misura della portante sul canale di sintonia (null = spenta).</summary>
     public CarrierMeter? Meter { get => _meter; set => _meter = value; }
@@ -120,12 +150,22 @@ public sealed class SdrReceiver : IDisposable
         int n = _dec.Process(w, _out);
         Zoom.Process(_out.AsSpan(0, 2 * n));
 
+        var extra = _channels;
+        if (extra.Count > 0)
+        {
+            if (_shared.Length < iq.Length) _shared = new float[iq.Length];
+            iq.CopyTo(_shared);
+            int length = iq.Length;
+            long at = Source.CenterHz;
+            if (extra.Count == 1) extra[0].Process(_shared, length, at);
+            else Parallel.For(0, extra.Count, k => extra[k].Process(_shared, length, at));
+        }
+
         var dm = _demod;
-        var pass = _passTap;
-        var tap = pass is null ? _tap : null;                   // quello che si sente non è del satellite del decoder
+        var tap = _hold ? null : _tap;
         var meter = _meter;
         var rec = _recorder;
-        if (dm is not null || tap is not null || pass is not null || meter is not null || rec is not null)
+        if (dm is not null || tap is not null || meter is not null || rec is not null)
         {
             if (_workA.Length < iq.Length) _workA = new float[iq.Length];
             var wa = _workA.AsSpan(0, iq.Length);
@@ -137,7 +177,6 @@ public sealed class SdrReceiver : IDisposable
             var ch = _outA.AsSpan(0, 2 * na);
             dm?.Process(ch);
             tap?.Invoke(ch);
-            pass?.Invoke(ch);
             long centre = Source.CenterHz;
             rec?.Process(ch, centre + offset);
             // il primo blocco dopo una risintonia può contenere campioni del centro precedente

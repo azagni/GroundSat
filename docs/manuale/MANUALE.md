@@ -8,7 +8,7 @@
 
 <p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e decodifica dei pacchetti in un'unica finestra</p>
 
-<p class="cop-ver">Versione 0.9.1 · dicembre 2026</p>
+<p class="cop-ver">Versione 0.9.2 · dicembre 2026</p>
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
@@ -710,13 +710,27 @@ l'SDR com'era. Il nome della scheda diventa **rosso** durante l'ascolto.
 | **SATELLITI** | quali preferiti ascoltare, con la frequenza che verrà usata |
 | **BANDE** | bande che la stazione riceve: HF, VHF, UHF, SHF (fino a 1,75 GHz, limite dell'Airspy). Verde se c'è una scelta; nessuna accesa: tutte |
 | **− 20° +** | elevazione che il passaggio deve raggiungere per essere ascoltato |
+| **A TURNO** | i passaggi che si sovrappongono si ascoltano tutti, insieme o un minuto a testa. Spento: solo il più alto |
 | **I/Q** | salva anche il canale fra le Registrazioni, da riascoltare e decodificare (circa 11,5 MB al minuto) |
 | **AUDIO** | salva anche l'audio demodulato, un WAV accanto all'immagine (circa 5,8 MB al minuto) |
 | **CARTELLA** | apre la cartella delle immagini, `Immagini\GroundSat Passaggi` |
 
-A sinistra c'è la **coda** delle prossime 24 ore. Si ascolta un satellite alla volta: se due passaggi si sovrappongono resta il
-più alto, e un ascolto cominciato non si interrompe per un altro. A destra i passaggi **salvati**: un doppio clic apre
+A sinistra c'è la **coda** delle prossime 24 ore: in **rosso** chi si sta ascoltando, in **arancione** chi aspetta il suo turno.
+A destra i passaggi **salvati**: un doppio clic apre
 l'immagine, il cestino manda i file nel Cestino di Windows.
+
+**Passaggi sovrapposti.** Con **A TURNO** acceso si ascoltano tutti. La colonna **SDR** dice come:
+
+- **I**, insieme: le frequenze stanno nella stessa finestra dell'SDR (circa 1,3 MHz a 2,5 MS/s) e i satelliti si ricevono in
+  parallelo senza interruzioni, ognuno con il suo Doppler. In VHF succede quasi sempre;
+- **T**, a turno: l'SDR passa dagli uni agli altri ogni minuto, prima chi aspetta da più tempo. Il minuto attorno al TCA spetta a
+  chi in quel momento è al massimo. Si alternano al più 4 gruppi: oltre, restano fuori i passaggi più bassi.
+
+Ogni satellite ha la sua immagine, con i suoi minuti nel posto giusto e le pause scure: il tempo resta quello vero e la S dei
+terrestri si riconosce lo stesso. In alto è scritto quanto si è ascoltato davvero. Audio e I/Q hanno il silenzio nelle pause. Un
+satellite che trasmette di rado può restare muto proprio nei suoi turni: se interessa lui, spegnere gli altri in SATELLITI.
+
+![Waterfall di un passaggio a turno](img/passaggio-turni.png)
 
 **Quale frequenza.** Il trasmettitore scelto nel pannello del satellite (§9). Se è un transponder più largo di 30 kHz, che nel
 waterfall non starebbe, si ascolta il suo beacon. Con **BANDE** contano solo i trasmettitori nelle bande accese: se quello

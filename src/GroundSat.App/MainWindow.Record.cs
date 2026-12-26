@@ -136,7 +136,7 @@ public partial class MainWindow
         ShowRecord();
     }
 
-    private (int, string) RecKeyNow => _autoRun is { } a ? (a.Sat.NoradId, a.Tx.Uuid) : (_set.SdrTerra ? 0 : _set.SelectedId, CurrentTx?.Uuid ?? "");
+    private (int, string) RecKeyNow => (_set.SdrTerra ? 0 : _set.SelectedId, CurrentTx?.Uuid ?? "");
 
     private static double FreeGb(string folder)
     {
@@ -156,12 +156,13 @@ public partial class MainWindow
     {
         if (_rec is not null) return null;
         if (_replay is not null) return "è in corso un riascolto";
+        if (_auto is not null) return "ascolto automatico in corso, per l'I/Q c'è il tasto nella scheda Auto";
         if (_sdr is not { } rx) return "l'SDR è fermo";
         if (_offset != TimeSpan.Zero && _sim is null) return "tempo simulato: premi «Ora»";
-        if (SdrTargetNow() is not { } t || HeardTx is not { } tx) return "nessun downlink da registrare";
+        if (SdrTargetNow() is not { } t || CurrentTx is not { } tx) return "nessun downlink da registrare";
         string folder = _set.RecordFolderPath;
         if (FreeGb(folder) < 2) return "meno di 2 GB liberi sul disco";
-        var sat = HeardSat;
+        var sat = _set.SdrTerra ? null : Selected;
         var now = Now;
         string name = sat?.Name ?? "Terrestre";
         string safe = SafeName(name);
@@ -239,7 +240,7 @@ public partial class MainWindow
         {
             if (r.Error is not null) StopRecording();
             else if (RecKeyNow != _recKey) StopRecording("cambiato trasmettitore");
-            else if (_recByAuto && !inView && _autoRun is null) StopRecording("LOS");
+            else if (_recByAuto && !inView) StopRecording("LOS");
             else if (FreeGb(_set.RecordFolderPath) < 1) StopRecording("disco quasi pieno");
         }
         if (!inView || _set.SelectedId != _recSkip) _recSkip = -1;

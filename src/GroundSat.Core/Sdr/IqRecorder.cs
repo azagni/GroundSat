@@ -129,6 +129,23 @@ public sealed class IqRecorder : IDisposable
         }
     }
 
+    private static readonly byte[] Zeros = new byte[4 * 480_000];
+
+    /// <summary>Silenzio fino al campione indicato: nelle pause fra un turno e l'altro la durata resta quella vera.</summary>
+    public void FillTo(long samples)
+    {
+        lock (_lock)
+        {
+            if (_closed || !_started || _error is not null) return;
+            while (samples > Info.Samples && Info.Samples * 4 <= MaxBytes)
+            {
+                int n = (int)Math.Min(samples - Info.Samples, Zeros.Length / 4);
+                if (!_queue.TryAdd(n == Zeros.Length / 4 ? Zeros : new byte[4 * n])) { _error = "il disco non sta al passo"; return; }
+                Info.Samples += n;
+            }
+        }
+    }
+
     private void WriteLoop()
     {
         try

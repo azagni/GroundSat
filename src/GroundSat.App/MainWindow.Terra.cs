@@ -96,8 +96,8 @@ public partial class MainWindow
     /// <summary>Durante un passaggio automatico la sintonia non si tocca.</summary>
     private bool AutoHolds()
     {
-        if (_autoRun is not { Ready: true } a) return false;
-        StatusText.Text = $"L'SDR sta seguendo {a.Sat.Name} (ascolto automatico): per usarlo spegni AUTO nella scheda Auto";
+        if (_auto is null) return false;
+        StatusText.Text = $"L'SDR sta seguendo {_autoRun?.Sat.Name} (ascolto automatico): per usarlo spegni AUTO nella scheda Auto";
         return true;
     }
 

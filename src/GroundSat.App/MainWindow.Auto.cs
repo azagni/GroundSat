@@ -17,8 +17,10 @@ using GroundSat.Core.Tracking;
 namespace GroundSat.App;
 
 /// <summary>Riga della coda: un passaggio che sarà ascoltato da solo.</summary>
-public sealed class AutoRow(AutoPass p, bool local, bool running)
+public sealed class AutoRow(AutoPass p, bool local, IBrush brush, string how, string with)
 {
+    /// <summary>In corso, ma adesso è il turno di un altro.</summary>
+    public static readonly IBrush Waiting = new SolidColorBrush(Color.Parse("#ff9a00"));
     private static DateTime T(DateTime t, bool local) => local ? t.ToLocalTime() : t;
     public AutoPass Item { get; } = p;
     public string Time { get; } = T(p.Pass.Aos, local).ToString("HH:mm");
@@ -26,8 +28,12 @@ public sealed class AutoRow(AutoPass p, bool local, bool running)
     public string Elevation => $"{Item.Pass.MaxElDeg:0}°";
     public string Length => $"{(int)Item.Pass.Duration.TotalMinutes}:{Item.Pass.Duration.Seconds:00}";
     public string Frequency => (Item.Tx.DownlinkHz!.Value / 1e6).ToString("0.000", System.Globalization.CultureInfo.GetCultureInfo("it-IT"));
-    public string Tip => $"{Name} · {T(p.Pass.Aos, local):dd/MM HH:mm:ss}–{T(p.Pass.Los, local):HH:mm:ss}\n{Item.Tx.Label}";
-    public IBrush Brush { get; } = running ? Palette.Red : Palette.Text;
+    public string Tip => $"{Name} · {T(p.Pass.Aos, local):dd/MM HH:mm:ss}–{T(p.Pass.Los, local):HH:mm:ss}\n{Item.Tx.Label}"
+        + (with.Length > 0 ? $"\n{(How == "insieme" ? "Ricevuto insieme a" : "A turno con")} {with}" : "");
+    public IBrush Brush { get; } = brush;
+    /// <summary>Come divide l'SDR con quelli che gli si sovrappongono.</summary>
+    public string How { get; } = how;
+    public string Mark => How.Length == 0 ? "" : How == "insieme" ? "I" : "T";
 }
 
 /// <summary>Riga dei passaggi salvati.</summary>
@@ -44,16 +50,19 @@ public sealed class SavedPassRow(PassRecord r, bool local)
     public IBrush TraceBrush => Rec.TraceDb >= 1 ? Palette.Green : Palette.Dim;
     public string Tip => $"{Rec.Transmitter}\n{Rec.StartUtc:dd/MM/yyyy HH:mm:ss}–{Rec.EndUtc:HH:mm:ss} UTC"
         + (Rec.TraceDb >= 1 ? $"\nTraccia al centro: {Trace} medi, a {Rec.TraceHz / 1000:+0.0;−0.0;0} kHz" : "\nNessuna traccia ferma al centro")
+        + (Rec.HeardS > 0 && Rec.HeardS < 0.95 * (Rec.EndUtc - Rec.StartUtc).TotalSeconds ? $"\nA turno: ascoltato per {(int)Rec.HeardS / 60}:{(int)Rec.HeardS % 60:00}" : "")
         + "\nDoppio clic: apre l'immagine";
 }
 
 /// <summary>
 /// Ascolto automatico, come una stazione SatNOGS: i passaggi dei preferiti uno alla volta, corretti per il Doppler, e per
-/// ognuno l'immagine del waterfall. Finché dura, l'SDR segue il passaggio e non il satellite selezionato, che resta com'è:
+/// ognuno l'immagine del waterfall. I passaggi che si
+/// sovrappongono si ricevono insieme, se stanno nella stessa finestra dell'SDR, o a turno. Finché dura, l'SDR segue il passaggio e non il satellite selezionato, che resta com'è:
 /// rotore, CAT e trasmissione non ne sanno niente.
 /// </summary>
 public partial class MainWindow
 {
+    /// <summary>Un passaggio in ascolto, da solo, insieme ad altri o a turno.</summary>
     private sealed class AutoRun(AutoPass item, DateTime start)
     {
         public AutoPass Item { get; } = item;
@@ -61,14 +70,28 @@ public partial class MainWindow
         public TrackedSatellite Sat => Item.Pass.Satellite;
         public Transmitter Tx => Item.Tx;
         public DateTime Start { get; } = start;
-        public PassWaterfall? Waterfall;
-        public MonoWavWriter? Audio;
         public string Stem = "";
-        public bool Terra, StartedSdr, OpenedPanel, Ready;
+        public PassWaterfall? Waterfall;
+        public DateTime? FirstAir;
+        public PassChannel? Channel;                           // aperto solo nel suo turno
+        public Demodulator? Demod;
+        public MonoWavWriter? Audio;
+        public volatile IqRecorder? Recorder;
+    }
+
+    /// <summary>L'SDR in mano all'ascolto automatico, e come rimetterlo.</summary>
+    private sealed class AutoSession(TurnScheduler turns)
+    {
+        public TurnScheduler Turns { get; } = turns;
+        public ListenTurn? Turn;
+        public bool Terra, StartedSdr, OpenedPanel;
     }
 
     private const double AutoMinHz = 24e6, AutoMaxHz = 1.75e9;       // campo dell'Airspy
-    private AutoRun? _autoRun;
+    private AutoSession? _auto;
+    private readonly List<AutoRun> _autoRuns = [];
+    private AutoRun? _autoRun;                                 // quello che si vede nel pannello SDR
+    private string _autoShown = "";
     private List<AutoPass> _autoQueue = [];
     private readonly ObservableCollection<AutoRow> _autoRows = [];
     private readonly ObservableCollection<SavedPassRow> _savedRows = [];
@@ -78,10 +101,6 @@ public partial class MainWindow
     private DateTime _autoRetry;
     private string _autoNote = "";
 
-    /// <summary>Satellite e trasmettitore che l'SDR sta seguendo.</summary>
-    private TrackedSatellite? HeardSat => _autoRun is { } a ? a.Sat : _set.SdrTerra ? null : Selected;
-    private Transmitter? HeardTx => _autoRun is { } a ? a.Tx : CurrentTx;
-
     private void InitAuto()
     {
         AutoQueue.ItemsSource = _autoRows;
@@ -90,6 +109,7 @@ public partial class MainWindow
         AutoToggle.IsChecked = _set.AutoListen;
         AutoIqToggle.IsChecked = _set.AutoIq;
         AutoAudioToggle.IsChecked = _set.AutoAudio;
+        AutoTurnToggle.IsChecked = _set.AutoTurns;
         _autoUpdating = false;
         AutoElText.Text = $"{_set.AutoMinElDeg}°";
         InitAutoBands();
@@ -109,9 +129,14 @@ public partial class MainWindow
         var sats = _set.Favorites.Distinct().Where(id => id != TestSatellite.NoradId && !_set.AutoExcluded.Contains(id))
             .Select(id => _catalog.Find(id)).OfType<TrackedSatellite>()
             .Select(s => (Sat: s, Tx: AutoTx(s.NoradId))).Where(x => x.Tx is not null).ToList();
-        var (qth, min, top, run) = (_set.Qth, _set.MinElevationDeg, (double)_set.AutoMinElDeg, _autoRun?.Pass);
-        Task.Run(() => AutoPlan.Build(sats.SelectMany(x =>
-                PassPredictor.Predict(x.Sat, qth, t, TimeSpan.FromHours(24), min).Select(p => new AutoPass(p, x.Tx!))), t, top, run))
+        var (qth, min, top, turns, rate) = (_set.Qth, _set.MinElevationDeg, (double)_set.AutoMinElDeg, _set.AutoTurns, AutoRate);
+        var run = _autoRuns.Select(r => r.Item).ToList();
+        Task.Run(() =>
+        {
+            var all = sats.SelectMany(x =>
+                PassPredictor.Predict(x.Sat, qth, t, TimeSpan.FromHours(24), min).Select(p => new AutoPass(p, x.Tx!))).ToList();
+            return turns ? AutoPlan.BuildShared(all, t, top, rate, run) : AutoPlan.Build(all, t, top, [.. run.Select(r => r.Pass)]);
+        })
             .ContinueWith(task =>
             {
                 _autoPlanning = false;
@@ -121,19 +146,29 @@ public partial class MainWindow
             }, TaskScheduler.FromCurrentSynchronizationContext());
     }
 
+    private double AutoRate => _sdr?.Source.SampleRate ?? Math.Max(2_500_000, _set.SdrSampleRate);
+
     private Transmitter? AutoTx(int norad) =>
         AutoPlan.PickTx(_tx.ForSatellite(norad), _set.SelectedTransmitter.GetValueOrDefault(norad), AutoMinHz, AutoMaxHz, _set.AutoBands);
 
     private void FillAutoRows()
     {
         _autoRows.Clear();
-        if (_autoRun is { } a) _autoRows.Add(new AutoRow(a.Item, _set.UseLocalTime, true));
-        foreach (var p in _autoQueue.Where(p => !AutoSkipped(p))) _autoRows.Add(new AutoRow(p, _set.UseLocalTime, false));
+        var next = _autoQueue.Where(p => !AutoSkipped(p)).ToList();
+        var all = _autoRuns.Select(r => r.Item).Concat(next).ToList();
+        foreach (var p in all)
+        {
+            var with = AutoPlan.Together(p, all);
+            string how = with.Count == 0 ? "" : ListenWindow.Groups([.. with, p], AutoRate).Count == 1 ? "insieme" : "a turno";
+            var run = _autoRuns.FirstOrDefault(r => r.Item == p);
+            _autoRows.Add(new AutoRow(p, _set.UseLocalTime, run is null ? Palette.Text : OnAir(run) ? Palette.Red : AutoRow.Waiting,
+                                      how, string.Join(", ", with.Select(w => w.Pass.Satellite.Name))));
+        }
         AutoQueueEmpty.IsVisible = _autoRows.Count == 0;
     }
 
     private bool AutoSkipped(AutoPass p) =>
-        p.Pass.Satellite.NoradId is var id && (_autoRun?.Sat.NoradId == id && p.Pass.Aos < _autoRun.Pass.Los
+        p.Pass.Satellite.NoradId is var id && (_autoRuns.Any(r => r.Sat.NoradId == id && p.Pass.Aos < r.Pass.Los)
                                                || _autoDone.TryGetValue(id, out var los) && p.Pass.Aos < los);
 
     // ---- ascolto
@@ -159,103 +194,254 @@ public partial class MainWindow
             // finito un passaggio non ascoltato: può essersi liberato il posto per uno che gli si sovrapponeva
             if (_autoQueue.RemoveAll(p => p.Pass.Los <= t.AddSeconds(30)) > 0) _autoDirty = true;
             AutoPlanRefresh(t);
+            if (_auto is not null && (AutoTimeOff || _autoRuns.Any(r => t < r.Start.AddSeconds(-2)))) EndAuto("ora spostata");
+            foreach (var r in _autoRuns.Where(r => t >= r.Pass.Los).ToList()) EndRun(r, "LOS");
+            if (_auto is not null && _autoRuns.Count == 0) EndSession();
+
             string wait = "";
-            if (_autoRun is { } run)
-            {
-                if (t >= run.Pass.Los) EndAuto("LOS");
-                else if (t < run.Start.AddSeconds(-2) || AutoTimeOff) EndAuto("ora spostata");
-            }
-            if (_autoRun is null && _set.AutoListen
-                && _autoQueue.FirstOrDefault(p => p.Pass.Aos <= t && !AutoSkipped(p)) is { } next)
+            var due = _set.AutoListen ? _autoQueue.Where(p => p.Pass.Aos <= t && !AutoSkipped(p)).ToList() : [];
+            if (!_set.AutoTurns) due = _autoRuns.Count > 0 ? [] : due.Take(1).ToList();
+            if (due.Count > 0 && _auto is null)
             {
                 if (AutoBusy() is { } why) wait = why;
                 else if (DateTime.UtcNow < _autoRetry) wait = _autoNote;
-                else StartAuto(next, t);
+                else StartSession(due[0], t);
+            }
+            if (_auto is { } session)
+            {
+                foreach (var p in due) AddRun(p, t);
+                session.Turn = session.Turns.Update(_autoRuns.Select(r => r.Item).ToList(), t);
+                ShowRun();
+                CheckMedia();
+                SdrFollow();
             }
             ShowAuto(t, wait);
         }
         finally { _autoInTick = false; }
     }
 
-    private void StartAuto(AutoPass p, DateTime t)
+    /// <summary>Prende l'SDR, accendendolo se serve. Il primo passaggio fa da bersaglio finché non c'è il turno.</summary>
+    private void StartSession(AutoPass first, DateTime t)
     {
-        var run = new AutoRun(p, t) { Terra = _set.SdrTerra };
-        string folder = _set.AutoFolderPath;
-        _autoRun = run;                                        // da qui l'SDR segue il passaggio
-        if (run.Terra) SetTerra(false);
+        bool terra = _set.SdrTerra, started = false, opened = false;
+        _autoRun = new AutoRun(first, t);                      // da qui l'SDR segue il passaggio
+        if (terra) SetTerra(false);
         string? err = null;
         try
         {
-            Directory.CreateDirectory(folder);
-            if (FreeGb(folder) < 1) err = "disco quasi pieno";
+            Directory.CreateDirectory(_set.AutoFolderPath);
+            if (FreeGb(_set.AutoFolderPath) < 1) err = "disco quasi pieno";
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { err = ex.Message; }
         if (err is null && _sdr is null)
         {
-            run.StartedSdr = true;
-            run.OpenedPanel = !_set.SdrPanel;
-            if (run.OpenedPanel) SdrToggle.IsChecked = true;
+            started = true;
+            opened = !_set.SdrPanel;
+            if (opened) SdrToggle.IsChecked = true;
             else StartSdr();
             if (_sdr is null) err = StatusText.Text ?? "SDR non disponibile";
         }
-        else SdrFollow();
         if (err is not null || _sdr is not { } rx)
         {
             _autoRun = null;
             _autoNote = err ?? "SDR non disponibile";
             _autoRetry = DateTime.UtcNow.AddSeconds(30);
-            if (run.OpenedPanel) SdrToggle.IsChecked = false;
-            if (run.Terra) SetTerra(true);
+            if (opened) SdrToggle.IsChecked = false;
+            if (terra) SetTerra(true);
             return;
         }
         _autoNote = "";
-        run.Stem = Path.Combine(folder, $"{t:yyyyMMdd_HHmmss}Z_{SafeName(run.Sat.Name)}_{run.Tx.DownlinkHz / 1000:0}kHz_auto");      // il suffisso la distingue dalla registrazione I/Q
-        run.Waterfall = new PassWaterfall(rx.ZoomRate, t, run.Pass.Los);
-        Demodulator? dm = null;
+        rx.HoldDecoder = true;
+        _auto = new AutoSession(new TurnScheduler(rx.Source.SampleRate)) { Terra = terra, StartedSdr = started, OpenedPanel = opened };
+    }
+
+    private void AddRun(AutoPass p, DateTime t)
+    {
+        if (_sdr is not { } rx) return;
+        _autoRuns.Add(new AutoRun(p, t)
+        {
+            Waterfall = new PassWaterfall(rx.ZoomRate, t, p.Pass.Los),
+            // il suffisso la distingue dalla registrazione I/Q
+            Stem = Path.Combine(_set.AutoFolderPath, $"{t:yyyyMMdd_HHmmss}Z_{SafeName(p.Pass.Satellite.Name)}_{p.Tx.DownlinkHz / 1000:0}kHz_auto"),
+        });
+        _autoDirty = true;
+        StatusText.Text = $"Ascolto automatico: {p.Pass.Satellite.Name}, {p.Tx.Label}";
+    }
+
+    /// <summary>Nel pannello SDR si vede il più alto fra quelli in ascolto adesso.</summary>
+    private void ShowRun()
+    {
+        var on = _autoRuns.Where(OnAir).ToList();
+        string key = string.Join("|", on.Select(r => r.Stem));
+        var best = on.MaxBy(r => r.Pass.MaxElDeg);
+        if (best is not null && best != _autoRun)
+        {
+            _autoRun = best;
+            _sdrModeTx = null;
+        }
+        if (key == _autoShown) return;
+        _autoShown = key;
+        FillAutoRows();
+    }
+
+    private bool OnAir(AutoRun r) => _auto?.Turn?.Passes.Contains(r.Item) == true;
+
+    /// <summary>Ogni 50 ms: centro dell'SDR del turno, canali aperti e correzione Doppler di ognuno.</summary>
+    private void AutoTune(SdrReceiver rx)
+    {
+        if (_auto?.Turn is not { } turn) return;
+        double since = (DateTime.UtcNow - _sdrRetuned).TotalSeconds;
+        if (rx.Source.CenterHz != turn.CentreHz)
+        {
+            CloseChannels(rx);
+            if (since < 0.5) return;                           // mai due risintonie ravvicinate: l'R2 si blocca
+            rx.Source.SetCenter(turn.CentreHz);
+            _sdrRetuned = DateTime.UtcNow;
+            _sdrNominal = 0;
+            Waterfall.Clear();
+            return;
+        }
+        if (since < 0.3) return;                               // in arrivo ci sono ancora campioni del centro di prima
+        bool changed = false;
+        foreach (var r in _autoRuns)
+        {
+            if (!OnAir(r))
+            {
+                changed |= r.Channel is not null;
+                r.Channel = null;
+                continue;
+            }
+            if (SatTarget(r.Sat, r.Tx, auto: true) is not { } target) continue;
+            if (r.Channel is null)
+            {
+                if (r.FirstAir is null) OpenMedia(r, rx, target);
+                r.Channel = OpenChannel(r, rx);
+                changed = true;
+            }
+            r.Channel.OffsetHz = target.RxHz - turn.CentreHz;
+        }
+        if (changed) rx.Channels = _autoRuns.Select(r => r.Channel).OfType<PassChannel>().ToArray();
+    }
+
+    private void CloseChannels(SdrReceiver rx)
+    {
+        if (rx.Channels.Count > 0) rx.Channels = [];
+        foreach (var r in _autoRuns) r.Channel = null;
+    }
+
+    private PassChannel OpenChannel(AutoRun r, SdrReceiver rx)
+    {
+        var (wf, off, first, rate) = (r.Waterfall!, _offset, r.FirstAir!.Value, rx.ZoomRate);
+        bool resume = true;
+        return new PassChannel(rx, (iq, refHz) =>
+        {
+            var utc = DateTime.UtcNow + off;
+            if (resume)
+            {
+                // dopo una pausa: silenzio al suo posto, così la durata dei file resta quella vera
+                resume = false;
+                wf.Resume();
+                double s = (utc - first).TotalSeconds;
+                if (s > 1)
+                {
+                    r.Recorder?.FillTo((long)(s * rate));
+                    r.Audio?.FillTo((long)(s * 48000));
+                }
+            }
+            wf.Process(iq, utc);
+            r.Recorder?.Process(iq, refHz);
+            r.Demod?.Process(iq);
+        });
+    }
+
+    /// <summary>Audio e I/Q, se richiesti, dal primo momento in cui il satellite è in ascolto.</summary>
+    private void OpenMedia(AutoRun r, SdrReceiver rx, SdrTarget target)
+    {
+        var now = Now;
+        r.FirstAir = now;
         if (_set.AutoAudio)
         {
             try
             {
-                run.Audio = new MonoWavWriter(run.Stem + "_audio.wav", 48000);
-                dm = new Demodulator(rx.ZoomRate, 48000) { Volume = 0.5f };
-                if (SdrTargetNow() is { } target) dm.SetMode(ToDemod(target.Mode));
-                var wav = run.Audio;
-                dm.Audio += m => wav.Write(m.Span);
+                var wav = r.Audio = new MonoWavWriter(r.Stem + "_audio.wav", 48000);
+                r.Demod = new Demodulator(rx.ZoomRate, 48000) { Volume = 0.5f };
+                r.Demod.SetMode(ToDemod(target.Mode));
+                r.Demod.Audio += m => wav.Write(m.Span);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _autoNote = "audio: " + ex.Message; }
         }
-        var (wf, off) = (run.Waterfall, _offset);
-        rx.PassTap = iq =>
+        if (!_set.AutoIq) return;
+        if (FreeGb(_set.RecordFolderPath) < 2) { _autoNote = "I/Q: meno di 2 GB liberi"; return; }
+        try
         {
-            wf.Process(iq, DateTime.UtcNow + off);
-            dm?.Process(iq);
-        };
-        run.Ready = true;
-        if (_set.AutoIq && StartRecording(true) is { } e) _autoNote = "I/Q: " + e;
-        FillAutoRows();
-        StatusText.Text = $"Ascolto automatico: {run.Sat.Name}, {run.Tx.Label}";
+            r.Recorder = new IqRecorder(new IqRecording
+            {
+                WavPath = Path.Combine(_set.RecordFolderPath, $"{now:yyyyMMdd_HHmmss}Z_{SafeName(r.Sat.Name)}_{target.NominalHz / 1000:0}kHz.wav"),
+                Satellite = r.Sat.Name, NoradId = r.Sat.NoradId, TleLine1 = r.Sat.Tle.Line1, TleLine2 = r.Sat.Tle.Line2,
+                TransmitterUuid = r.Tx.Uuid, Transmitter = r.Tx.Label, NominalHz = target.NominalHz, Mode = target.Mode.ToString(),
+                StartUtc = now, SampleRate = rx.ZoomRate, Source = rx.Source.Name,
+            });
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { _autoNote = "I/Q: " + ex.Message; }
     }
 
-    /// <summary>Fine del passaggio (o interruzione): salva l'immagine e rimette l'SDR com'era.</summary>
+    private void CheckMedia()
+    {
+        var open = _autoRuns.Where(r => r.Recorder is not null).ToList();
+        if (open.Count == 0) return;
+        bool full = FreeGb(_set.RecordFolderPath) < 1;
+        foreach (var r in open.Where(r => full || r.Recorder!.Error is not null))
+        {
+            _autoNote = "I/Q: " + (r.Recorder!.Error ?? "disco quasi pieno");
+            r.Recorder.Dispose();
+            r.Recorder = null;
+            RefreshRecordings();
+        }
+    }
+
+    /// <summary>Interrompe tutto salvando quello che c'è, e rimette l'SDR com'era.</summary>
     private void EndAuto(string why, bool sdrStopping = false)
     {
-        if (_autoRun is not { Ready: true } run) return;
-        var now = Now;
-        if (_sdr is { } rx) rx.PassTap = null;
-        if (_rec is not null) StopRecording(why);
+        if (_auto is null) return;
+        foreach (var r in _autoRuns.ToList()) EndRun(r, why);
+        EndSession(sdrStopping);
+    }
+
+    private void EndRun(AutoRun r, string why)
+    {
+        _autoRuns.Remove(r);
+        if (_sdr is { } rx) rx.Channels = _autoRuns.Select(k => k.Channel).OfType<PassChannel>().ToArray();
+        _sim?.SetSignal("sat" + r.Sat.NoradId, 0, 0);
+        _autoDone[r.Sat.NoradId] = r.Pass.Los;
+        r.Audio?.Dispose();
+        if (r.Recorder is { } rec)
+        {
+            rec.Dispose();
+            RefreshRecordings();
+        }
+        SaveAuto(r, why);
+        _autoDirty = true;
+    }
+
+    private void EndSession(bool sdrStopping = false)
+    {
+        if (_auto is not { } a) return;
+        _auto = null;
         _autoRun = null;
-        _autoDone[run.Sat.NoradId] = run.Pass.Los;
-        run.Audio?.Dispose();
-        SaveAuto(run, why);
+        _autoShown = "";
+        if (_sdr is { } rx)
+        {
+            rx.Channels = [];
+            rx.HoldDecoder = false;
+        }
         if (!sdrStopping)
         {
-            if (run.StartedSdr) StopSdr();
-            if (run.OpenedPanel) SdrToggle.IsChecked = false;
+            if (a.StartedSdr) StopSdr();
+            if (a.OpenedPanel) SdrToggle.IsChecked = false;
         }
-        if (run.Terra) SetTerra(true);
+        if (a.Terra) SetTerra(true);
         _sdrModeTx = null;
         SdrFollow();
-        _autoDirty = true;
         FillAutoRows();
     }
 
@@ -263,11 +449,11 @@ public partial class MainWindow
     {
         var wf = run.Waterfall!;
         var rows = wf.Snapshot();
-        string wav = run.Stem + "_audio.wav";
-        if (rows.Count(r => r is not null) * wf.RowS < 20)
+        double heard = rows.Count(r => r is not null) * wf.RowS;
+        if (heard < 20)
         {
             StatusText.Text = $"Ascolto automatico: {run.Sat.Name}, troppo breve per salvarlo ({why})";
-            try { if (run.Audio is not null) File.Delete(wav); }
+            try { if (run.Audio is not null) File.Delete(run.Stem + "_audio.wav"); }
             catch (IOException) { }
             return;
         }
@@ -277,7 +463,7 @@ public partial class MainWindow
             PngPath = run.Stem + ".png", Satellite = run.Sat.Name, NoradId = run.Sat.NoradId, Transmitter = run.Tx.Label,
             NominalHz = run.Tx.DownlinkHz ?? 0, Mode = run.Tx.Mode ?? "", StartUtc = wf.StartUtc,
             EndUtc = wf.StartUtc.AddSeconds(rows.Length * wf.RowS), AosUtc = run.Pass.Aos, TcaUtc = run.Pass.Tca, LosUtc = run.Pass.Los,
-            MaxElDeg = run.Pass.MaxElDeg, TraceDb = Math.Round(db, 2), TraceHz = Math.Round(hz),
+            MaxElDeg = run.Pass.MaxElDeg, TraceDb = Math.Round(db, 2), TraceHz = Math.Round(hz), HeardS = Math.Round(heard),
         };
         try
         {
@@ -298,7 +484,9 @@ public partial class MainWindow
         if (!AutoBody.IsVisible) return;
         static string Mmss(TimeSpan d) => d.TotalHours >= 1 ? $"{(int)d.TotalHours} h {d.Minutes:00} m" : $"{(int)d.TotalMinutes}:{d.Seconds:00}";
         (string text, IBrush brush) = _autoRun is { } a
-            ? ($"{a.Sat.Name} · {Mmss(t - a.Start)} di {Mmss(a.Pass.Los - a.Start)}" + (_autoNote.Length > 0 ? " · " + _autoNote : ""), Palette.Red)
+            ? ((_autoRuns.Count > 1 ? (_autoRuns.All(OnAir) ? "" : $"turno {Mmss(_auto!.Turn!.End > t ? _auto.Turn.End - t : TimeSpan.Zero)} · ")
+                    + string.Join(" + ", _autoRuns.Where(OnAir).Select(r => r.Sat.Name))
+                    : $"{a.Sat.Name} · {Mmss(t - a.Start)} di {Mmss(a.Pass.Los - a.Start)}") + (_autoNote.Length > 0 ? " · " + _autoNote : ""), Palette.Red)
             : !_set.AutoListen ? ("spento", Palette.Dim)
             : wait.Length > 0 ? ("in attesa: " + wait, Palette.Text)
             : _autoQueue.FirstOrDefault(p => p.Pass.Aos > t && !AutoSkipped(p)) is { } n
@@ -330,6 +518,10 @@ public partial class MainWindow
         if (_autoUpdating || !_ready) return;
         _set.AutoIq = AutoIqToggle.IsChecked == true;
         _set.AutoAudio = AutoAudioToggle.IsChecked == true;
+        if (_set.AutoTurns == (AutoTurnToggle.IsChecked == true)) return;
+        _set.AutoTurns = AutoTurnToggle.IsChecked == true;
+        _autoDirty = true;
+        Tick();
     }
 
     private void OnAutoEl(object? sender, RoutedEventArgs e)
