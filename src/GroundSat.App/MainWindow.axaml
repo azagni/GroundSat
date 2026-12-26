@@ -235,6 +235,8 @@
               <RadioButton x:Name="TabOther" Classes="tab" GroupName="bottom" Content="Registrazioni" IsCheckedChanged="OnBottomTab" />
               <RadioButton x:Name="TabIdentify" Classes="tab" GroupName="bottom" Content="Identifica" IsCheckedChanged="OnBottomTab"
                            ToolTip.Tip="Quale satellite ho ascoltato? Da ora e frequenza, o seguendo il segnale con l'SDR" />
+              <RadioButton x:Name="TabAuto" Classes="tab" GroupName="bottom" Content="Auto" IsCheckedChanged="OnBottomTab"
+                           ToolTip.Tip="Ascolta da solo i passaggi dei preferiti e ne salva il waterfall. In rosso: ascolto in corso" />
             </StackPanel>
           </Grid>
 
@@ -613,6 +615,99 @@
               <TextBlock x:Name="IdEmpty" Grid.Row="4" Classes="label" HorizontalAlignment="Center" TextAlignment="Center"
                          Text="Scrivere ora e frequenza dell'ascolto e premere CERCA,&#10;oppure ADESSO per quello che si sente con l'SDR." />
             </Grid>
+          </Grid>
+
+          <!-- Ascolto automatico: coda dei passaggi e immagini salvate -->
+          <Grid x:Name="AutoBody" Grid.Row="2" IsVisible="False" RowDefinitions="Auto,8,Auto,2,*" ColumnDefinitions="*,16,*">
+            <Grid Grid.ColumnSpan="3" ColumnDefinitions="Auto,8,Auto,8,86,8,Auto,8,Auto,12,*,12,Auto">
+              <ToggleButton x:Name="AutoToggle" Classes="pill small" Content="AUTO" MinWidth="64" HorizontalContentAlignment="Center"
+                            IsCheckedChanged="OnAutoToggle"
+                            ToolTip.Tip="Ascolta da solo i passaggi in coda, uno alla volta. Usa solo l'SDR: rotore, CAT e trasmissione non cambiano. Acceso, il PC non va in sospensione" />
+              <Button Grid.Column="2" Classes="pill small" Content="SATELLITI" MinWidth="80" HorizontalContentAlignment="Center"
+                      ToolTip.Tip="Quali preferiti ascoltare">
+                <Button.Flyout>
+                  <Flyout Placement="TopEdgeAlignedLeft" FlyoutPresenterClasses="bands" Opened="OnAutoSatsOpened">
+                    <StackPanel Width="340" Spacing="8">
+                      <TextBlock Classes="title" Text="PREFERITI DA ASCOLTARE" />
+                      <ScrollViewer MaxHeight="340"><StackPanel x:Name="AutoSatRows" Spacing="2" /></ScrollViewer>
+                      <TextBlock Classes="label" TextWrapping="Wrap"
+                                 Text="Si ascolta il trasmettitore scelto nel pannello del satellite; al posto di un transponder largo, il suo beacon. I preferiti si cambiano in Impostazioni › Satelliti." />
+                    </StackPanel>
+                  </Flyout>
+                </Button.Flyout>
+              </Button>
+              <Border Grid.Column="4" Height="22" CornerRadius="11" BorderBrush="{StaticResource GsLine}" BorderThickness="1.5" VerticalAlignment="Center"
+                      ToolTip.Tip="Solo i passaggi che arrivano almeno a questa elevazione">
+                <Grid ColumnDefinitions="22,*,22">
+                  <Button Classes="step" Content="−" Tag="-1" Click="OnAutoEl" />
+                  <TextBlock x:Name="AutoElText" Grid.Column="1" FontSize="11" FontFeatures="+tnum" Foreground="{StaticResource GsText}"
+                             HorizontalAlignment="Center" VerticalAlignment="Center" />
+                  <Button Grid.Column="2" Classes="step" Content="+" Tag="1" Click="OnAutoEl" />
+                </Grid>
+              </Border>
+              <ToggleButton x:Name="AutoIqToggle" Grid.Column="6" Classes="pill small" Content="I/Q" MinWidth="44" HorizontalContentAlignment="Center"
+                            IsCheckedChanged="OnAutoOption"
+                            ToolTip.Tip="Salva anche il canale I/Q fra le Registrazioni, da riascoltare: circa 11,5 MB al minuto. Vale dal prossimo passaggio" />
+              <ToggleButton x:Name="AutoAudioToggle" Grid.Column="8" Classes="pill small" Content="AUDIO" MinWidth="56" HorizontalContentAlignment="Center"
+                            IsCheckedChanged="OnAutoOption"
+                            ToolTip.Tip="Salva anche l'audio demodulato (WAV accanto all'immagine): circa 5,8 MB al minuto. Vale dal prossimo passaggio" />
+              <TextBlock x:Name="AutoStatus" Grid.Column="10" FontSize="12" FontFeatures="+tnum" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              <Button Grid.Column="12" Classes="pill small" Content="CARTELLA" MinWidth="80" HorizontalContentAlignment="Center" Click="OnAutoFolder" />
+            </Grid>
+            <Border Grid.Row="2" Padding="6,0" ClipToBounds="True">
+              <DockPanel>
+                <TextBlock Classes="label small a0" Text="AOS" />
+                <TextBlock Classes="label small a1" Text="In coda" />
+                <TextBlock Classes="label small a2" Text="El." />
+                <TextBlock Classes="label small a3" Text="Durata" />
+                <TextBlock Classes="label small" Text="MHz" />
+              </DockPanel>
+            </Border>
+            <ListBox x:Name="AutoQueue" Grid.Row="4" Classes="compact">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="app:AutoRow">
+                  <DockPanel Background="Transparent" ToolTip.Tip="{Binding Tip}">
+                    <TextBlock Classes="cell a0" Text="{Binding Time}" FontFamily="{StaticResource GsMono}" Foreground="{Binding Brush}" />
+                    <TextBlock Classes="cell a1" Text="{Binding Name}" Foreground="{Binding Brush}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Classes="cell a2" Text="{Binding Elevation}" />
+                    <TextBlock Classes="cell a3" Text="{Binding Length}" FontFamily="{StaticResource GsMono}" />
+                    <TextBlock Classes="cell" Text="{Binding Frequency}" Foreground="{StaticResource GsDim}" />
+                  </DockPanel>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+            <TextBlock x:Name="AutoQueueEmpty" Grid.Row="4" Classes="label" HorizontalAlignment="Center" TextAlignment="Center"
+                       Text="Nessun passaggio dei preferiti scelti&#10;a questa elevazione nelle prossime 24 ore." IsVisible="False" />
+            <Border Grid.Row="2" Grid.Column="2" Padding="6,0" ClipToBounds="True">
+              <DockPanel>
+                <TextBlock Classes="label small a0" Text="Data" />
+                <TextBlock Classes="label small a0" Text="Ora" />
+                <TextBlock Classes="label small a1" Text="Salvati" />
+                <TextBlock Classes="label small a2" Text="El." />
+                <TextBlock Classes="label small" Text="Traccia" ToolTip.Tip="Segnale fermo al centro del waterfall: dB medi sul rumore" />
+              </DockPanel>
+            </Border>
+            <ListBox x:Name="AutoSaved" Grid.Row="4" Grid.Column="2" Classes="compact" DoubleTapped="OnSavedDouble">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="app:SavedPassRow">
+                  <DockPanel Background="Transparent" ToolTip.Tip="{Binding Tip}">
+                    <Button DockPanel.Dock="Right" Classes="trash" Click="OnSavedDelete"
+                            ToolTip.Tip="Manda immagine, dati e audio nel Cestino di Windows">
+                      <Path Data="M2,3.5 H12 M5,3.5 V2 H9 V3.5 M3.2,3.5 L3.8,12.5 H10.2 L10.8,3.5 M5.7,5.8 V10.4 M8.3,5.8 V10.4"
+                            Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.2" StrokeJoin="Round" StrokeLineCap="Round"
+                            Width="14" Height="14" />
+                    </Button>
+                    <TextBlock Classes="cell a0" Text="{Binding Date}" Foreground="{StaticResource GsDim}" />
+                    <TextBlock Classes="cell a0" Text="{Binding Time}" FontFamily="{StaticResource GsMono}" />
+                    <TextBlock Classes="cell a1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Classes="cell a2" Text="{Binding Elevation}" />
+                    <TextBlock Classes="cell" Text="{Binding Trace}" Foreground="{Binding TraceBrush}" />
+                  </DockPanel>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+            <TextBlock x:Name="AutoSavedEmpty" Grid.Row="4" Grid.Column="2" Classes="label" HorizontalAlignment="Center" TextAlignment="Center"
+                       Text="Nessun passaggio salvato." IsVisible="False" />
           </Grid>
 
           <!-- Registrazioni del canale SDR -->

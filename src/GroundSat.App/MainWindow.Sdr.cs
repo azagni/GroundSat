@@ -430,6 +430,7 @@ public partial class MainWindow
 
     private void StopSdr()
     {
+        EndAuto("SDR fermo", sdrStopping: true);
         StopRecording("SDR fermo");
         _sdrTimer?.Stop();
         var rx = _sdr;

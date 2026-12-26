@@ -8,7 +8,7 @@
 
 <p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e decodifica dei pacchetti in un'unica finestra</p>
 
-<p class="cop-ver">Versione 0.8.21 · dicembre 2026</p>
+<p class="cop-ver">Versione 0.9.0 · dicembre 2026</p>
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
@@ -131,15 +131,15 @@ I passi 3, 4 e 5 sono facoltativi: senza radio, rotore e SDR GroundSat funziona 
 | 11 | Strategia Doppler e tasto CAT | [§10](#10-strategie-doppler-full-rx-tx-iso), [§11](#11-comando-della-radio-cat) |
 | 12 | Satellite selezionato, stato e trasmettitore | [§9](#9-dati-del-satellite-trasmettitori-e-doppler) |
 | 13 | Frequenze RX/TX con il Doppler e dati di posizione | [§9](#9-dati-del-satellite-trasmettitori-e-doppler) |
-| 14 | Schede Passaggi · Multi RX · Decoder · Registrazioni · Identifica | [§8](#8-passaggi-e-linea-temporale), [§13](#13-ricevitore-sdr-e-cascata), [§14](#14-decoder-e-programmi-esterni) |
+| 14 | Schede Passaggi · Multi RX · Decoder · Registrazioni · Identifica · Auto | [§8](#8-passaggi-e-linea-temporale), [§13](#13-ricevitore-sdr-e-cascata), [§14](#14-decoder-e-programmi-esterni) |
 
 La finestra si apre larga 1440 pixel e si può stringere fino a 1180; quando manca spazio le etichette dei
 comandi SDR e del decoder diventano suggerimenti, ma i comandi restano tutti visibili.
 
-Il riquadro in basso a sinistra ha cinque **schede**: **Passaggi** (tabella e linea temporale, §8),
+Il riquadro in basso a sinistra ha sei **schede**: **Passaggi** (tabella e linea temporale, §8),
 **Multi RX** (tutti i satelliti di una banda sotto la cascata, §13),
-**Decoder** (pacchetti ricevuti e qualità del segnale, §14), **Registrazioni** (canale dell'SDR e riascolto, §13)
-e **Identifica** (quale satellite si sta ascoltando, §13). Un clic sul nome cambia scheda; la scelta si ricorda alla riapertura.
+**Decoder** (pacchetti ricevuti e qualità del segnale, §14), **Registrazioni** (canale dell'SDR e riascolto, §13),
+**Identifica** (quale satellite si sta ascoltando, §13) e **Auto** (ascolto automatico dei passaggi, §13). Un clic sul nome cambia scheda; la scelta si ricorda alla riapertura.
 I comandi di ogni scheda sono nella riga sotto i nomi delle schede.
 
 Con la cascata SDR chiusa la mappa occupa tutta la colonna sinistra:
@@ -696,6 +696,48 @@ posto: «probabile» non è una conferma, e anche «quasi certo» in rari casi p
 numero provvisorio e con quello definitivo. I TLE usati sono quelli in catalogo: per ascolti più lontani di
 14 giorni l'identificazione non si fa.
 
+### Auto: ascolto automatico dei passaggi
+
+![Scheda Auto](img/pannello-auto.png)
+
+Con **AUTO** acceso GroundSat ascolta da solo i passaggi dei satelliti preferiti e ne salva il waterfall, come una stazione
+SatNOGS. All'AOS accende l'SDR se è fermo, segue il satellite corretto per il Doppler e al LOS salva l'immagine; poi rimette
+l'SDR com'era. Il nome della scheda diventa **rosso** durante l'ascolto.
+
+| Comando | Funzione |
+|---|---|
+| **AUTO** | accende e spegne l'ascolto automatico; si ricorda alla riapertura. Spegnendolo a metà passaggio si salva la parte ricevuta |
+| **SATELLITI** | quali preferiti ascoltare, con la frequenza che verrà usata |
+| **− 20° +** | elevazione che il passaggio deve raggiungere per essere ascoltato |
+| **I/Q** | salva anche il canale fra le Registrazioni, da riascoltare e decodificare (circa 11,5 MB al minuto) |
+| **AUDIO** | salva anche l'audio demodulato, un WAV accanto all'immagine (circa 5,8 MB al minuto) |
+| **CARTELLA** | apre la cartella delle immagini, `Immagini\GroundSat Passaggi` |
+
+A sinistra c'è la **coda** delle prossime 24 ore. Si ascolta un satellite alla volta: se due passaggi si sovrappongono resta il
+più alto, e un ascolto cominciato non si interrompe per un altro. A destra i passaggi **salvati**: un doppio clic apre
+l'immagine, il cestino manda i file nel Cestino di Windows.
+
+**Quale frequenza.** Il trasmettitore scelto nel pannello del satellite (§9). Se è un transponder più largo di 30 kHz, che nel
+waterfall non starebbe, si ascolta il suo beacon.
+
+![Waterfall di un passaggio](img/passaggio-auto.png)
+
+**Come si legge l'immagine.** Lo zero è la frequenza calcolata del satellite e il tempo sale dal basso verso l'alto; a destra
+c'è l'elevazione e le tacche arancioni segnano il TCA. Il ricevitore insegue il Doppler, quindi:
+
+- la traccia del **satellite** resta **ferma e verticale**, vicino allo zero. Uno scostamento costante viene dal Clock (ppm) o
+  dalla frequenza vera del satellite; una traccia curva da TLE vecchi;
+- un segnale **terrestre** ha frequenza fissa e nell'immagine disegna una **S**.
+
+Nell'esempio, con segnali simulati, le due tracce verticali sono del satellite e le tre a S sono terrestri.
+
+**Traccia**, nell'elenco, è il segnale medio al centro (entro ±3 kHz) sopra il rumore; «—» se non si distingue. Un satellite che
+manda solo pochi pacchetti può restare sotto la soglia: l'immagine va comunque guardata.
+
+**Cosa non tocca.** Il satellite selezionato resta quello scelto, e con lui rotore, CAT e trasmissione: l'antenna **non segue**
+il passaggio automatico. Durante l'ascolto la sintonia dell'SDR è bloccata e il decoder resta in attesa. AUTO aspetta se è in
+corso una registrazione, un riascolto, Identifica o una trasmissione FT4. Con AUTO acceso il PC non va in sospensione da solo.
+
 ### Segnale acustico di AOS
 
 Con *Audio AOS* attivo (*Impostazioni › Stazione*) GroundSat suona un breve «plin plon» quando il
@@ -1103,6 +1145,7 @@ Versione, autore, licenza e crediti dei dati e delle librerie usate.
 | `%APPDATA%\GroundSat\tle.txt`, `transmitters.json` | copie locali di TLE e trasmettitori SatNOGS, usate anche senza rete |
 | `%APPDATA%\GroundSat\pacchetti\AAAA-MM-GG.txt` | pacchetti ricevuti dai decoder, un file al giorno (§14) |
 | `%APPDATA%\GroundSat\groundsat_ft4.adi` | log ADIF dei QSO in FT4, da importare nel proprio programma di log. Satellite e frequenze ci sono solo se il satellite scelto era in vista |
+| `Immagini\GroundSat Passaggi\*_auto.png`, `*_auto.json`, `*_auto_audio.wav` | passaggi dell'ascolto automatico (§13); la cartella si cambia con `AutoFolder` in `settings.json`, a programma chiuso |
 | `Documenti\GroundSat Registrazioni\*.wav`, `*.json` | registrazioni del canale SDR (§13); la cartella si cambia con `RecordFolder` in `settings.json`, a programma chiuso |
 | `%APPDATA%\GroundSat\save-error.txt` | compare solo se le impostazioni non si sono potute salvare |
 

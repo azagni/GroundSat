@@ -23,6 +23,7 @@ Autore: Alberto Zagni, I2KBD.
   inseguimento del satellite e giorno/notte dalle foto NASA.
 - Footprint e traccia al suolo, radar del cielo dal QTH, pannello dati, tabella e grafico dei
   passaggi, tempo simulato, ora locale o UTC.
+- Ascolto automatico dei passaggi dei preferiti con l'SDR, con l'immagine del waterfall corretta per il Doppler.
 - Beacon e transponder di ogni satellite dal database SatNOGS, più un file dell'utente;
   strategia Doppler FULL / RX / TX / ISO (isofrequenza).
 - Rotore GS-232 (ARCO, ERC-M) con TRACK, PARK e STOP.

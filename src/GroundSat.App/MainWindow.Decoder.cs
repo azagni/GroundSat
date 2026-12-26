@@ -93,6 +93,7 @@ public partial class MainWindow
         InitFtTx();
         InitRecord();
         InitIdentify();
+        InitAuto();
         FtWaterfall.Tuned += hz => FtWaterfall.MarkerHz = Math.Clamp(Math.Round(hz), 100, 2900);
         DecoderLog.DoubleTapped += (_, _) =>
         {
@@ -112,7 +113,7 @@ public partial class MainWindow
         DecoderHead.SizeChanged += (_, e) => CompactDecoderHead(e.NewSize.Width);
         DecoderCount.DoubleTapped += (_, _) => OpenPacketFolder();
         ToolTip.SetTip(DecoderCount, $"Registro: {PacketFolder}\nDoppio clic: apre la cartella");
-        (_set.BottomTab switch { 1 => TabDecoder, 2 => TabOther, 3 => TabIdentify, 4 => TabMulti, _ => TabPasses }).IsChecked = true;
+        (_set.BottomTab switch { 1 => TabDecoder, 2 => TabOther, 3 => TabIdentify, 4 => TabMulti, 5 => TabAuto, _ => TabPasses }).IsChecked = true;
         SyncDecoderChoices(force: true);
         DecoderSync();
     }
@@ -121,13 +122,14 @@ public partial class MainWindow
 
     private void OnBottomTab(object? sender, RoutedEventArgs e)
     {
-        if (sender is not RadioButton { IsChecked: true } rb || IdBody is null) return;   // anche durante il caricamento
+        if (sender is not RadioButton { IsChecked: true } rb || IdBody is null || AutoBody is null) return;   // anche durante il caricamento
         // la scheda da chi accende: quella spenta lo segnala dopo, quindi rileggere le tre darebbe la vecchia
-        int i = rb == TabDecoder ? 1 : rb == TabOther ? 2 : rb == TabIdentify ? 3 : rb == TabMulti ? 4 : 0;
+        int i = rb == TabDecoder ? 1 : rb == TabOther ? 2 : rb == TabIdentify ? 3 : rb == TabMulti ? 4 : rb == TabAuto ? 5 : 0;
         PassesBody.IsVisible = i is 0 or 4;
         DecoderBody.IsVisible = i == 1;
         OtherBody.IsVisible = i == 2;
         IdBody.IsVisible = i == 3;
+        AutoBody.IsVisible = i == 5;
         if (_ready) _set.BottomTab = i;
         ShowMulti(i == 4);
         if (i == 1) DecoderTick();

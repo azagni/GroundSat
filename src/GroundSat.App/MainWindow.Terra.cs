@@ -58,6 +58,11 @@ public partial class MainWindow
     {
         bool on = SdrTerraToggle.IsChecked == true;
         if (on == _set.SdrTerra) return;
+        if (AutoHolds())
+        {
+            Dispatcher.UIThread.Post(() => SdrTerraToggle.IsChecked = _set.SdrTerra);      // qui dentro il tasto resterebbe acceso
+            return;
+        }
         _set.SdrTerra = on;
         _terraAnchor = _set.SdrTerraHz;
         _decView = null;                                    // tornando al satellite non è un AOS
@@ -88,9 +93,18 @@ public partial class MainWindow
         SdrFollow();
     }
 
+    /// <summary>Durante un passaggio automatico la sintonia non si tocca.</summary>
+    private bool AutoHolds()
+    {
+        if (_autoRun is not { Ready: true } a) return false;
+        StatusText.Text = $"L'SDR sta seguendo {a.Sat.Name} (ascolto automatico): per usarlo spegni AUTO nella scheda Auto";
+        return true;
+    }
+
     /// <summary>Clic sulla cascata: il cursore va dove si è cliccato, quale che sia la strategia Doppler.</summary>
     private void SdrTune(double hz)
     {
+        if (AutoHolds()) return;
         hz = Math.Round(hz / 10) * 10;
         if (_set.SdrTerra) { SetTerraHz(hz, false); return; }
         if (SdrTargetNow() is not { } t) return;
@@ -103,7 +117,7 @@ public partial class MainWindow
     /// <summary>Rotella: sintonia fine.</summary>
     private void SdrWheel(int dir, KeyModifiers keys)
     {
-        if (SdrTargetNow() is not { } t) return;
+        if (AutoHolds() || SdrTargetNow() is not { } t) return;
         double step = ManualTuning.StepHz(t.Mode == CatMode.Fm, keys.HasFlag(KeyModifiers.Shift), keys.HasFlag(KeyModifiers.Control));
         if (_set.SdrTerra) { SetTerraHz(ManualTuning.Next(_set.SdrTerraHz, dir, step), false); return; }
         ShiftSatellite(dir * step);                         // pannello e CAT al prossimo giro, entro mezzo secondo
@@ -136,7 +150,7 @@ public partial class MainWindow
     /// <summary>Doppio clic sullo scostamento nella casella RX (anche con TERRA, che è un'altra frequenza).</summary>
     private void OnTuningReset(object? sender, TappedEventArgs e)
     {
-        if (_satDownHz is null && _isoRxHz is null) return;
+        if (_autoRun is not null || _satDownHz is null && _isoRxHz is null) return;
         _satDownHz = _isoRxHz = null;
         Tick();
         SdrFollow();

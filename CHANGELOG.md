@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.0 — 26/12/2026
+
+- Nuova scheda **Auto**: ascolto automatico dei passaggi, come una stazione SatNOGS. I preferiti scelti si ascoltano da soli, uno
+  alla volta (se si sovrappongono vince il più alto), corretti per il Doppler; per ognuno si salva l'immagine del waterfall, con il
+  satellite fermo al centro e i segnali terrestri a forma di S. A richiesta anche il canale I/Q e l'audio.
+- Usa solo l'SDR, che si accende e si spegne da solo: satellite selezionato, rotore, CAT e trasmissione non cambiano.
+- «Traccia» dice se al centro c'è davvero un segnale: media nel tempo, a cui un terrestre che attraversa il centro non contribuisce.
+
 ## 0.8.21 — 25/12/2026
 
 - Cascata SDR: tasto **SOLO DOPPLER** (**Δf** nelle finestre strette). Toglie i segnali continui fermi in frequenza e rallenta la

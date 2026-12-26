@@ -421,6 +421,10 @@
     <Style Selector="TextBlock.i3"><Setter Property="Width" Value="58" /></Style>
     <Style Selector="TextBlock.i4"><Setter Property="Width" Value="32" /></Style>
     <!-- colonne delle registrazioni -->
+    <Style Selector="TextBlock.a0"><Setter Property="Width" Value="44" /></Style>
+    <Style Selector="TextBlock.a1"><Setter Property="Width" Value="126" /></Style>
+    <Style Selector="TextBlock.a2"><Setter Property="Width" Value="36" /></Style>
+    <Style Selector="TextBlock.a3"><Setter Property="Width" Value="48" /></Style>
     <Style Selector="TextBlock.r0"><Setter Property="Width" Value="176" /></Style>
     <Style Selector="TextBlock.r1"><Setter Property="Width" Value="72" /></Style>
     <Style Selector="TextBlock.r2"><Setter Property="Width" Value="76" /></Style>

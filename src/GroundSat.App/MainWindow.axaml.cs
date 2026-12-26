@@ -329,6 +329,7 @@ public partial class MainWindow : Window
         UpdateMulti(t);
         RecordTick(selState is not null && selState.Look.ElDeg > _set.MinElevationDeg);
         UpdateDrift(t);
+        AutoTick(t);
     }
 
     private void UpdateClock(DateTime t)
@@ -482,6 +483,7 @@ public partial class MainWindow : Window
         if (_txUpdating || !_ready) return;
         if (TxCombo.SelectedItem is TxItem i && i.Tx.NoradId is int id)
             _set.SelectedTransmitter[id] = i.Tx.Uuid;
+        _autoDirty = true;
         _isoRxHz = null;
         _satDownHz = null;
         Tick();
@@ -1045,6 +1047,7 @@ public partial class MainWindow : Window
 
     protected override void OnClosing(WindowClosingEventArgs e)
     {
+        EndAuto("chiusura");
         EndReplay("", closing: true);
         _set.MapCenterLon = Map.CenterLon;
         _set.MapCenterLat = Map.CenterLat;
@@ -1063,14 +1066,19 @@ public partial class MainWindow : Window
     /// Per la cascata SDR, ricalcolato ogni 50 ms: la frequenza ascoltata lato satellite (quella della
     /// strategia FULL/RX/TX/ISO in uso) riportata a terra con il range-rate di questo istante.
     /// </summary>
-    private SdrTarget? SdrTargetNow()
+    private SdrTarget? SdrTargetNow() => _autoRun is { } a ? SatTarget(a.Sat, a.Tx, auto: true) : ChosenTargetNow();
+
+    /// <summary>Quello scelto dall'operatore, anche mentre l'SDR segue un passaggio automatico.</summary>
+    private SdrTarget? ChosenTargetNow() => _set.SdrTerra ? TerraTarget()
+        : Selected is { } sat && (TxCombo.SelectedItem as TxItem)?.Tx is { } tx ? SatTarget(sat, tx, auto: false) : null;
+
+    private SdrTarget? SatTarget(TrackedSatellite sat, Transmitter tx, bool auto)
     {
-        if (_set.SdrTerra) return TerraTarget();
-        if (Selected is not { } sat || (TxCombo.SelectedItem as TxItem)?.Tx is not { DownlinkHz: double nominal } tx) return null;
+        if (tx.DownlinkHz is not double nominal) return null;
         var st = sat.Compute(Now, _set.Qth);
         if (st is null) return null;
         double rr = st.Look.RangeRateKmS;
-        var r = DopplerPlan.Compute(tx, rr, _dopMode, _satDownHz, _isoRxHz);
+        var r = auto ? DopplerPlan.Compute(tx, rr, DopplerMode.Full) : DopplerPlan.Compute(tx, rr, _dopMode, _satDownHz, _isoRxHz);
         var (rxMode, _) = CatModes.For(tx);
         bool manual = _set.SdrModeByTx.TryGetValue(tx.Uuid, out var m) && Enum.TryParse(m, out CatMode chosen);
         var mode = manual ? Enum.Parse<CatMode>(m!) : rxMode ?? CatMode.Usb;
@@ -1081,7 +1089,7 @@ public partial class MainWindow : Window
         string modeWhy = manual ? "scelto a mano" : string.IsNullOrWhiteSpace(tx.Mode) ? "SatNOGS non indica il modo: USB"
                                                                                        : $"SatNOGS: {tx.Mode} → {autoName}";
         // Doppler spento (scelta per trasmettitore): cursore sulla frequenza lato satellite, la traccia scorre
-        bool dop = !_set.SdrNoDopplerTx.Contains(tx.Uuid);
+        bool dop = auto || !_set.SdrNoDopplerTx.Contains(tx.Uuid);
         // banda passante del transponder, trattata come il cursore: corretta per il Doppler solo se acceso
         double bandLo = double.NaN, bandHi = double.NaN;
         if (tx.IsTransponder && tx.DownlinkLow is double dl && tx.DownlinkHigh is double dh && dh > dl)

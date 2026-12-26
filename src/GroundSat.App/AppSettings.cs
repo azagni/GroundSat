@@ -178,8 +178,22 @@ public sealed class AppSettings
     public bool RecordAuto { get; set; }
     /// <summary>Filtro dei passaggi: bande di downlink (HF, VHF, UHF, SHF, X); vuoto = tutti i satelliti.</summary>
     public List<string> PassBands { get; set; } = [];
-    /// <summary>Scheda della fascia bassa alla chiusura: 0 Passaggi, 1 Decoder, 2 Registrazioni, 3 Identifica, 4 Multi RX.</summary>
+    /// <summary>Scheda della fascia bassa alla chiusura: 0 Passaggi, 1 Decoder, 2 Registrazioni, 3 Identifica, 4 Multi RX, 5 Auto.</summary>
     public int BottomTab { get; set; }
+
+    // ---- ascolto automatico dei passaggi (scheda Auto) ----
+    public bool AutoListen { get; set; }
+    /// <summary>Elevazione massima minima di un passaggio da ascoltare (gradi).</summary>
+    public int AutoMinElDeg { get; set; } = 20;
+    /// <summary>Preferiti da non ascoltare (numeri NORAD).</summary>
+    public List<int> AutoExcluded { get; set; } = [];
+    /// <summary>Oltre all'immagine: canale I/Q fra le registrazioni, audio demodulato.</summary>
+    public bool AutoIq { get; set; }
+    public bool AutoAudio { get; set; }
+    /// <summary>Cartella delle immagini ("" = Immagini\GroundSat Passaggi).</summary>
+    public string AutoFolder { get; set; } = "";
+    public string AutoFolderPath => AutoFolder.Trim().Length > 0 ? AutoFolder.Trim()
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "GroundSat Passaggi");
 
     // ---- programmi esterni (nel selettore del decoder come «Esterno · nome») ----
     public List<AppButton> Apps { get; set; } = AppButton.Defaults();

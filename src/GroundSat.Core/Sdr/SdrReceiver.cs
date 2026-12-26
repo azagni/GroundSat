@@ -60,6 +60,10 @@ public sealed class SdrReceiver : IDisposable
         set => _tap = value;
     }
 
+    /// <summary>Presa dell'ascolto automatico, sullo stesso canale; finché c'è, il decoder resta in attesa.</summary>
+    public IqTap? PassTap { get => _passTap; set => _passTap = value; }
+    private volatile IqTap? _passTap;
+
     /// <summary>Misura della portante sul canale di sintonia (null = spenta).</summary>
     public CarrierMeter? Meter { get => _meter; set => _meter = value; }
 
@@ -117,10 +121,11 @@ public sealed class SdrReceiver : IDisposable
         Zoom.Process(_out.AsSpan(0, 2 * n));
 
         var dm = _demod;
-        var tap = _tap;
+        var pass = _passTap;
+        var tap = pass is null ? _tap : null;                   // quello che si sente non è del satellite del decoder
         var meter = _meter;
         var rec = _recorder;
-        if (dm is not null || tap is not null || meter is not null || rec is not null)
+        if (dm is not null || tap is not null || pass is not null || meter is not null || rec is not null)
         {
             if (_workA.Length < iq.Length) _workA = new float[iq.Length];
             var wa = _workA.AsSpan(0, iq.Length);
@@ -132,6 +137,7 @@ public sealed class SdrReceiver : IDisposable
             var ch = _outA.AsSpan(0, 2 * na);
             dm?.Process(ch);
             tap?.Invoke(ch);
+            pass?.Invoke(ch);
             long centre = Source.CenterHz;
             rec?.Process(ch, centre + offset);
             // il primo blocco dopo una risintonia può contenere campioni del centro precedente

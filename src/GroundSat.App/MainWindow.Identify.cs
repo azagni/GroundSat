@@ -119,7 +119,8 @@ public partial class MainWindow
     {
         if (_idUpdating || !_ready) return;
         if (IdTrackToggle.IsChecked != true) { StopIdTrack(); return; }
-        string? err = _sdr is null ? "l'SDR è fermo"
+        string? err = _autoRun is not null ? "ascolto automatico in corso"
+            : _sdr is null ? "l'SDR è fermo"
             : _offset != TimeSpan.Zero && _sim is null && _replay is null ? "tempo simulato: premere «Ora»"
             : SdrTargetNow() is null ? "l'SDR non ha una frequenza" : null;
         if (err is null)

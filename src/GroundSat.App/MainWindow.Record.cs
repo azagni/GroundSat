@@ -46,6 +46,7 @@ public partial class MainWindow
     /// </summary>
     private void MeterSync(SdrReceiver rx, SdrTarget? t)
     {
+        if (_autoRun is not null) { rx.Meter = _meter = null; return; }      // si misura solo il satellite selezionato
         if (_idOn) { IdMeterSync(rx, t); return; }
         double half = double.NaN;
         var tx = CurrentTx;
@@ -135,12 +136,20 @@ public partial class MainWindow
         ShowRecord();
     }
 
-    private (int, string) RecKeyNow => (_set.SdrTerra ? 0 : _set.SelectedId, CurrentTx?.Uuid ?? "");
+    private (int, string) RecKeyNow => _autoRun is { } a ? (a.Sat.NoradId, a.Tx.Uuid) : (_set.SdrTerra ? 0 : _set.SelectedId, CurrentTx?.Uuid ?? "");
 
     private static double FreeGb(string folder)
     {
         try { return new DriveInfo(Path.GetPathRoot(Path.GetFullPath(folder))!).AvailableFreeSpace / 1e9; }
         catch (Exception ex) when (ex is IOException or ArgumentException or UnauthorizedAccessException) { return double.MaxValue; }
+    }
+
+    /// <summary>Nome di satellite adatto a un nome di file.</summary>
+    private static string SafeName(string name)
+    {
+        string safe = string.Concat(name.Select(c => char.IsLetterOrDigit(c) || c == '-' ? c : ' ')).Trim();
+        while (safe.Contains("  ")) safe = safe.Replace("  ", " ");
+        return safe.Replace(' ', '_');
     }
 
     private string? StartRecording(bool auto)
@@ -149,15 +158,13 @@ public partial class MainWindow
         if (_replay is not null) return "è in corso un riascolto";
         if (_sdr is not { } rx) return "l'SDR è fermo";
         if (_offset != TimeSpan.Zero && _sim is null) return "tempo simulato: premi «Ora»";
-        if (SdrTargetNow() is not { } t || CurrentTx is not { } tx) return "nessun downlink da registrare";
+        if (SdrTargetNow() is not { } t || HeardTx is not { } tx) return "nessun downlink da registrare";
         string folder = _set.RecordFolderPath;
         if (FreeGb(folder) < 2) return "meno di 2 GB liberi sul disco";
-        var sat = _set.SdrTerra ? null : Selected;
+        var sat = HeardSat;
         var now = Now;
         string name = sat?.Name ?? "Terrestre";
-        string safe = string.Concat(name.Select(c => char.IsLetterOrDigit(c) || c == '-' ? c : ' ')).Trim();
-        while (safe.Contains("  ")) safe = safe.Replace("  ", " ");
-        safe = safe.Replace(' ', '_');
+        string safe = SafeName(name);
         try
         {
             _rec = new IqRecorder(new IqRecording
@@ -232,12 +239,12 @@ public partial class MainWindow
         {
             if (r.Error is not null) StopRecording();
             else if (RecKeyNow != _recKey) StopRecording("cambiato trasmettitore");
-            else if (_recByAuto && !inView) StopRecording("LOS");
+            else if (_recByAuto && !inView && _autoRun is null) StopRecording("LOS");
             else if (FreeGb(_set.RecordFolderPath) < 1) StopRecording("disco quasi pieno");
         }
         if (!inView || _set.SelectedId != _recSkip) _recSkip = -1;
         // il satellite di prova è sempre in vista: da solo non si registra
-        if (_set.RecordAuto && _rec is null && inView && _recSkip < 0 && _sdr is not null && _replay is null && !_set.SdrTerra
+        if (_autoRun is null && _set.RecordAuto && _rec is null && inView && _recSkip < 0 && _sdr is not null && _replay is null && !_set.SdrTerra
             && _set.SelectedId != TestSatellite.NoradId && (_offset == TimeSpan.Zero || _sim is not null) && StartRecording(true) is not null)
             _recSkip = _set.SelectedId;                       // non si riprova a ogni giro
         ShowRecord();
@@ -308,6 +315,7 @@ public partial class MainWindow
             try { then = new TrackedSatellite(Tle.Parse(r.TleLine1, r.TleLine2, r.Satellite)); }
             catch (Exception ex) { StatusText.Text = "Riascolto: TLE della registrazione non valido, " + ex.Message; return; }
         }
+        EndAuto("riascolto");
         StopRecording("riascolto");
         _live = new LiveState(_set.SelectedId, terra ? null : _set.SelectedTransmitter.GetValueOrDefault(r.NoradId), _set.SdrTerra, _set.SdrTerraHz,
                               _set.SdrModeByTx.GetValueOrDefault(TerraUuid), _set.SdrPanel, _sdr is not null, terra ? null : _catalog.Swap(r.NoradId, then));
