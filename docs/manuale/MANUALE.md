@@ -8,7 +8,7 @@
 
 <p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e decodifica dei pacchetti in un'unica finestra</p>
 
-<p class="cop-ver">Versione 0.9.3 · dicembre 2026</p>
+<p class="cop-ver">Versione 0.9.4 · dicembre 2026</p>
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
@@ -744,6 +744,13 @@ dipende dai *Campioni I/Q* (*Impostazioni › SDR*): 1,35 MHz a 2,5 MS/s, 5,4 MH
 più carico per il PC (la banda piatta è misurata a 2,5 MS/s; a 10 è una stima). Se un satellite cadrebbe sulla riga al
 centro, la finestra scende di quanto basta, al più 100 kHz. Cambiando finestra durante un ascolto, la nuova vale subito solo se
 contiene i passaggi già cominciati.
+
+![La finestra intera nella cascata](img/auto-finestra-cascata.png)
+
+Con lo **Span** da 500 kHz in su la cascata mostra la finestra intera, con un triangolo **verde** su ogni satellite in ascolto;
+più stretto, ingrandisce il satellite ascoltato più alto. Con AUTO acceso l'SDR resta sulla finestra **anche nell'attesa**: un
+satellite selezionato che ne è fuori non si ascolta, e al posto della frequenza si legge «finestra Auto». Per usare l'SDR
+altrove: AUTO spento, o TERRA.
 
 Conviene la finestra fissa quando i preferiti stanno vicini: nessuna pausa e nessun pacchetto perso nei turni degli altri. Conviene
 A TURNO quando sono sparsi su tutta la banda o su bande diverse.

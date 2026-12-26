@@ -43,7 +43,7 @@ public partial class MainWindow
     private bool _spanShort;
     private void ShowSpan()
     {
-        string s = SpanLabel(SdrSpans[Math.Clamp(_set.SdrSpanIndex, 0, SdrSpans.Length - 1)], _sdr?.Source.SampleRate ?? _set.SdrSampleRate);
+        string s = SpanLabel(_windowShown is { } w ? w.HighHz - w.LowHz : SdrSpans[Math.Clamp(_set.SdrSpanIndex, 0, SdrSpans.Length - 1)], _sdr?.Source.SampleRate ?? _set.SdrSampleRate);
         SdrSpanText.Text = _spanShort ? s.Replace(" kHz", "k").Replace(" MHz", "M") : s;
     }
 
@@ -438,6 +438,8 @@ public partial class MainWindow
         _sdr = null;
         _sim = null;
         _sdrView = null;
+        _windowShown = null;
+        ShowSpan();
         rx?.Dispose();
         _demod = null;
         _audio?.Dispose();
@@ -470,7 +472,7 @@ public partial class MainWindow
 
     private void SdrPan(double centerHz, bool done)
     {
-        if (AutoHolds() || _sdr is not { } rx || SdrTargetNow() is not { } t) return;
+        if (AutoHolds() || _windowShown is not null || _sdr is not { } rx || SdrTargetNow() is not { } t) return;
         double fs = rx.Source.SampleRate, shown = Waterfall.SpanHz;
         if (_set.SdrTerra)
         {
@@ -525,6 +527,20 @@ public partial class MainWindow
         _panQuietUntil = Environment.TickCount64 + 150;
     }
 
+    // ---- finestra fissa dell'ascolto automatico
+
+    /// <summary>Da questa ampiezza in su la cascata mostra la finestra fissa intera; sotto, il satellite ascoltato.</summary>
+    private const double WindowSpanHz = 500e3;
+    /// <summary>La finestra fissa mostrata intera nella cascata; null = riquadro normale.</summary>
+    private FixedWindow? _windowShown;
+
+    /// <summary>
+    /// La finestra su cui l'SDR sta fermo: durante i passaggi automatici, e con AUTO acceso anche nell'attesa, a meno che
+    /// l'SDR non serva ad altro (TERRA, registrazione, riascolto, Identifica, FT4).
+    /// </summary>
+    private FixedWindow? HeldWindow() =>
+        _auto is { } a ? a.Turns.Fixed : _set.AutoListen && !_set.SdrTerra && AutoBusy() is null ? _autoWindow : null;
+
     /// <summary>Ogni 50 ms: centro dell'SDR, NCO, ritaglio, scala e didascalia.</summary>
     private void SdrFollow()
     {
@@ -533,12 +549,31 @@ public partial class MainWindow
         double fs = rx.Source.SampleRate;
         double span = SdrSpans[Math.Clamp(_set.SdrSpanIndex, 0, SdrSpans.Length - 1)];
 
-        bool full = span <= 0 || span >= fs;
-        double shown = full ? fs : span;
-        bool panned = _auto is null && PanHolds(t, shown);
+        var held = HeldWindow();
+        // nell'attesa si ascolta il satellite selezionato solo se cade nella finestra
+        bool outside = held is not null && _auto is null && t is not null && !held.Hears(t.RxHz);
+        if (outside) t = null;
+        var window = held is not null && (span <= 0 || span >= WindowSpanHz || t is null) ? held : null;
+        if (window != _windowShown)
+        {
+            _windowShown = window;
+            _sdrFrame = double.NaN;
+            ShowSpan();
+        }
+
+        bool full = window is null && (span <= 0 || span >= fs);
+        double shown = window is not null ? window.HighHz - window.LowHz : full ? fs : span;
+        bool panned = _auto is null && held is null && PanHolds(t, shown);
 
         try
         {
+            if (held is not null && _auto is null && rx.Source.CenterHz != held.CentreHz && (DateTime.UtcNow - _sdrRetuned).TotalSeconds >= 0.5)
+            {
+                rx.Source.SetCenter(held.CentreHz);
+                _sdrRetuned = DateTime.UtcNow;
+                Waterfall.Clear();
+            }
+            if (held is not null) _sdrNominal = double.NaN;    // lasciata la finestra, il centro si ricalcola
             if (t is not null)
             {
                 if (panned) PanRetune(rx, t, shown, fs);
@@ -550,7 +585,7 @@ public partial class MainWindow
                 static bool Inside(double rxHz, long c, double fs) => rxHz - c >= 0.02 * fs && rxHz - c <= 0.4 * fs;
                 bool newSat = t.NominalHz != _sdrNominal;
                 if (_auto is not null) AutoTune(rx);
-                else if (!panned && (newSat || !Inside(t.RxHz, rx.Source.CenterHz, fs)))
+                else if (held is null && !panned && (newSat || !Inside(t.RxHz, rx.Source.CenterHz, fs)))
                 {
                     long want = (long)(Math.Round((t.NominalHz - 0.1 * fs) / 1000) * 1000);
                     if (!Inside(t.RxHz, want, fs)) want = (long)(Math.Round((t.RxHz - 0.1 * fs) / 1000) * 1000);
@@ -592,8 +627,8 @@ public partial class MainWindow
         }
 
         long center = rx.Source.CenterHz;
-        bool zoom = !full && span <= ZoomMaxSpan && t is not null;
-        double frame = panned ? _sdrFrame : full || t is null ? center : Frame(t, shown);
+        bool zoom = window is null && !full && span <= ZoomMaxSpan && t is not null;
+        double frame = window is not null ? window.CentreHz : panned ? _sdrFrame : full || t is null ? center : Frame(t, shown);
         if (zoom) rx.ZoomOffsetHz = frame - center;
         // risoluzione: circa 1024 righe FFT sull'ampiezza mostrata (almeno una per pixel). Zoom fino a
         // 8192 punti (5,9 Hz, finestra 170 ms sovrapposta); spettro largo fino a 65536 solo quando si vede
@@ -623,6 +658,8 @@ public partial class MainWindow
         Waterfall.MoveTo(frame);                                // le righe già disegnate restano sulla loro frequenza
         (Waterfall.FlatCenterHz, Waterfall.FlatHz) = (center, ViewPan.Flat * fs);
         Waterfall.RelativeScale = false;
+        // finestra intera: un triangolo verde per ogni satellite in ascolto (in Multi RX ci pensa la sua scheda)
+        if (!_multi) Waterfall.SetInView(window is null ? [] : _autoRuns.Select(r => r.Channel).OfType<PassChannel>().Select(c => center + c.OffsetHz).ToList());
         if (t is not null)
         {
             double dop = t.RxHz - t.NominalHz;
@@ -657,8 +694,10 @@ public partial class MainWindow
         else
         {
             Waterfall.NominalHz = Waterfall.MarkerHz = Waterfall.BandLowHz = Waterfall.BandHighHz = double.NaN;
-            SdrCaption.Text = "nessun downlink";
-            ToolTip.SetTip(SdrFreq, "Scegli un satellite e un trasmettitore, o accendi TERRA");
+            SdrCaption.Text = outside ? "finestra Auto" : "nessun downlink";
+            ToolTip.SetTip(SdrFreq, outside
+                ? $"L'SDR è fermo sulla FINESTRA della scheda Auto, a {held!.CentreHz / 1e6:0.000} MHz: il satellite selezionato ne è fuori. Per ascoltarlo spegni AUTO"
+                : "Scegli un satellite e un trasmettitore, o accendi TERRA");
             PlainCaption();
         }
         MultiAxis();

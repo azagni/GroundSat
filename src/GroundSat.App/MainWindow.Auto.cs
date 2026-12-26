@@ -99,6 +99,7 @@ public partial class MainWindow
     private (DateTime From, int Version) _autoKey = (DateTime.MinValue, -1);
     private bool _autoDirty = true, _autoPlanning, _autoInTick, _autoUpdating;
     private DateTime _autoRetry;
+    private FixedWindow? _autoWindow;                          // ricalcolata ogni mezzo secondo
     private string _autoNote = "";
 
     private void InitAuto()
@@ -224,6 +225,7 @@ public partial class MainWindow
         {
             // finito un passaggio non ascoltato: può essersi liberato il posto per uno che gli si sovrapponeva
             if (_autoQueue.RemoveAll(p => p.Pass.Los <= t.AddSeconds(30)) > 0) _autoDirty = true;
+            var window = _autoWindow = AutoWindow();
             AutoPlanRefresh(t);
             if (_auto is not null && (AutoTimeOff || _autoRuns.Any(r => t < r.Start.AddSeconds(-2)))) EndAuto("ora spostata");
             foreach (var r in _autoRuns.Where(r => t >= r.Pass.Los).ToList()) EndRun(r, "LOS");
@@ -231,7 +233,6 @@ public partial class MainWindow
 
             string wait = "";
             var due = _set.AutoListen ? _autoQueue.Where(p => p.Pass.Aos <= t && !AutoSkipped(p)).ToList() : [];
-            var window = AutoWindow();
             if (window is not null) due = due.Where(p => window.Hears(p.Tx.DownlinkHz ?? 0)).ToList();
             else if (!_set.AutoTurns) due = _autoRuns.Count > 0 ? [] : due.Take(1).ToList();
             if (due.Count > 0 && _auto is null)

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.4 — 26/12/2026
+
+- **FINESTRA**: la cascata mostra la finestra intera, dal satellite scelto al bordo superiore, con un triangolo verde su ogni
+  satellite in ascolto. Prima si centrava sul satellite ascoltato. Con lo Span sotto 500 kHz si ingrandisce quello, come prima.
+- **FINESTRA**: con AUTO acceso l'SDR resta sulla finestra anche fra un passaggio e l'altro. Prima, nell'attesa, seguiva il
+  satellite selezionato. Torna libero con AUTO spento, TERRA, una registrazione, Identifica o un riascolto.
+
 ## 0.9.3 — 26/12/2026
 
 - Scheda **Auto**, tasto **FINESTRA**: senza turni l'SDR resta fermo su una finestra che parte dal satellite scelto (di serie
