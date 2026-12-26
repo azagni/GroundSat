@@ -92,6 +92,7 @@ public partial class MainWindow
         AutoAudioToggle.IsChecked = _set.AutoAudio;
         _autoUpdating = false;
         AutoElText.Text = $"{_set.AutoMinElDeg}°";
+        InitAutoBands();
         StayAwake(_set.AutoListen);
         RefreshSaved();
     }
@@ -121,7 +122,7 @@ public partial class MainWindow
     }
 
     private Transmitter? AutoTx(int norad) =>
-        AutoPlan.PickTx(_tx.ForSatellite(norad), _set.SelectedTransmitter.GetValueOrDefault(norad), AutoMinHz, AutoMaxHz);
+        AutoPlan.PickTx(_tx.ForSatellite(norad), _set.SelectedTransmitter.GetValueOrDefault(norad), AutoMinHz, AutoMaxHz, _set.AutoBands);
 
     private void FillAutoRows()
     {
@@ -340,6 +341,50 @@ public partial class MainWindow
         Tick();
     }
 
+    private readonly List<(DownlinkBand Band, TextBlock Count)> _autoBandRows = [];
+
+    /// <summary>Un tasto per banda, come in FILTRA; quelle oltre il campo dell'SDR non ci sono.</summary>
+    private void InitAutoBands()
+    {
+        foreach (var b in DownlinkBand.All.Where(b => b.LowHz < AutoMaxHz))
+        {
+            var toggle = new Avalonia.Controls.Primitives.ToggleButton
+            {
+                Content = b.Code, Width = 72, HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Center,
+                IsChecked = _set.AutoBands.Contains(b.Code),
+            };
+            toggle.Classes.Add("pill");
+            toggle.Classes.Add("small");
+            toggle.IsCheckedChanged += (_, _) =>
+            {
+                _set.AutoBands.RemoveAll(c => c == b.Code);
+                if (toggle.IsChecked == true) _set.AutoBands.Add(b.Code);
+                AutoBandButton.Classes.Set("on", _set.AutoBands.Count > 0);
+                _autoDirty = true;
+                Tick();
+            };
+            var range = new TextBlock { Text = b.HighHz > AutoMaxHz ? "1–1,75 GHz" : b.Range, Margin = new Avalonia.Thickness(12, 0, 0, 0) };
+            var count = new TextBlock { HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right };
+            range.Classes.Add("label");
+            count.Classes.Add("label");
+            Grid.SetColumn(range, 1);
+            Grid.SetColumn(count, 2);
+            AutoBandRows.Children.Add(new Grid { ColumnDefinitions = new ColumnDefinitions("72,*,76"), Children = { toggle, range, count } });
+            _autoBandRows.Add((b, count));
+        }
+        AutoBandButton.Classes.Set("on", _set.AutoBands.Count > 0);
+    }
+
+    private void OnAutoBandsOpened(object? sender, EventArgs e)
+    {
+        foreach (var (band, count) in _autoBandRows)
+        {
+            int n = _set.Favorites.Distinct().Count(id => id != TestSatellite.NoradId && _catalog.Find(id) is not null
+                && AutoPlan.PickTx(_tx.ForSatellite(id), null, AutoMinHz, AutoMaxHz, [band.Code]) is not null);
+            count.Text = n == 1 ? "1 satellite" : $"{n} satelliti";
+        }
+    }
+
     private void OnAutoSatsOpened(object? sender, EventArgs e)
     {
         AutoSatRows.Children.Clear();
@@ -351,7 +396,7 @@ public partial class MainWindow
             var name = new TextBlock { Text = sat.Name, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = Palette.Text };
             var freq = new TextBlock
             {
-                Text = tx is null ? "non ricevibile" : (tx.DownlinkHz!.Value / 1e6).ToString("0.000", It) + " " + tx.Mode,
+                Text = tx is null ? (_set.AutoBands.Count > 0 ? "non in queste bande" : "non ricevibile") : (tx.DownlinkHz!.Value / 1e6).ToString("0.000", It) + " " + tx.Mode,
                 FontSize = 12, Foreground = Palette.Dim, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right,
             };
             var box = new CheckBox { IsChecked = tx is not null && !_set.AutoExcluded.Contains(id), IsEnabled = tx is not null };

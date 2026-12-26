@@ -619,7 +619,7 @@
 
           <!-- Ascolto automatico: coda dei passaggi e immagini salvate -->
           <Grid x:Name="AutoBody" Grid.Row="2" IsVisible="False" RowDefinitions="Auto,8,Auto,2,*" ColumnDefinitions="*,16,*">
-            <Grid Grid.ColumnSpan="3" ColumnDefinitions="Auto,8,Auto,8,86,8,Auto,8,Auto,12,*,12,Auto">
+            <Grid Grid.ColumnSpan="3" ColumnDefinitions="Auto,8,Auto,8,Auto,8,86,8,Auto,8,Auto,12,*,12,Auto">
               <ToggleButton x:Name="AutoToggle" Classes="pill small" Content="AUTO" MinWidth="64" HorizontalContentAlignment="Center"
                             IsCheckedChanged="OnAutoToggle"
                             ToolTip.Tip="Ascolta da solo i passaggi in coda, uno alla volta. Usa solo l'SDR: rotore, CAT e trasmissione non cambiano. Acceso, il PC non va in sospensione" />
@@ -636,7 +636,20 @@
                   </Flyout>
                 </Button.Flyout>
               </Button>
-              <Border Grid.Column="4" Height="22" CornerRadius="11" BorderBrush="{StaticResource GsLine}" BorderThickness="1.5" VerticalAlignment="Center"
+              <Button x:Name="AutoBandButton" Grid.Column="4" Classes="pill small" Content="BANDE" MinWidth="64" HorizontalContentAlignment="Center"
+                      ToolTip.Tip="Bande che la stazione riceve: si ascoltano solo quelle. Verde: scelta attiva">
+                <Button.Flyout>
+                  <Flyout Placement="TopEdgeAlignedLeft" FlyoutPresenterClasses="bands" Opened="OnAutoBandsOpened">
+                    <StackPanel Width="300" Spacing="8">
+                      <TextBlock Classes="title" Text="BANDE RICEVIBILI" />
+                      <StackPanel x:Name="AutoBandRows" Spacing="6" />
+                      <TextBlock Classes="label" TextWrapping="Wrap"
+                                 Text="Accendere quelle per cui c'è l'antenna. Se un satellite trasmette su più bande si ascolta quella ricevibile. Nessuna accesa: tutte." />
+                    </StackPanel>
+                  </Flyout>
+                </Button.Flyout>
+              </Button>
+              <Border Grid.Column="6" Height="22" CornerRadius="11" BorderBrush="{StaticResource GsLine}" BorderThickness="1.5" VerticalAlignment="Center"
                       ToolTip.Tip="Solo i passaggi che arrivano almeno a questa elevazione">
                 <Grid ColumnDefinitions="22,*,22">
                   <Button Classes="step" Content="−" Tag="-1" Click="OnAutoEl" />
@@ -645,14 +658,14 @@
                   <Button Grid.Column="2" Classes="step" Content="+" Tag="1" Click="OnAutoEl" />
                 </Grid>
               </Border>
-              <ToggleButton x:Name="AutoIqToggle" Grid.Column="6" Classes="pill small" Content="I/Q" MinWidth="44" HorizontalContentAlignment="Center"
+              <ToggleButton x:Name="AutoIqToggle" Grid.Column="8" Classes="pill small" Content="I/Q" MinWidth="44" HorizontalContentAlignment="Center"
                             IsCheckedChanged="OnAutoOption"
                             ToolTip.Tip="Salva anche il canale I/Q fra le Registrazioni, da riascoltare: circa 11,5 MB al minuto. Vale dal prossimo passaggio" />
-              <ToggleButton x:Name="AutoAudioToggle" Grid.Column="8" Classes="pill small" Content="AUDIO" MinWidth="56" HorizontalContentAlignment="Center"
+              <ToggleButton x:Name="AutoAudioToggle" Grid.Column="10" Classes="pill small" Content="AUDIO" MinWidth="56" HorizontalContentAlignment="Center"
                             IsCheckedChanged="OnAutoOption"
                             ToolTip.Tip="Salva anche l'audio demodulato (WAV accanto all'immagine): circa 5,8 MB al minuto. Vale dal prossimo passaggio" />
-              <TextBlock x:Name="AutoStatus" Grid.Column="10" FontSize="12" FontFeatures="+tnum" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-              <Button Grid.Column="12" Classes="pill small" Content="CARTELLA" MinWidth="80" HorizontalContentAlignment="Center" Click="OnAutoFolder" />
+              <TextBlock x:Name="AutoStatus" Grid.Column="12" FontSize="12" FontFeatures="+tnum" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              <Button Grid.Column="14" Classes="pill small" Content="CARTELLA" MinWidth="80" HorizontalContentAlignment="Center" Click="OnAutoFolder" />
             </Grid>
             <Border Grid.Row="2" Padding="6,0" ClipToBounds="True">
               <DockPanel>
@@ -677,7 +690,7 @@
               </ListBox.ItemTemplate>
             </ListBox>
             <TextBlock x:Name="AutoQueueEmpty" Grid.Row="4" Classes="label" HorizontalAlignment="Center" TextAlignment="Center"
-                       Text="Nessun passaggio dei preferiti scelti&#10;a questa elevazione nelle prossime 24 ore." IsVisible="False" />
+                       Text="Nessun passaggio nelle prossime 24 ore&#10;con questi satelliti, bande ed elevazione." IsVisible="False" />
             <Border Grid.Row="2" Grid.Column="2" Padding="6,0" ClipToBounds="True">
               <DockPanel>
                 <TextBlock Classes="label small a0" Text="Data" />

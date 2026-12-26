@@ -53,6 +53,19 @@ public class AutoListenTests
         Assert.Null(Pick(null, s, off));
     }
 
+    [Fact]
+    public void Transmitter_OnlyInTheBandsTheStationReceives()
+    {
+        Transmitter[] all = [new() { Uuid = "v", DownlinkLow = 145_800_000 }, new() { Uuid = "u", DownlinkLow = 437_800_000 },
+                             new() { Uuid = "m", DownlinkLow = 400_500_000 }];
+        string? Pick(string? u, params string[] bands) => AutoPlan.PickTx(all, u, 24e6, 1.75e9, bands)?.Uuid;
+        Assert.Equal("v", Pick("v"));
+        Assert.Equal("u", Pick("v", "UHF"));                      // quello scelto è in VHF, ma qui c'è solo l'antenna UHF
+        Assert.Equal("v", Pick("v", "UHF", "VHF"));
+        Assert.Equal("m", Pick("m"));
+        Assert.Null(Pick("v", "HF"));
+    }
+
     /// <summary>Canale a 48 kHz: satellite fermo a +500 Hz, terrestre forte che attraversa il canale.</summary>
     private static PassWaterfall Pass(double satAmp, double seconds, Func<double, bool>? on = null)
     {

@@ -185,6 +185,8 @@ public sealed class AppSettings
     public bool AutoListen { get; set; }
     /// <summary>Elevazione massima minima di un passaggio da ascoltare (gradi).</summary>
     public int AutoMinElDeg { get; set; } = 20;
+    /// <summary>Bande per cui c'è l'antenna (codici di DownlinkBand); vuoto = tutte.</summary>
+    public List<string> AutoBands { get; set; } = [];
     /// <summary>Preferiti da non ascoltare (numeri NORAD).</summary>
     public List<int> AutoExcluded { get; set; } = [];
     /// <summary>Oltre all'immagine: canale I/Q fra le registrazioni, audio demodulato.</summary>

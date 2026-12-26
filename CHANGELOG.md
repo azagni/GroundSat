@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.1 — 26/12/2026
+
+- Scheda **Auto**, tasto **BANDE**: si ascoltano solo le bande per cui c'è l'antenna (HF, VHF, UHF, SHF fino a 1,75 GHz). Se un
+  satellite trasmette su più bande si ascolta quella ricevibile; nessuna banda accesa: tutte. È indipendente da FILTRA.
+
 ## 0.9.0 — 26/12/2026
 
 - Nuova scheda **Auto**: ascolto automatico dei passaggi, come una stazione SatNOGS. I preferiti scelti si ascoltano da soli, uno

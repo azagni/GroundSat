@@ -21,9 +21,13 @@ public static class AutoPlan
     /// Trasmettitore da ascoltare: quello scelto dall'operatore, se è attivo e non è un transponder largo; poi il primo a
     /// frequenza singola (il beacon), poi qualsiasi altro. Null se nessuno è attivo nel campo dell'SDR.
     /// </summary>
-    public static Transmitter? PickTx(IEnumerable<Transmitter> all, string? chosenUuid, double minHz, double maxHz)
+    /// <param name="bands">Bande che la stazione riceve (<see cref="DownlinkBand"/>); vuoto = tutte.</param>
+    public static Transmitter? PickTx(IEnumerable<Transmitter> all, string? chosenUuid, double minHz, double maxHz,
+                                      IReadOnlyCollection<string>? bands = null)
     {
-        var ok = all.Where(t => t.IsActive && t.DownlinkHz is double hz && hz >= minHz && hz <= maxHz).ToList();
+        var mine = DownlinkBand.All.Where(b => bands?.Contains(b.Code) == true).ToList();
+        var ok = all.Where(t => t.IsActive && t.DownlinkHz is double hz && hz >= minHz && hz <= maxHz
+                                && (mine.Count == 0 || mine.Any(b => hz >= b.LowHz && hz <= b.HighHz))).ToList();
         static bool Wide(Transmitter t) => t.DownlinkHigh - t.DownlinkLow > WideHz;
         var chosen = ok.FirstOrDefault(t => t.Uuid == chosenUuid);
         return chosen is not null && !Wide(chosen) ? chosen

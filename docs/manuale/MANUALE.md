@@ -8,7 +8,7 @@
 
 <p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e decodifica dei pacchetti in un'unica finestra</p>
 
-<p class="cop-ver">Versione 0.9.0 · dicembre 2026</p>
+<p class="cop-ver">Versione 0.9.1 · dicembre 2026</p>
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
@@ -708,6 +708,7 @@ l'SDR com'era. Il nome della scheda diventa **rosso** durante l'ascolto.
 |---|---|
 | **AUTO** | accende e spegne l'ascolto automatico; si ricorda alla riapertura. Spegnendolo a metà passaggio si salva la parte ricevuta |
 | **SATELLITI** | quali preferiti ascoltare, con la frequenza che verrà usata |
+| **BANDE** | bande che la stazione riceve: HF, VHF, UHF, SHF (fino a 1,75 GHz, limite dell'Airspy). Verde se c'è una scelta; nessuna accesa: tutte |
 | **− 20° +** | elevazione che il passaggio deve raggiungere per essere ascoltato |
 | **I/Q** | salva anche il canale fra le Registrazioni, da riascoltare e decodificare (circa 11,5 MB al minuto) |
 | **AUDIO** | salva anche l'audio demodulato, un WAV accanto all'immagine (circa 5,8 MB al minuto) |
@@ -718,7 +719,9 @@ più alto, e un ascolto cominciato non si interrompe per un altro. A destra i pa
 l'immagine, il cestino manda i file nel Cestino di Windows.
 
 **Quale frequenza.** Il trasmettitore scelto nel pannello del satellite (§9). Se è un transponder più largo di 30 kHz, che nel
-waterfall non starebbe, si ascolta il suo beacon.
+waterfall non starebbe, si ascolta il suo beacon. Con **BANDE** contano solo i trasmettitori nelle bande accese: se quello
+scelto è in VHF e la stazione riceve solo l'UHF, si ascolta quello in UHF; se non ce n'è, il satellite non entra in coda.
+BANDE vale solo per l'ascolto automatico e non cambia il FILTRA dei Passaggi.
 
 ![Waterfall di un passaggio](img/passaggio-auto.png)
 
