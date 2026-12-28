@@ -29,6 +29,11 @@ licenza BSD a 3 clausole, Copyright (c) 2013 Michael Ossmann, (c) 2012 Jared Boo
 `libusb-1.0.dll` (libusb, LGPL-2.1) e `pthreadVC2.dll` (pthreads-win32, LGPL-2.1), collegate
 dinamicamente. Dettagli in `lib/win-x64/README.md`.
 
+### Libreria nativa dell'RTL-SDR
+`lib/win-x64/rtlsdr.dll`: **librtlsdr** di Osmocom nel ramo di RTL-SDR Blog
+(<https://github.com/rtlsdrblog/rtl-sdr-blog>), licenza GPL-2.0 o successiva, Copyright (C) 2012-2014 Steve Markgraf,
+Dimitri Stolnikov e altri. Versione, sorgenti e modo di compilarla in `lib/win-x64/README.md`.
+
 ### Uscita audio
 **NAudio** (NAudio.Core e NAudio.WinMM, <https://github.com/naudio/NAudio>), licenza MIT,
 Copyright (c) 2020 Mark Heath: riproduzione dell'audio demodulato su Windows.

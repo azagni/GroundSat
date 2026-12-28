@@ -28,7 +28,7 @@
 <line x1="230" y1="245" x2="380" y2="255" stroke="#39ff14" stroke-width="1.6" marker-start="url(#arg)" marker-end="url(#arg)"/>
 <text x="300" y="240" font-size="11" fill="#8796a5" text-anchor="middle" font-weight="normal">seriale / rigctld</text>
 <rect x="30" y="320" width="200" height="74" rx="10" fill="#111318" stroke="#3a4a55" stroke-width="1.5"/>
-<text x="130.0" y="342" text-anchor="middle" font-size="14" font-weight="bold" fill="#39ff14">SDR Airspy R2 / Mini</text>
+<text x="130.0" y="342" text-anchor="middle" font-size="14" font-weight="bold" fill="#39ff14">SDR Airspy / RTL-SDR</text>
 <text x="130.0" y="362" text-anchor="middle" font-size="11.5" fill="#e8e8e8">I/Q 2,5 MS/s via USB</text>
 <text x="130.0" y="378" text-anchor="middle" font-size="11.5" fill="#e8e8e8">cascata e audio</text>
 <line x1="230" y1="350" x2="380" y2="300" stroke="#39ff14" stroke-width="1.6" marker-end="url(#arg)"/>

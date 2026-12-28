@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.0 — 28/12/2026
+
+- Ricezione con le chiavette **RTL-SDR** (RTL2832U con R820T, R828D, E4000…), compresa la RTL-SDR Blog V4: si sceglie in
+  Impostazioni, SDR, *Sorgente*. Velocità 0,96, 1,92 e 2,4 MS/s; il cursore RF copre tutti i guadagni del tuner. Serve il driver
+  WinUSB (Zadig), lo stesso di SDR#.
+
 ## 0.9.9 — 28/12/2026
 
 - **Mappa** sugli schermi ingranditi (150%, 200%: molti portatili): lo sfondo era tagliato e non combaciava con reticolo, QTH e satelliti.

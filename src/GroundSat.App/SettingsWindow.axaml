@@ -313,8 +313,9 @@
             <TextBlock Classes="title" Text="RICEVITORE SDR" Margin="0,0,0,6" />
             <Grid ColumnDefinitions="170,*" RowDefinitions="36,36,36,36,36">
               <TextBlock Classes="label" Text="Sorgente" />
-              <ComboBox Grid.Column="1" x:Name="SdrSourceBox" HorizontalAlignment="Stretch" VerticalAlignment="Center">
+              <ComboBox Grid.Column="1" x:Name="SdrSourceBox" SelectionChanged="OnSdrSource" HorizontalAlignment="Stretch" VerticalAlignment="Center">
                 <ComboBoxItem Content="Airspy R2 / Mini" Tag="Airspy" />
+                <ComboBoxItem Content="RTL-SDR" Tag="RtlSdr" />
                 <ComboBoxItem Content="Simulazione (senza hardware)" Tag="Sim" />
               </ComboBox>
 
@@ -326,6 +327,12 @@
                 <ComboBoxItem Content="6 MS/s" Tag="6000000" />
                 <ComboBoxItem Content="10 MS/s" Tag="10000000" />
               </ComboBox>
+              <ComboBox Grid.Row="1" Grid.Column="1" x:Name="SdrRtlRateBox" IsVisible="False" HorizontalAlignment="Stretch" VerticalAlignment="Center"
+                        ToolTip.Tip="2,4 MS/s è il massimo che le chiavette reggono senza perdere campioni; con un PC lento o un cavo USB lungo provare le più basse">
+                <ComboBoxItem Content="2,4 MS/s" Tag="2400000" />
+                <ComboBoxItem Content="1,92 MS/s" Tag="1920000" />
+                <ComboBoxItem Content="0,96 MS/s" Tag="960000" />
+              </ComboBox>
 
               <TextBlock Grid.Row="2" Classes="label" Text="Preset di guadagno" />
               <ComboBox Grid.Row="2" Grid.Column="1" x:Name="SdrGainModeBox" HorizontalAlignment="Stretch" VerticalAlignment="Center"
@@ -336,7 +343,7 @@
 
               <TextBlock Grid.Row="3" Classes="label" Text="Bias-tee" />
               <CheckBox Grid.Row="3" Grid.Column="1" x:Name="SdrBiasBox" Content="4,5 V in antenna"
-                        ToolTip.Tip="Solo per alimentare un LNA in antenna" />
+                        ToolTip.Tip="Solo per alimentare un LNA in antenna. RTL-SDR: solo le chiavette che ce l'hanno (RTL-SDR Blog)" />
 
               <TextBlock Grid.Row="4" Classes="label" Text="Uscita audio" />
               <ComboBox Grid.Row="4" Grid.Column="1" x:Name="SdrAudioBox" HorizontalAlignment="Stretch" VerticalAlignment="Center"
@@ -344,6 +351,8 @@
             </Grid>
           </StackPanel>
         </Border>
+        <TextBlock x:Name="SdrRtlNote" IsVisible="False" FontSize="11" Foreground="{StaticResource GsDim}" TextWrapping="Wrap"
+                   Text="RTL-SDR: la chiavetta deve avere il driver WinUSB, che si installa con Zadig (zadig.akeo.ie). Se funziona già con SDR#, è a posto. Un solo programma alla volta può usarla." />
         <TextBlock FontSize="11" Foreground="{StaticResource GsDim}" TextWrapping="Wrap"
                    Text="La cascata si apre con il tasto «SDR» in alto a destra. Se l'SDR è acceso, riparte con le nuove impostazioni." />
       </StackPanel>
@@ -441,6 +450,7 @@
             <TextBlock Text="Foto della Terra: NASA Earth Observatory, Blue Marble Next Generation e Black Marble." />
             <TextBlock Text="Interfaccia: Avalonia UI (MIT). Audio: NAudio di Mark Heath (MIT)." />
             <TextBlock Text="Airspy: libairspy (BSD-3), libusb e pthreads-win32 (LGPL-2.1)." />
+            <TextBlock Text="RTL-SDR: librtlsdr di Osmocom, ramo RTL-SDR Blog (GPL-2.0 o successiva)." />
             <TextBlock Text="Dettagli e licenze complete: CREDITS.md nel repository." />
           </StackPanel>
         </StackPanel>

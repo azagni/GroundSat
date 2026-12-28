@@ -43,7 +43,7 @@ public partial class MainWindow
     private bool _spanShort;
     private void ShowSpan()
     {
-        string s = SpanLabel(_windowShown is { } w ? w.WidthHz : SpanNow(), _sdr?.Source.SampleRate ?? _set.SdrSampleRate);
+        string s = SpanLabel(_windowShown is { } w ? w.WidthHz : SpanNow(), _sdr?.Source.SampleRate ?? _set.SdrRate);
         SdrSpanText.Text = _spanShort ? s.Replace(" kHz", "k").Replace(" MHz", "M") : s;
     }
 
@@ -53,7 +53,7 @@ public partial class MainWindow
     /// <summary>Lo slider finisce su «tutta la banda»: le ampiezze che la sorgente non copre non ci sono.</summary>
     private void FitSpans()
     {
-        double fs = _sdr?.Source.SampleRate ?? _set.SdrSampleRate;
+        double fs = _sdr?.Source.SampleRate ?? _set.SdrRate;
         bool was = _sdrUpdating;
         _sdrUpdating = true;                                    // la scelta salvata non cambia
         SdrSpanSlider.Maximum = SdrSpans.Count(s => s > 0 && s < fs);
@@ -61,7 +61,7 @@ public partial class MainWindow
         _sdrUpdating = was;
     }
 
-    private double SpanNow() => SdrSpans[Math.Clamp(_set.SdrSpanIndex, 0, SdrSpans.Length - 1)] is var s && s < (_sdr?.Source.SampleRate ?? _set.SdrSampleRate) ? s : 0;
+    private double SpanNow() => SdrSpans[Math.Clamp(_set.SdrSpanIndex, 0, SdrSpans.Length - 1)] is var s && s < (_sdr?.Source.SampleRate ?? _set.SdrRate) ? s : 0;
 
     private const double ZoomMaxSpan = 40e3;
 
@@ -368,8 +368,14 @@ public partial class MainWindow
             }
             else if (_set.SdrSource == "Sim")
             {
-                src = _sim = new SimSource(_set.SdrSampleRate);
+                src = _sim = new SimSource(_set.SdrRate);
                 _sdrInfo = $"Simulazione · {Rate(src.SampleRate)}";
+            }
+            else if (_set.SdrSource == "RtlSdr")
+            {
+                var r = new RtlSdrSource(_set.SdrRate, _set.SdrGain, _set.SdrBiasTee);
+                src = r;
+                _sdrInfo = $"{r.Name} · {r.Tuner} · {Rate(r.SampleRate)}" + (_set.SdrBiasTee ? " · bias-tee acceso" : "");
             }
             else
             {
@@ -382,13 +388,13 @@ public partial class MainWindow
         }
         catch (DllNotFoundException)
         {
-            StatusText.Text = "SDR: airspy.dll non trovata accanto a GroundSat.exe.";
+            StatusText.Text = $"SDR: {(_set.SdrSource == "RtlSdr" ? "rtlsdr.dll" : "airspy.dll")} non trovata accanto a GroundSat.exe.";
             return;
         }
         catch (Exception ex)
         {
-            StatusText.Text = "SDR: " + ex.Message.Replace("Airspy: ", "")
-                              + (ex.Message.Contains("collegato") ? ". Controlla il cavo USB e che nessun altro programma lo usi." : "");
+            StatusText.Text = "SDR: " + ex.Message.Replace("Airspy: ", "").Replace("RTL-SDR: ", "")
+                              + (ex.Message.Contains("collegat") ? ". Controlla il cavo USB e che nessun altro programma lo usi." : "");
             return;
         }
 

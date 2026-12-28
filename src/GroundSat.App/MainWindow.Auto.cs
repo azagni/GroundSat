@@ -103,7 +103,7 @@ public partial class MainWindow
         public bool Terra, StartedSdr, OpenedPanel;
     }
 
-    private const double AutoMinHz = 24e6, AutoMaxHz = 1.75e9;       // campo dell'Airspy
+    private const double AutoMinHz = 24e6, AutoMaxHz = 1.75e9;       // campo dell'Airspy; l'R820T dell'RTL-SDR arriva poco più in là
     private AutoSession? _auto;
     private readonly List<AutoRun> _autoRuns = [];
     private AutoRun? _autoRun;                                 // quello che si vede nel pannello SDR
@@ -174,7 +174,7 @@ public partial class MainWindow
             }, TaskScheduler.FromCurrentSynchronizationContext());
     }
 
-    private double AutoRate => _sdr?.Source.SampleRate ?? Math.Max(2_500_000, _set.SdrSampleRate);
+    private double AutoRate => _sdr?.Source.SampleRate ?? (_set.SdrSource == "RtlSdr" ? _set.SdrRate : Math.Max(2_500_000, _set.SdrRate));
 
     /// <param name="window">Con una finestra fissa contano solo i trasmettitori che ci stanno.</param>
     private Transmitter? AutoTx(int norad, FixedWindow? window = null)
@@ -739,6 +739,7 @@ public partial class MainWindow
     {
         AutoRatePills.Children.Clear();
         IReadOnlyList<int> rates = _sdr?.Source is AirspySource a ? a.SampleRates.Select(x => (int)x).ToList()
+            : _set.SdrSource == "RtlSdr" ? RtlSdrSource.SampleRates
             : _set.SdrSampleRate is 3_000_000 or 6_000_000 ? [3_000_000, 6_000_000] : [2_500_000, 10_000_000];
         foreach (int rate in rates)
         {
@@ -750,7 +751,7 @@ public partial class MainWindow
             {
                 if (rate == (int)AutoRate) return;
                 if (_sdr is not null && _auto is null && AutoBusy() is { } why) { StatusText.Text = "Campioni I/Q non cambiati: " + why; return; }
-                _set.SdrSampleRate = rate;
+                _set.SdrRate = rate;
                 if (_set.Save() is string err) StatusText.Text = "Impostazioni non salvate: " + err;
                 RestartSdr();
                 Tick();

@@ -81,6 +81,8 @@ public partial class SettingsWindow : Window
         NetLocalBox.IsChecked = settings.NetLocalOnly;
         SelectTag(SdrSourceBox, settings.SdrSource);
         SelectTag(SdrRateBox, settings.SdrSampleRate.ToString(CultureInfo.InvariantCulture));
+        SelectTag(SdrRtlRateBox, settings.RtlSampleRate.ToString(CultureInfo.InvariantCulture));
+        ShowSdrSource();
         SelectTag(SdrGainModeBox, settings.SdrGainMode);
         SdrBiasBox.IsChecked = settings.SdrBiasTee;
         var outs = new List<string> { "Predefinita di Windows" };
@@ -428,6 +430,7 @@ public partial class SettingsWindow : Window
             _set.FtTxAudio = FtAudioBox.SelectedIndex > 0 ? FtAudioBox.SelectedItem as string ?? "" : "";
             _set.SdrSource = TagOf(SdrSourceBox) ?? _set.SdrSource;
             if (int.TryParse(TagOf(SdrRateBox), out int rate)) _set.SdrSampleRate = rate;
+            if (int.TryParse(TagOf(SdrRtlRateBox), out int rtlRate)) _set.RtlSampleRate = rtlRate;
             _set.SdrGainMode = TagOf(SdrGainModeBox) ?? _set.SdrGainMode;
             _set.SdrBiasTee = SdrBiasBox.IsChecked == true;
             _set.SdrAudioDevice = SdrAudioBox.SelectedIndex > 0 ? SdrAudioBox.SelectedItem as string ?? "" : "";
@@ -445,6 +448,19 @@ public partial class SettingsWindow : Window
     }
 
     private void OnFtPtt(object? sender, SelectionChangedEventArgs e) => FtPttPortBox.IsVisible = TagOf(FtPttBox) is "Rts" or "Dtr";
+
+    private void OnSdrSource(object? sender, SelectionChangedEventArgs e) => ShowSdrSource();
+
+    /// <summary>Ogni sorgente ha le sue velocità; i preset di guadagno sono solo dell'Airspy.</summary>
+    private void ShowSdrSource()
+    {
+        if (SdrSourceBox is null || SdrRateBox is null || SdrRtlRateBox is null || SdrGainModeBox is null || SdrRtlNote is null) return;
+        bool rtl = TagOf(SdrSourceBox) == "RtlSdr";
+        SdrRateBox.IsVisible = !rtl;
+        SdrRtlRateBox.IsVisible = rtl;
+        SdrGainModeBox.IsEnabled = !rtl;
+        SdrRtlNote.IsVisible = rtl;
+    }
 
     private readonly Action? _editTransmitters;
 
