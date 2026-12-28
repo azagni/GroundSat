@@ -12,8 +12,8 @@ public delegate void IqHandler(ReadOnlySpan<float> iq, long droppedSamples);
 
 /// <summary>
 /// Una sorgente SDR qualsiasi: tutto il resto di GroundSat (waterfall, correzione Doppler,
-/// decoder) lavora solo su questa interfaccia. Prima implementazione: Airspy R2/Mini nativo;
-/// poi SoapySDR, RTL-SDR, Pluto…
+/// decoder) lavora solo su questa interfaccia. Implementazioni: Airspy R2/Mini e RTL-SDR nativi;
+/// poi SoapySDR, Pluto…
 /// </summary>
 public interface ISdrSource : IDisposable
 {
@@ -27,7 +27,7 @@ public interface ISdrSource : IDisposable
     /// <summary>Errore del clock della sorgente in ppm (positivo = oscillatore veloce). La sorgente si
     /// sintonizza a <c>hz/(1+ppm·1e-6)</c> perché l'oscillatore reale cada su <see cref="CenterHz"/>.</summary>
     double PpmCorrection { get; set; }
-    /// <summary>Guadagno in passi della sorgente (Airspy: 0…21 del preset scelto).</summary>
+    /// <summary>Guadagno in passi della sorgente (0…21: Airspy nel preset scelto, RTL-SDR lungo la tabella del tuner).</summary>
     void SetGain(int step);
     void Start(IqHandler handler);
     void Stop();

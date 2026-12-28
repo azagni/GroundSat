@@ -110,10 +110,20 @@ public sealed class AppSettings
     public bool NetLocalOnly { get; set; } = true;
 
     // ---- SDR (finestra SDR)
-    /// <summary>"Airspy" o "Sim" (simulazione, senza hardware).</summary>
+    /// <summary>"Airspy", "RtlSdr" o "Sim" (simulazione, senza hardware).</summary>
     public string SdrSource { get; set; } = "Airspy";
     /// <summary>Campioni I/Q al secondo (R2: 2,5 o 10 MS/s; Mini: 3 o 6).</summary>
     public int SdrSampleRate { get; set; } = 2_500_000;
+    /// <summary>Lo stesso per l'RTL-SDR, che ha altre velocità: cambiando sorgente si ritrova la sua.</summary>
+    public int RtlSampleRate { get; set; } = GroundSat.Core.Sdr.RtlSdrSource.DefaultRate;
+    /// <summary>Velocità della sorgente scelta.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public int SdrRate
+    {
+        get => SdrSource != "RtlSdr" ? SdrSampleRate
+            : GroundSat.Core.Sdr.RtlSdrSource.SampleRates.Contains(RtlSampleRate) ? RtlSampleRate : GroundSat.Core.Sdr.RtlSdrSource.DefaultRate;
+        set { if (SdrSource == "RtlSdr") RtlSampleRate = value; else SdrSampleRate = value; }
+    }
     /// <summary>Preset di guadagno dell'Airspy: "Linearity" o "Sensitivity", passo 0…21.</summary>
     public string SdrGainMode { get; set; } = "Linearity";
     public int SdrGain { get; set; } = 14;

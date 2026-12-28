@@ -31,7 +31,7 @@ Autore: Alberto Zagni, I2KBD.
   (modo satellite, full duplex); la manopola della radio sceglie dove ascoltare nel transponder.
 - Server compatibili rigctld e rotctld di Hamlib e UDP di PstRotator per gli altri programmi;
   rotore pilotabile anche attraverso PstRotator.
-- Cascata SDR sotto la mappa con Airspy R2 / Mini (libairspy nativa): segnale del satellite
+- Cascata SDR sotto la mappa con Airspy R2 / Mini (libairspy nativa) o chiavetta RTL-SDR (librtlsdr nativa): segnale del satellite
   come cursore che segue il Doppler su un riquadro di frequenze fermo (come SkyRoof); ampiezza
   da 3 kHz a tutta la banda; un clic sintonizza come la manopola della radio. Demodulatore
   USB/LSB/CW/FM con AGC sul downlink corretto per il Doppler e audio sulla scheda predefinita.

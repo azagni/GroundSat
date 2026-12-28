@@ -8,7 +8,7 @@
 
 <p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e decodifica dei pacchetti in un'unica finestra</p>
 
-<p class="cop-ver">Versione 0.9.8 · dicembre 2026</p>
+<p class="cop-ver">Versione 0.10.1 · dicembre 2026</p>
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
@@ -56,10 +56,11 @@ decodifica dei pacchetti, con decoder propri o con programmi esterni.
 | Sistema operativo | Windows 10 o 11, 64 bit |
 | Programma | `GroundSat.exe`, un unico file autosufficiente: non serve installare .NET |
 | Internet | solo per scaricare TLE (CelesTrak e SatNOGS) e trasmettitori (SatNOGS); poi funziona anche senza rete |
-| Facoltativi | radio con CAT, rotore GS-232 o PstRotator, SDR Airspy R2 o Mini, Hamlib (`rigctld`) |
+| Facoltativi | radio con CAT, rotore GS-232 o PstRotator, SDR Airspy R2 o Mini, oppure chiavetta RTL-SDR, Hamlib (`rigctld`) |
 
-**Installazione.** Copiare `GroundSat.exe` in una cartella a scelta e avviarlo. Per l'SDR Airspy la
-libreria `airspy.dll` deve trovarsi accanto all'eseguibile (è inclusa nella distribuzione).
+**Installazione.** Copiare `GroundSat.exe` in una cartella a scelta e avviarlo. Le librerie
+dell'Airspy e dell'RTL-SDR sono già dentro l'eseguibile. La chiavetta RTL-SDR vuole il driver **WinUSB**, che si installa una
+volta sola con **Zadig** (zadig.akeo.ie); se funziona già con SDR#, è a posto.
 
 **Compilazione dai sorgenti** (per chi sviluppa): serve l'SDK .NET 10; dalla cartella del
 repository `powershell -ExecutionPolicy Bypass -File build.ps1 publish` produce l'eseguibile in
@@ -461,8 +462,9 @@ alla posizione attuale dell'antenna.
 ## 13. Ricevitore SDR e cascata
 
 Il tasto **SDR** dell'intestazione apre sotto la mappa la cascata del downlink del satellite
-selezionato, già corretto per il Doppler; la mappa si riduce di un quarto. Sorgenti: **Airspy R2 /
-Mini** (libreria nativa `libairspy`) oppure **Simulazione** (segnali finti, per provare senza
+selezionato, già corretto per il Doppler; la mappa si riduce di un quarto
+(circa della metà sugli schermi bassi dei portatili). Sorgenti: **Airspy R2 /
+Mini** (libreria nativa `libairspy`), **RTL-SDR** (libreria nativa `librtlsdr`) oppure **Simulazione** (segnali finti, per provare senza
 hardware).
 
 ![Cascata annotata](img/sdr-annotata.png)
@@ -533,7 +535,7 @@ Agisce solo sul disegno: audio, decoder, misure e registrazioni non cambiano. Al
 
 Con **TERRA** acceso l'SDR lascia il satellite e ascolta una frequenza qualsiasi, senza correzione Doppler: ponti, beacon,
 APRS, FT4 in VHF e UHF. La frequenza diventa una casella: si scrive e si conferma con **Invio** (**Esc** annulla). Va bene in
-MHz, kHz o Hz: `144,8`, `144.800,00` e `144800` sono la stessa cosa. Il campo è 25–1700 MHz, quello dell'Airspy.
+MHz, kHz o Hz: `144,8`, `144.800,00` e `144800` sono la stessa cosa. Il campo è 25–1700 MHz, quello dell'Airspy e delle chiavette RTL-SDR più diffuse.
 
 - **Rotella** e clic sulla cascata sintonizzano come sopra; gli scatti cadono su multipli esatti del passo.
 - **Modo**: *Auto* vale USB. Il modo e il **decoder** scelti con TERRA si ricordano, come per un trasmettitore; il decoder
@@ -567,7 +569,7 @@ diminuirli. Il valore si salva.
 
 ![Catena SDR](img/schema-catena-sdr.svg)
 
-L'Airspy campiona a 2,5 MS/s, sintonizzato su f/(1+ppm·10⁻⁶). Per le ampiezze strette (fino a
+L'Airspy campiona a 2,5 MS/s (l'RTL-SDR a 2,4, con decimatore ×50), sintonizzato su f/(1+ppm·10⁻⁶). Per le ampiezze strette (fino a
 40 kHz) un oscillatore numerico (NCO) porta il segnale del satellite a 0 Hz e un decimatore ×52 lo
 riduce a circa 48 000 campioni/s, su cui gira una FFT di zoom da 2048 a 8192 punti (risoluzione fino
 a circa 6 Hz). Per le ampiezze larghe si usa una FFT sull'intera banda (da 8192 a 65 536 punti). Le
@@ -1197,10 +1199,10 @@ Vedi §15.
 
 | Campo | Significato |
 |---|---|
-| Sorgente | Airspy R2 / Mini oppure Simulazione |
-| Campioni I/Q | R2: 2,5 o 10 MS/s; Mini: 3 o 6 MS/s. Per un satellite basta la più bassa; con 10 la FINESTRA della scheda Auto copre 435–438 MHz |
-| Preset di guadagno | *Linearity* con segnali forti vicini, *Sensitivity* per il minimo rumore |
-| Bias-tee | 4,5 V sul connettore d'antenna, solo per alimentare un LNA |
+| Sorgente | Airspy R2 / Mini, RTL-SDR oppure Simulazione |
+| Campioni I/Q | R2: 2,5 o 10 MS/s; Mini: 3 o 6 MS/s. Per un satellite basta la più bassa; con 10 la FINESTRA della scheda Auto copre 435–438 MHz. RTL-SDR: 2,4, 1,92 o 0,96 MS/s |
+| Preset di guadagno | solo Airspy: *Linearity* con segnali forti vicini, *Sensitivity* per il minimo rumore. Con l'RTL-SDR il cursore RF va dal minimo al massimo guadagno del tuner |
+| Bias-tee | 4,5 V sul connettore d'antenna, solo per alimentare un LNA. RTL-SDR: solo le chiavette che ce l'hanno (RTL-SDR Blog) |
 | Uscita audio | scheda su cui suona l'audio demodulato e il segnale di AOS |
 
 ### App
@@ -1244,6 +1246,8 @@ Al primo avvio senza copia propria dei trasmettitori, GroundSat usa quella di Sk
 | Hamlib: «rigctld non apre la porta» | `rigctld` non ha aperto la sua porta TCP entro 6 secondi; non dipende dalla radio. Fino alla 0.8.11 poteva comparire anche solo perché il PC era molto occupato: aggiornare GroundSat |
 | Hamlib Main/Sub rifiutato | la radio non ha il modo satellite in Hamlib: usare *Split VFO A/B* |
 | Rotore fermo con TRACK acceso | il satellite è sotto l'orizzonte e manca più dell'*Anticipo* all'AOS, oppure l'errore è sotto la *Tolleranza* |
+| SDR: «manca il driver WinUSB» | installare il driver della chiavetta RTL-SDR con Zadig (*Bulk-In, Interface 0*) |
+| SDR: «chiavetta già in uso» | chiudere SDR# o l'altro programma che la sta usando |
 | SDR: «airspy.dll non trovata» | copiare `airspy.dll` accanto a `GroundSat.exe` |
 | Nessun audio dall'SDR | AF a zero, oppure uscita audio sbagliata (*Impostazioni › SDR*); la predefinita di Windows può essere il codec della radio |
 | Il segnale non è sotto il cursore | tarare il **Clock** in ppm su un segnale noto; controllare che DOPPLER sia acceso |
@@ -1273,7 +1277,7 @@ successiva**. Sorgenti: <https://github.com/azagni/GroundSat>.
 - TLE: CelesTrak (T.S. Kelso) e SatNOGS. Trasmettitori: database SatNOGS (Libre Space Foundation, CC BY-SA 4.0).
 - Foto della Terra: NASA Earth Observatory, Blue Marble e Black Marble.
 - Tabelle del protocollo FT4: ft8_lib di Kārlis Goba (MIT).
-- Interfaccia: Avalonia UI (MIT). Audio: NAudio. Airspy: libairspy (BSD). Hamlib (LGPL), usato come
+- Interfaccia: Avalonia UI (MIT). Audio: NAudio. Airspy: libairspy (BSD). RTL-SDR: librtlsdr (GPL-2.0 o successiva). Hamlib (LGPL), usato come
   programma esterno.
 
 Dettagli completi in [CREDITS.md](../../CREDITS.md).
