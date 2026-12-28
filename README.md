@@ -92,3 +92,6 @@ docs/                  specifiche e documentazione
 ## Licenza
 
 [GNU Affero General Public License v3.0 o successiva](LICENSE). Crediti in [CREDITS.md](CREDITS.md).
+
+Per il codice originale di identificazione dei satelliti, Doppler sulla cascata e identificazione multipla valgono i termini
+aggiuntivi di [NOTICE.md](NOTICE.md): conservare l'indicazione dell'autore e segnalare le versioni modificate.

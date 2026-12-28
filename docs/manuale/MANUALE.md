@@ -1271,7 +1271,9 @@ Al primo avvio senza copia propria dei trasmettitori, GroundSat usa quella di Sk
 ## 19. Licenza e crediti
 
 GroundSat è software libero, distribuito con licenza **GNU Affero General Public License v3.0 o
-successiva**. Sorgenti: <https://github.com/azagni/GroundSat>.
+successiva**. Sorgenti: <https://github.com/azagni/GroundSat>. Per il codice di identificazione dei satelliti, Doppler sulla
+cascata e identificazione multipla valgono i termini aggiuntivi di [NOTICE.md](../../NOTICE.md): conservare l'indicazione
+dell'autore e segnalare le versioni modificate.
 
 - SGP4/SDP4: porting del codice di David Vallado (AIAA 2006-6753), verificato sui 33 casi ufficiali.
 - TLE: CelesTrak (T.S. Kelso) e SatNOGS. Trasmettitori: database SatNOGS (Libre Space Foundation, CC BY-SA 4.0).

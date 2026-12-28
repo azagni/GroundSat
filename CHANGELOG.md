@@ -1,5 +1,10 @@
 # Changelog
 
+## Dopo la 0.10.1
+
+- `NOTICE.md`: termini aggiuntivi (sezione 7(b) e 7(c) della AGPL-3.0) per il codice originale di identificazione dei satelliti,
+  Doppler sulla cascata e identificazione multipla. Il programma non cambia.
+
 ## 0.10.1 — 28/12/2026
 
 - **Cascata SDR** sugli schermi bassi (portatili): non si vedeva, perché il pannello era troppo stretto in altezza. Ora ha

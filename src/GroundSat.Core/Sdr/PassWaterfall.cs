@@ -1,6 +1,7 @@
 // GroundSat - satellite tracking for radio amateurs
 // Copyright (C) 2026 Alberto Zagni I2KBD
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Termini aggiuntivi, sezione 7(b) e 7(c) della licenza: vedi NOTICE.md / Additional terms: see NOTICE.md
 
 using System.Numerics;
 using System.Text.Json;
