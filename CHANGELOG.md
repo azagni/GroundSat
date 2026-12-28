@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.1 — 28/12/2026
+
+- **Cascata SDR** sugli schermi bassi (portatili): non si vedeva, perché il pannello era troppo stretto in altezza. Ora ha
+  un'altezza minima e la mappa si riduce di più. Sugli schermi grandi non cambia niente.
+
 ## 0.10.0 — 28/12/2026
 
 - Ricezione con le chiavette **RTL-SDR** (RTL2832U con R820T, R828D, E4000…), compresa la RTL-SDR Blog V4: si sceglie in

@@ -129,6 +129,7 @@ public partial class MainWindow
     private void InitSdr()
     {
         SdrHeader.SizeChanged += (_, e) => CompactSdrHeader(e.NewSize.Width);
+        LeftColumn.SizeChanged += (_, _) => KeepWaterfall();
         _sdrUpdating = true;
         FitSpans();
         SdrGainSlider.Value = Math.Clamp(_set.SdrGain, 0, 21);
@@ -155,6 +156,7 @@ public partial class MainWindow
         bool on = SdrToggle.IsChecked == true;
         // mappa −25%: la colonna sinistra si divide 3:1 fra mappa e cascata
         LeftColumn.RowDefinitions = RowDefinitions.Parse(on ? "3*,12,*" : "*,0,0");
+        KeepWaterfall();
         SdrPanel.IsVisible = on;
         // la mappa più bassa mostra meno latitudini: la fascia del QTH resta in vista
         Dispatcher.UIThread.Post(() => Map.CenterOn(Map.CenterLon, _set.Qth.LatDeg), DispatcherPriority.Loaded);
@@ -162,6 +164,18 @@ public partial class MainWindow
         _set.SdrPanel = on;
         if (on) StartSdr();
         else StopSdr();
+    }
+
+    /// <summary>
+    /// Su uno schermo basso (portatili) un quarto della colonna non basta: tolti i comandi, alla cascata restavano meno dei
+    /// 40 punti sotto cui non si disegna. Lì il pannello ha un'altezza minima, a spese della mappa.
+    /// </summary>
+    private void KeepWaterfall()
+    {
+        const double shortColumn = 520, panel = 170;
+        double h = LeftColumn.Bounds.Height;
+        double min = SdrToggle.IsChecked == true && h > 0 && h < shortColumn ? Math.Min(panel, h / 2) : 0;
+        if (LeftColumn.RowDefinitions[2].MinHeight != min) LeftColumn.RowDefinitions[2].MinHeight = min;
     }
 
     private void OnSdrStartStop(object? sender, RoutedEventArgs e)

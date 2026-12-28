@@ -8,7 +8,7 @@
 
 <p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e decodifica dei pacchetti in un'unica finestra</p>
 
-<p class="cop-ver">Versione 0.10.0 · dicembre 2026</p>
+<p class="cop-ver">Versione 0.10.1 · dicembre 2026</p>
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
@@ -462,7 +462,8 @@ alla posizione attuale dell'antenna.
 ## 13. Ricevitore SDR e cascata
 
 Il tasto **SDR** dell'intestazione apre sotto la mappa la cascata del downlink del satellite
-selezionato, già corretto per il Doppler; la mappa si riduce di un quarto. Sorgenti: **Airspy R2 /
+selezionato, già corretto per il Doppler; la mappa si riduce di un quarto
+(circa della metà sugli schermi bassi dei portatili). Sorgenti: **Airspy R2 /
 Mini** (libreria nativa `libairspy`), **RTL-SDR** (libreria nativa `librtlsdr`) oppure **Simulazione** (segnali finti, per provare senza
 hardware).
 
