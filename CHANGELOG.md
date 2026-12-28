@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.9 — 28/12/2026
+
+- **Mappa** sugli schermi ingranditi (150%, 200%: molti portatili): lo sfondo era tagliato e non combaciava con reticolo, QTH e satelliti.
+- La **finestra** non supera più lo schermo: sui portatili la barra del titolo restava fuori, in alto.
+
 ## 0.9.8 — 26/12/2026
 
 - **Auto**, coda: l'intestazione dice se gli orari sono **locali o UTC**; un passaggio in corso e non ascoltato è **verde**, e per quelli

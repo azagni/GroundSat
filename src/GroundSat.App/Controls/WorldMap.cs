@@ -257,7 +257,11 @@ public sealed class WorldMap : Control
         }
         // 1:1 con i pixel dello schermo: copia senza ricampionare
         using (ctx.PushRenderOptions(new RenderOptions { BitmapInterpolationMode = BitmapInterpolationMode.None }))
-            ctx.DrawImage(_earth, new Rect(_earth.Size), new Rect(Bounds.Size));
+        {
+            // il rettangolo sorgente è in pixel, non in unità logiche: con _earth.Size, su uno schermo
+            // ingrandito (150%, 200%) si vedeva solo l'angolo in alto a sinistra dello sfondo
+            ctx.DrawImage(_earth, new Rect(0, 0, _earth.PixelSize.Width, _earth.PixelSize.Height), new Rect(_earth.Size));
+        }
     }
 
     private void UpdateNightMask()

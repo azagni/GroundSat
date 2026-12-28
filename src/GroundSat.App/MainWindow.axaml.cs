@@ -1047,6 +1047,35 @@ public partial class MainWindow : Window
         }
     }
 
+    protected override void OnOpened(EventArgs e)
+    {
+        base.OnOpened(e);
+        FitToScreen();
+    }
+
+    /// <summary>
+    /// Su uno schermo piccolo o ingrandito (portatili) la finestra non supera l'area di lavoro:
+    /// altrimenti la barra del titolo resta fuori, in alto.
+    /// </summary>
+    private void FitToScreen()
+    {
+        if (WindowState != WindowState.Normal || (Screens.ScreenFromWindow(this) ?? Screens.Primary) is not { } screen) return;
+        double k = screen.Scaling;
+        var area = screen.WorkingArea;
+        var frame = FrameSize ?? ClientSize;                     // con barra del titolo e bordi
+        double fw = Math.Max(0, frame.Width - ClientSize.Width), fh = Math.Max(0, frame.Height - ClientSize.Height);
+        double maxW = area.Width / k - fw;
+        double maxH = area.Height / k - fh;
+        if (ClientSize.Width <= maxW && ClientSize.Height <= maxH) return;
+        MinWidth = Math.Min(MinWidth, maxW);
+        MinHeight = Math.Min(MinHeight, maxH);
+        Width = Math.Min(ClientSize.Width, maxW);
+        Height = Math.Min(ClientSize.Height, maxH);
+        double w = Width + fw, h = Height + fh;
+        Position = new Avalonia.PixelPoint(area.X + (int)Math.Max(0, (area.Width - w * k) / 2),
+                                           area.Y + (int)Math.Max(0, (area.Height - h * k) / 2));
+    }
+
     protected override void OnClosing(WindowClosingEventArgs e)
     {
         EndAuto("chiusura");
