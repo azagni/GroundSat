@@ -29,8 +29,8 @@ public sealed class BigReadingWindow : Window
     private static readonly IBrush Track = new SolidColorBrush(Color.Parse("#26323c"));
 
     private readonly TextBlock _title = new() { FontSize = 44, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, Foreground = Palette.Text };
-    private readonly TextBlock _number = new() { FontSize = 100, FontWeight = FontWeight.Bold, FontFeatures = FontFeatureCollection.Parse("+tnum"), TextAlignment = TextAlignment.Center };
-    private readonly TextBlock _detail = new() { FontSize = 44, FontFeatures = FontFeatureCollection.Parse("+tnum"), TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, Foreground = Palette.Text };
+    private readonly TextBlock _number = new() { FontSize = 100, FontWeight = FontWeight.Bold, FontFeatures = [FontFeature.Parse("+tnum")], TextAlignment = TextAlignment.Center };
+    private readonly TextBlock _detail = new() { FontSize = 44, FontFeatures = [FontFeature.Parse("+tnum")], TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, Foreground = Palette.Text };
     private readonly Border _fill = new() { Background = Palette.Green, CornerRadius = new CornerRadius(12), HorizontalAlignment = HorizontalAlignment.Left };
     private readonly Border _bar;
     private readonly Button _confirm, _close;
