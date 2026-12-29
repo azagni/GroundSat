@@ -50,6 +50,8 @@ GroundSat nasce dal confronto con questi programmi, che ne hanno ispirato le fun
 - **Aurora**: Tiziano Cassone IU3WJQ (GPL-3.0, <https://github.com/wifi75/Aurora>): la sua mappa dei
   satelliti, segnalata da Ivo I6IBE, ha ispirato la mappa trascinabile con la notte illuminata.
   Nessuna riga del suo codice è usata in GroundSat.
+- **Noise Meter per tinySA**: Ivan De Cesaris IZ0JNY, DC-Lab (GPL-3.0, <https://github.com/IZ0JNY/noise-meter-tinysa>):
+  ha ispirato la pagina Noise Meter della scheda Misure. Nessuna riga del suo codice è usata in GroundSat.
 
 Il codice ripreso o adattato da SkyRoof o OscarWatch, se e quando avverrà, sarà indicato
 qui e nell'intestazione dei file interessati, come richiesto dalla licenza AGPL-3.0.

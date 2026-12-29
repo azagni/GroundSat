@@ -262,6 +262,7 @@ public partial class MainWindow
         _replay is not null ? "riascolto in corso"
         : _rec is not null ? "registrazione in corso"
         : _idOn ? "Identifica in corso"
+        : _noise is not null ? "Noise Meter in corso"
         : _dec is Ft4Decoder && _ftTx is not null ? "FT4 in trasmissione"
         : AutoTimeOff ? "tempo simulato: premi «Ora»" : null;
 

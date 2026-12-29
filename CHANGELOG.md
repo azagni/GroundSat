@@ -1,7 +1,10 @@
 # Changelog
 
-## Dopo la 0.10.1
+## 0.11.0 — 29/12/2026
 
+- Nuova scheda **Misure**, con il **Noise Meter**: rumore della IF di un transverter in dB rispetto a uno zero, con tendenza,
+  massimo e grafico, per portare al massimo il rumore del Sole muovendo la parabola o l'illuminatore. L'SDR resta fermo sulla
+  IF, si misurano fino a 1,5 MHz e i segnali presenti nella banda si scartano. L'idea è del Noise Meter per tinySA di Ivan IZ0JNY.
 - `NOTICE.md`: termini aggiuntivi (sezione 7(b) e 7(c) della AGPL-3.0) per il codice originale di identificazione dei satelliti,
   Doppler sulla cascata e identificazione multipla. Il programma non cambia.
 

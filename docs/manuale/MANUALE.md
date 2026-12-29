@@ -8,7 +8,7 @@
 
 <p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e decodifica dei pacchetti in un'unica finestra</p>
 
-<p class="cop-ver">Versione 0.10.1 · dicembre 2026</p>
+<p class="cop-ver">Versione 0.11.0 · dicembre 2026</p>
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
@@ -132,7 +132,7 @@ I passi 3, 4 e 5 sono facoltativi: senza radio, rotore e SDR GroundSat funziona 
 | 11 | Strategia Doppler e tasto CAT | [§10](#10-strategie-doppler-full-rx-tx-iso), [§11](#11-comando-della-radio-cat) |
 | 12 | Satellite selezionato, stato e trasmettitore | [§9](#9-dati-del-satellite-trasmettitori-e-doppler) |
 | 13 | Frequenze RX/TX con il Doppler e dati di posizione | [§9](#9-dati-del-satellite-trasmettitori-e-doppler) |
-| 14 | Schede Passaggi · Candidati · Decoder · Registrazioni · Identifica · Auto | [§8](#8-passaggi-e-linea-temporale), [§13](#13-ricevitore-sdr-e-cascata), [§14](#14-decoder-e-programmi-esterni) |
+| 14 | Schede Passaggi · Candidati · Decoder · Registrazioni · Identifica · Auto · Misure | [§8](#8-passaggi-e-linea-temporale), [§13](#13-ricevitore-sdr-e-cascata), [§14](#14-decoder-e-programmi-esterni) |
 
 La finestra si apre larga 1440 pixel e si può stringere fino a 1180; quando manca spazio le etichette dei
 comandi SDR e del decoder diventano suggerimenti, ma i comandi restano tutti visibili.
@@ -819,6 +819,35 @@ manda solo pochi pacchetti può restare sotto la soglia: l'immagine va comunque 
 **Cosa non tocca.** Il satellite selezionato resta quello scelto, e con lui rotore, CAT e trasmissione: l'antenna **non segue**
 il passaggio automatico. Durante l'ascolto la sintonia dell'SDR è bloccata e il decoder resta in attesa. AUTO aspetta se è in
 corso una registrazione, un riascolto, Identifica o una trasmissione FT4. Con AUTO acceso il PC non va in sospensione da solo.
+
+### Misure: Noise Meter
+
+La scheda **Misure** legge quanto **rumore** esce dalla IF di un transverter e ne mostra le variazioni in dB. Serve a puntare la
+parabola sul **Sole** e a trovare la posizione migliore dell'illuminatore: si muove, e si guarda se il numero sale.
+
+> **Prima di collegare** controllare che il transverter **non possa andare in trasmissione** e che sul cavo della IF non ci sia
+> tensione continua: l'SDR si può danneggiare. Tenere spento il bias-tee.
+
+1. Collegare la IF del transverter all'ingresso dell'SDR e scegliere in **IF (MHz)** il centro della banda da misurare. Con una IF
+   a 144–146 MHz va bene 145,000.
+2. Accendere tutto e lasciar scaldare: con i circuiti freddi il guadagno cambia da solo.
+3. Premere **MISURA**. L'SDR si ferma sulla IF e per circa due secondi il programma impara la forma della banda.
+4. Regolare **RF** nel pannello SDR finché la nota dice che l'ingresso va bene, con la parabola sul Sole. Cambiando RF la misura
+   riparte da capo.
+5. Premere **ZERO**, poi muovere la parabola o l'illuminatore.
+
+| Voce | Significato |
+|---|---|
+| Numero grande | rumore rispetto allo zero: **verde** con ▲ se sale, **rosso** con ▼ se scende, bianco se è fermo |
+| **Massimo**, **Dal massimo** | il valore più alto raggiunto e quanto manca per tornarci. **AZZERA MAX** lo fa ripartire |
+| **Incertezza** | il solo rumore statistico della media. La deriva termica di transverter e SDR si aggiunge |
+| **Media** | *Rapida* (0,3 s) per muovere l'illuminatore, *Media* (1 s), *Lenta* (5 s) per le differenze piccole |
+
+Si misura una banda larga fino a 1,5 MHz (0,58 con l'RTL-SDR a 0,96 MS/s), mediando le potenze e non i dB. I segnali che
+capitano nella banda si riconoscono e si scartano, e non spostano la lettura; se ne occupano troppa, una nota consiglia di cambiare
+IF. Mentre si misura la scheda è in rosso, il satellite non si ascolta e l'ascolto automatico aspetta.
+
+L'idea di questa pagina è del Noise Meter per tinySA di Ivan IZ0JNY.
 
 ### Segnale acustico di AOS
 
