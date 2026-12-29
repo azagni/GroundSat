@@ -50,6 +50,8 @@ public sealed class NoiseMeter
 
     public double BandHz { get; }
     public ConcurrentQueue<NoiseReading> Readings { get; } = new();
+    /// <summary>Livello all'ingresso mentre si impara la forma della banda, quando non ci sono ancora letture: serve a regolare il guadagno.</summary>
+    public ConcurrentQueue<(double InputDb, double Clipped)> Inputs { get; } = new();
 
     public static double BandFor(double sampleRate) => Math.Min(WantedBandHz, FlatPart * sampleRate);
 
@@ -93,6 +95,7 @@ public sealed class NoiseMeter
         Array.Clear(_shape);
         Array.Fill(_slow, 1);
         Readings.Clear();
+        Inputs.Clear();
     }
 
     /// <summary>Campioni I,Q interlacciati della sorgente, sintonizzata su <paramref name="centreHz"/>.</summary>
@@ -149,6 +152,7 @@ public sealed class NoiseMeter
         bool learning = _learned < (int)Math.Round(LearnS / BlockS);
         if (learning)
         {
+            Inputs.Enqueue((input, clipped));
             for (int b = 0; b < _bins; b++) _shape[b] += _acc[b];
             _learnedFfts += _ffts;
             if (++_learned == (int)Math.Round(LearnS / BlockS)) Learn();

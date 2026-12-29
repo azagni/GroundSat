@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.12.2 — 29/12/2026
+
+- Misure: premendo MISURA o AVVIA l'SDR **si prepara da solo**. Guadagno fisso (AGC spento), preset sensibile dell'Airspy, bias-tee
+  spento, livello portato al valore giusto in pochi secondi. Dalla prima lettura della misura guidata RF è bloccato.
+- Alla fine tornano preset e guadagno usati per i satelliti; il bias-tee resta spento finché non si riavvia l'SDR.
+
 ## 0.12.1 — 29/12/2026
 
 - Misure: **lettura a schermo intero**, da vedere a qualche metro mentre si muove la parabola. Si apre da sola quando c'è da

@@ -166,6 +166,7 @@ public sealed unsafe class AirspySource : ISdrSource
         }
     }
 
+    /// <summary>Guadagno fisso: tutti e due i preset di libairspy spengono gli AGC di LNA e mixer.</summary>
     public void SetGain(int step)
     {
         _gain = Math.Clamp(step, 0, 21);

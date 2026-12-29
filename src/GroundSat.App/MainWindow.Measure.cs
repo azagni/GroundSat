@@ -98,8 +98,10 @@ public partial class MainWindow
             : _idOn ? "Identifica in corso" : null;
         if (err is null && _sdr is null)
         {
+            _noiseStarting = true;
             if (SdrToggle.IsChecked == true) StartSdr();
             else SdrToggle.IsChecked = true;                 // apre il pannello e avvia l'SDR
+            _noiseStarting = false;
             if (_sdr is null) err = "l'SDR non si avvia";
         }
         if (err is not null || _sdr is not { } rx)
@@ -112,6 +114,7 @@ public partial class MainWindow
         _noiseSeen = DateTime.UtcNow;
         _noise = new NoiseMeter(rx.Source.SampleRate);
         PlaceNoiseWindow();
+        PrepareSdr(rx.Source);
         rx.Noise = _noise;
         _noiseTimer ??= new DispatcherTimer(TimeSpan.FromMilliseconds(100), DispatcherPriority.Background, (_, _) => NoiseTick());
         _noiseTimer.Start();
@@ -125,6 +128,7 @@ public partial class MainWindow
         _noiseTimer?.Stop();
         if (_sdr is { } rx) rx.Noise = null;
         _noise = null;
+        RestoreSdr();
         _noiseWindow = null;
         AbortGuide("il Noise Meter si è fermato");
         CloseBig();
@@ -132,12 +136,115 @@ public partial class MainWindow
         if (follow) SdrFollow();
     }
 
+    // ---- impostazioni dell'SDR per la misura
+
+    private bool _noiseStarting;                             // l'SDR si avvia per misurare: niente bias-tee
+    private AutoLevel? _level;                               // regolazione in corso (null = guadagno fisso)
+    private DateTime _levelSet;
+    private int _noiseGain;
+
+    /// <summary>
+    /// Guadagno fisso (AGC spento) con il preset più sensibile, bias-tee spento, e livello regolato da solo prima della misura. Le
+    /// impostazioni per i satelliti non si toccano: tornano alla fine.
+    /// </summary>
+    private void PrepareSdr(ISdrSource src)
+    {
+        _noiseGain = _set.SdrGain;
+        _level = null;
+        try
+        {
+            if (src is AirspySource a)
+            {
+                a.SetBiasTee(false);
+                a.SetGainMode(AirspyGainMode.Sensitivity);
+                _level = new AutoLevel(-30, _noiseGain);
+            }
+            else if (src is RtlSdrSource r)
+            {
+                r.BiasTeeOff();
+                _level = new AutoLevel(-24, _noiseGain);     // 8 bit: più in alto, o conta il rumore di quantizzazione
+            }
+        }
+        catch (Exception ex) { StatusText.Text = "SDR: " + ex.Message; }
+        _levelSet = DateTime.UtcNow;
+    }
+
+    /// <summary>Tornano preset e guadagno dei satelliti. Il bias-tee no: la IF potrebbe essere ancora collegata.</summary>
+    private void RestoreSdr()
+    {
+        _level = null;
+        ShowGain(_set.SdrGain);
+        SdrGainSlider.IsEnabled = true;
+        if (_sdr?.Source is not { } src) return;
+        try
+        {
+            if (src is AirspySource a) a.SetGainMode(_set.SdrGainMode == "Sensitivity" ? AirspyGainMode.Sensitivity : AirspyGainMode.Linearity);
+            src.SetGain(_set.SdrGain);
+        }
+        catch (Exception ex) { StatusText.Text = "SDR: " + ex.Message; }
+        if (_set.SdrBiasTee && src is AirspySource or RtlSdrSource)
+            StatusText.Text = "Bias-tee spento per la misura: per riaccenderlo stacca la IF, poi STOP e START dell'SDR.";
+    }
+
+    private void ShowGain(int step)
+    {
+        bool was = _sdrUpdating;
+        _sdrUpdating = true;
+        SdrGainSlider.Value = step;
+        SdrGainText.Text = step.ToString(It);
+        _sdrUpdating = was;
+    }
+
+    private void SetNoiseGain(int step)
+    {
+        _noiseGain = step;
+        ShowGain(step);
+        try { _sdr?.Source.SetGain(step); }
+        catch (Exception ex) { StatusText.Text = "SDR: " + ex.Message; }
+        _levelSet = DateTime.UtcNow;
+    }
+
+    private void NoiseGainByHand(int step)
+    {
+        _level = null;
+        SetNoiseGain(step);
+        RestartNoise(gain: true);
+    }
+
+    /// <summary>Un passo della regolazione; vero finché non è finita.</summary>
+    private bool Leveling(NoiseMeter m)
+    {
+        (double InputDb, double Clipped)? last = null;
+        while (m.Inputs.TryDequeue(out var i))
+        {
+            last = i;
+            _noiseSeen = DateTime.UtcNow;
+        }
+        if (_level is not { } level) return false;
+        // i campioni ancora in viaggio hanno il guadagno di prima
+        if ((DateTime.UtcNow - _levelSet).TotalSeconds < 0.8) return true;
+        if (last is not { } now)
+        {
+            if (m.Readings.TryDequeue(out var r)) now = (r.InputDb, r.Clipped);
+            else return true;
+        }
+        if (level.Add(now.InputDb, now.Clipped))
+        {
+            SetNoiseGain(level.Step);
+            m.Restart();
+        }
+        if (!level.Done) return true;
+        _level = null;
+        return false;
+    }
+
     /// <summary>Guadagno o frequenza cambiati: le letture di prima non sono confrontabili, zero compreso.</summary>
-    private void RestartNoise()
+    private void RestartNoise(bool gain = false)
     {
         if (_noise is null) return;
         _noise.Restart();
-        AbortGuide("guadagno o frequenza cambiati");
+        // prima della prima lettura il guadagno si può ancora cambiare
+        if (!gain || _guide is { State: GuideState.Measuring } or { Readings.Count: > 0 }) AbortGuide("guadagno o frequenza cambiati");
         _noiseTrace.Reset();
         _noiseLast = default;
         _noiseSeen = DateTime.UtcNow;
@@ -147,8 +254,11 @@ public partial class MainWindow
     private void NoiseTick()
     {
         if (_noise is not { } m || _sdr is null) return;
+        bool leveling = Leveling(m);
+        SdrGainSlider.IsEnabled = _guide is not ({ State: GuideState.Measuring } or { Readings.Count: > 0 });
         while (m.Readings.TryDequeue(out var r))
         {
+            if (leveling) continue;
             _noiseLast = r;
             _noiseSeen = DateTime.UtcNow;
             _noiseTrace.Add(r);
@@ -207,11 +317,13 @@ public partial class MainWindow
         if (!on)
             return (has ? "Misura ferma." : "Collega la IF del transverter all'SDR e premi MISURA. Prima controlla che il transverter non possa trasmettere e che sul cavo non ci sia tensione.", Palette.Dim);
         if ((DateTime.UtcNow - _noiseSeen).TotalSeconds > 4) return ("Dall'SDR non arrivano campioni.", Palette.Red);
+        if (_level is not null) return ($"Regolo il livello dell'SDR (RF {_noiseGain}): non muovere la parabola…", Palette.Amber);
         if (!has) return ("Imparo la forma della banda, un paio di secondi: non muovere la parabola…", Palette.Amber);
         string level = $"Ingresso SDR {_noiseLast.InputDb.ToString("0", It).Replace('-', '−')} dBFS";
-        if (_noiseLast.Clipped > 1e-5 || _noiseLast.InputDb > -10) return (level + "\ntroppo forte: abbassa RF", Palette.Red);
+        bool locked = !SdrGainSlider.IsEnabled;
+        if (_noiseLast.Clipped > 1e-5 || _noiseLast.InputDb > -10) return (level + (locked ? "\ntroppo forte: annulla e ricomincia" : "\ntroppo forte: abbassa RF"), Palette.Red);
         if (_noiseLast.Excluded > 0.3) return ($"{level}\nbanda occupata al {_noiseLast.Excluded * 100:0}%: cambia IF", Palette.Amber);
-        if (_noiseLast.InputDb < -42) return (level + "\nbasso: alza RF", Palette.Amber);
-        return ($"{level}, bene\nsegnali scartati: {(_noiseLast.Excluded * 100).ToString("0.0", It)}% della banda", Palette.Dim);
+        if (_noiseLast.InputDb < -42) return (level + (locked ? "\nbasso: controlla il cavo della IF" : _noiseGain >= 21 ? "\nbasso: IF collegata e transverter acceso?" : "\nbasso: alza RF"), Palette.Amber);
+        return ($"{level}, bene · RF {_noiseGain}{(locked ? " bloccato" : "")}, AGC spento\nsegnali scartati: {(_noiseLast.Excluded * 100).ToString("0.0", It)}% della banda", Palette.Dim);
     }
 }

@@ -8,7 +8,7 @@
 
 <p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e decodifica dei pacchetti in un'unica finestra</p>
 
-<p class="cop-ver">Versione 0.12.1 · dicembre 2026</p>
+<p class="cop-ver">Versione 0.12.2 · dicembre 2026</p>
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
@@ -831,9 +831,10 @@ parabola sul **Sole** e a trovare la posizione migliore dell'illuminatore: si mu
 1. Collegare la IF del transverter all'ingresso dell'SDR e scegliere in **IF (MHz)** il centro della banda da misurare. Con una IF
    a 144–146 MHz va bene 145,000.
 2. Accendere tutto e lasciar scaldare: con i circuiti freddi il guadagno cambia da solo.
-3. Premere **MISURA**. L'SDR si ferma sulla IF e per circa due secondi il programma impara la forma della banda.
-4. Regolare **RF** nel pannello SDR finché la nota dice che l'ingresso va bene, con la parabola sul Sole. Cambiando RF la misura
-   riparte da capo.
+3. Premere **MISURA**. L'SDR si ferma sulla IF e si prepara: guadagno fisso con **AGC spento**, preset sensibile (Airspy), bias-tee
+   spento. Poi, per circa due secondi, il programma impara la forma della banda.
+4. Il livello si regola da solo, in pochi secondi: non serve toccare RF. Lo si può ancora cambiare a mano nel pannello SDR, e la
+   misura riparte da capo.
 5. Premere **ZERO**, poi muovere la parabola o l'illuminatore.
 
 | Voce | Significato |
@@ -850,6 +851,9 @@ Si misura una banda larga fino a 1,5 MHz (0,58 con l'RTL-SDR a 0,96 MS/s), media
 capitano nella banda si riconoscono e si scartano, e non spostano la lettura; se ne occupano troppa, una nota consiglia di cambiare
 IF. Mentre si misura la scheda è in rosso, il satellite non si ascolta e l'ascolto automatico aspetta.
 
+Spegnendo MISURA tornano il preset e il guadagno usati per i satelliti. Il **bias-tee** invece resta spento, perché la IF potrebbe
+essere ancora collegata: se serve, si riaccende con STOP e START dell'SDR.
+
 L'idea di questa pagina è del Noise Meter per tinySA di Ivan IZ0JNY.
 
 ### Misure: misura guidata
@@ -862,8 +866,8 @@ Confronta il rumore del **cielo freddo**, del **Sole** (o della **Luna**) e dell
 
 1. In **GUIDATA** scegliere **SOLE** o **LUNA**, la durata di ogni lettura e quante volte leggere la sorgente. Per il Sole bastano 2
    volte; per la Luna, che con 80 cm dà pochi decimi di dB, almeno 10.
-2. Con la parabola sul Sole regolare **RF** nel pannello SDR finché la nota dice che l'ingresso va bene: durante la misura il
-   guadagno non si tocca, altrimenti si ricomincia.
+2. Il livello dell'SDR si regola da solo alla partenza. Dalla prima lettura in poi **RF è bloccato**: cambiarlo renderebbe inutili le
+   letture già fatte.
 3. **AVVIA**. A ogni passo il programma dà azimut ed elevazione. Puntare, e premere **CONFERMA**: dopo 2 secondi, il tempo di
    togliere le mani, comincia la lettura. Un suono avvisa che è finita.
    Quando c'è da cercare il massimo sul Sole o sulla Luna la **lettura a schermo intero** si apre da sola: il fondo diventa verde

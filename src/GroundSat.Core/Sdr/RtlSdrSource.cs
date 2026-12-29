@@ -183,6 +183,9 @@ public sealed unsafe class RtlSdrSource : ISdrSource
         }
     }
 
+    /// <summary>Spegne l'alimentazione in antenna; sulle chiavette che non ce l'hanno non fa nulla.</summary>
+    public void BiasTeeOff() => RtlSdrNative.SetBiasTee(_dev, 0);
+
     public void SetGain(int step)
     {
         if (_gains.Length == 0) return;

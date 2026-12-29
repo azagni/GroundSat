@@ -246,6 +246,7 @@ public partial class MainWindow
         if (!cancel)
         {
             run.Readings = [.. g.Readings];
+            run.Gain = _noise is null ? run.Gain : _noiseGain;
             SaveRun(run);
             if (run is { IsMoon: false, FluxSfu: 0 }) _ = FetchFlux(run, null);
         }
