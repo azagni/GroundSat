@@ -188,8 +188,22 @@ public sealed class AppSettings
     public bool RecordAuto { get; set; }
     /// <summary>Filtro dei passaggi: bande di downlink (HF, VHF, UHF, SHF, X); vuoto = tutti i satelliti.</summary>
     public List<string> PassBands { get; set; } = [];
-    /// <summary>Scheda della fascia bassa alla chiusura: 0 Passaggi, 1 Decoder, 2 Registrazioni, 3 Identifica, 4 Candidati, 5 Auto.</summary>
+    /// <summary>Scheda della fascia bassa alla chiusura: 0 Passaggi, 1 Decoder, 2 Registrazioni, 3 Identifica, 4 Candidati, 5 Auto, 6 Misure.</summary>
     public int BottomTab { get; set; }
+
+    // ---- scheda Misure ----
+    /// <summary>Centro della banda misurata sulla IF del transverter (Hz).</summary>
+    public double MeasureIfHz { get; set; } = 145_000_000;
+    /// <summary>Velocità del Noise Meter: 0 rapida, 1 media, 2 lenta.</summary>
+    public int NoiseSpeed { get; set; } = 1;
+    /// <summary>Misura guidata invece del Noise Meter, sulla Luna invece del Sole, secondi per lettura e numero di letture.</summary>
+    public bool MeasureGuided { get; set; }
+    public bool MeasureMoon { get; set; }
+    public int MeasureSeconds { get; set; } = 10;
+    public int MeasureSunCycles { get; set; } = 2;
+    public int MeasureMoonCycles { get; set; } = 10;
+    /// <summary>Dati della stazione per i calcoli (tasto TARATURA).</summary>
+    public GroundSat.Core.Measure.StationData Station { get; set; } = new();
 
     // ---- ascolto automatico dei passaggi (scheda Auto) ----
     public bool AutoListen { get; set; }

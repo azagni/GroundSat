@@ -1,7 +1,27 @@
 # Changelog
 
-## Dopo la 0.10.1
+## 0.12.1 — 29/12/2026
 
+- Misure: **lettura a schermo intero**, da vedere a qualche metro mentre si muove la parabola. Si apre da sola quando c'è da
+  cercare il massimo su Sole o Luna, o con il tasto **GRANDE**; il fondo diventa verde sul massimo e si conferma da lì, anche con il dito.
+- TARATURA ha il tasto CHIUDI, si apre anche dal Noise Meter e la prima voce è la cifra di rumore di tutto il ricevitore.
+- Risultati con tre decimali: l'incertezza non è più «0,00».
+- Tasti della mappa su due colonne quando la mappa è bassa: gli ultimi restavano tagliati.
+
+## 0.12.0 — 29/12/2026
+
+- **Misura guidata** nella scheda Misure, per i 10 GHz: cielo freddo, Sole o Luna, terra, con la parabola mossa a mano. Il
+  programma dice dove puntare, aspetta CONFERMA e avvisa con un suono a lettura finita. Dal metodo Y ricava temperatura e cifra di
+  rumore, G/T, guadagno ed efficienza dell'antenna; il cielo riletto fra una lettura e l'altra toglie la deriva del guadagno.
+- **TARATURA**: dati di preamplificatore, antenna e sorgenti, anche inseriti dopo; i risultati delle misure salvate si ricalcolano.
+- Flusso solare a 10 GHz interpolato dalle osservazioni a 8,8 e 15,4 GHz pubblicate dalla NOAA.
+- Con la sorgente *Simulazione* si può provare tutta la procedura senza transverter.
+
+## 0.11.0 — 29/12/2026
+
+- Nuova scheda **Misure**, con il **Noise Meter**: rumore della IF di un transverter in dB rispetto a uno zero, con tendenza,
+  massimo e grafico, per portare al massimo il rumore del Sole muovendo la parabola o l'illuminatore. L'SDR resta fermo sulla
+  IF, si misurano fino a 1,5 MHz e i segnali presenti nella banda si scartano. L'idea è del Noise Meter per tinySA di Ivan IZ0JNY.
 - `NOTICE.md`: termini aggiuntivi (sezione 7(b) e 7(c) della AGPL-3.0) per il codice originale di identificazione dei satelliti,
   Doppler sulla cascata e identificazione multipla. Il programma non cambia.
 

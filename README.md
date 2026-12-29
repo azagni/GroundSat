@@ -24,6 +24,8 @@ Autore: Alberto Zagni, I2KBD.
 - Footprint e traccia al suolo, radar del cielo dal QTH, pannello dati, tabella e grafico dei
   passaggi, tempo simulato, ora locale o UTC.
 - Ascolto automatico con l'SDR di tutti i satelliti della banda, fino a 32 insieme, con l'immagine del waterfall corretta per il Doppler di quelli che trasmettono.
+- Misure a 10 GHz sulla IF di un transverter: Noise Meter per puntare parabola e illuminatore, e misura guidata di Sole e Luna
+  (cifra di rumore, G/T, guadagno ed efficienza).
 - Beacon e transponder di ogni satellite dal database SatNOGS, più un file dell'utente;
   strategia Doppler FULL / RX / TX / ISO (isofrequenza).
 - Rotore GS-232 (ARCO, ERC-M) con TRACK, PARK e STOP.

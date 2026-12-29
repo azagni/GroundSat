@@ -204,6 +204,10 @@ public sealed class SdrReceiver : IDisposable
     /// <summary>Misura della portante sul canale di sintonia (null = spenta).</summary>
     public CarrierMeter? Meter { get => _meter; set => _meter = value; }
 
+    /// <summary>Misura del rumore su tutta la banda, prima di ogni filtro (null = spenta).</summary>
+    public GroundSat.Core.Measure.NoiseMeter? Noise { get => _noise; set => _noise = value; }
+    private volatile GroundSat.Core.Measure.NoiseMeter? _noise;
+
     /// <summary>Registrazione del canale di sintonia (null = spenta).</summary>
     public IqRecorder? Recorder { get => _recorder; set => _recorder = value; }
 
@@ -251,6 +255,7 @@ public sealed class SdrReceiver : IDisposable
     {
         if (dropped > 0) Interlocked.Add(ref _dropped, dropped);
         Wide.Process(iq);
+        _noise?.Process(iq, Source.CenterHz);
         if (_work.Length < iq.Length) _work = new float[iq.Length];
         var w = _work.AsSpan(0, iq.Length);
         iq.CopyTo(w);

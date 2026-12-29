@@ -34,6 +34,10 @@ dinamicamente. Dettagli in `lib/win-x64/README.md`.
 (<https://github.com/rtlsdrblog/rtl-sdr-blog>), licenza GPL-2.0 o successiva, Copyright (C) 2012-2014 Steve Markgraf,
 Dimitri Stolnikov e altri. Versione, sorgenti e modo di compilarla in `lib/win-x64/README.md`.
 
+### Flusso solare
+Osservazioni della rete RSTN dell'aeronautica degli Stati Uniti, pubblicate da NOAA / Space Weather Prediction Center
+(<https://services.swpc.noaa.gov>).
+
 ### Uscita audio
 **NAudio** (NAudio.Core e NAudio.WinMM, <https://github.com/naudio/NAudio>), licenza MIT,
 Copyright (c) 2020 Mark Heath: riproduzione dell'audio demodulato su Windows.
@@ -50,6 +54,8 @@ GroundSat nasce dal confronto con questi programmi, che ne hanno ispirato le fun
 - **Aurora**: Tiziano Cassone IU3WJQ (GPL-3.0, <https://github.com/wifi75/Aurora>): la sua mappa dei
   satelliti, segnalata da Ivo I6IBE, ha ispirato la mappa trascinabile con la notte illuminata.
   Nessuna riga del suo codice è usata in GroundSat.
+- **Noise Meter per tinySA**: Ivan De Cesaris IZ0JNY, DC-Lab (GPL-3.0, <https://github.com/IZ0JNY/noise-meter-tinysa>):
+  ha ispirato la pagina Noise Meter della scheda Misure. Nessuna riga del suo codice è usata in GroundSat.
 
 Il codice ripreso o adattato da SkyRoof o OscarWatch, se e quando avverrà, sarà indicato
 qui e nell'intestazione dei file interessati, come richiesto dalla licenza AGPL-3.0.

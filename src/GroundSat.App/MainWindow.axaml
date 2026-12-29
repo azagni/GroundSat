@@ -55,8 +55,11 @@
         <Grid>
           <c:WorldMap x:Name="Map" />
 
-          <!-- tasti sulla mappa, in colonna, distanza 8 -->
-          <StackPanel HorizontalAlignment="Right" VerticalAlignment="Top" Margin="10" Spacing="8">
+          <!-- tasti sulla mappa, in colonna, distanza 8; se la mappa è bassa vanno su due colonne -->
+          <WrapPanel Orientation="Vertical" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="6">
+            <WrapPanel.Styles>
+              <Style Selector="Button.map, ToggleButton.map"><Setter Property="Margin" Value="4" /></Style>
+            </WrapPanel.Styles>
             <Button Classes="map" Content="+" Click="OnZoomIn" ToolTip.Tip="Ingrandisci (rotella o tasto +)" />
             <Button Classes="map" Content="−" Click="OnZoomOut" ToolTip.Tip="Riduci (rotella o tasto −)" />
             <Button Classes="map" Content="⊕" Click="OnWorld" ToolTip.Tip="Tutto il mondo, centrato sul QTH (doppio clic sulla mappa)" />
@@ -65,7 +68,7 @@
                           ToolTip.Tip="Segui il satellite selezionato" />
             <ToggleButton x:Name="FootprintToggle" Classes="map" Content="◯" IsCheckedChanged="OnFootprints"
                           ToolTip.Tip="Footprint di tutti i satelliti / solo del selezionato" />
-          </StackPanel>
+          </WrapPanel>
 
           <!-- suggerimento d'uso; al suo posto, per 10 s, l'ultimo messaggio del programma -->
           <Border HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="10" Padding="8,3"
@@ -237,6 +240,8 @@
                            ToolTip.Tip="Quale satellite ho ascoltato? Da ora e frequenza, o seguendo il segnale con l'SDR" />
               <RadioButton x:Name="TabAuto" Classes="tab" GroupName="bottom" Content="Auto" IsCheckedChanged="OnBottomTab"
                            ToolTip.Tip="Ascolta da solo i passaggi dei preferiti e ne salva il waterfall. In rosso: ascolto in corso" />
+              <RadioButton x:Name="TabMeasure" Classes="tab" GroupName="bottom" Content="Misure" IsCheckedChanged="OnBottomTab"
+                           ToolTip.Tip="Noise Meter sulla IF di un transverter, per puntare parabola e illuminatore sul Sole. In rosso: misura in corso" />
             </StackPanel>
           </Grid>
 
@@ -614,6 +619,138 @@
               </ListBox>
               <TextBlock x:Name="IdEmpty" Grid.Row="4" Classes="label" HorizontalAlignment="Center" TextAlignment="Center"
                          Text="Scrivere ora e frequenza dell'ascolto e premere CERCA,&#10;oppure ADESSO per quello che si sente con l'SDR." />
+            </Grid>
+          </Grid>
+
+          <!-- Misure: Noise Meter sulla IF del transverter -->
+          <Grid x:Name="MeasureBody" Grid.Row="2" IsVisible="False" ColumnDefinitions="236,12,*">
+            <Border Classes="well" Padding="10,6,10,10">
+             <Grid RowDefinitions="Auto,10,*">
+              <Grid ColumnDefinitions="*,8,*">
+                <Button x:Name="MeasureNoiseButton" Classes="pill small" Content="NOISE METER" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="OnMeasureNoise"
+                        ToolTip.Tip="Rumore dal vivo, per muovere parabola e illuminatore" />
+                <Button x:Name="MeasureGuideButton" Grid.Column="2" Classes="pill small" Content="GUIDATA" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="OnMeasureGuide"
+                        ToolTip.Tip="Cielo freddo, Sole o Luna, terra: il programma dice dove puntare e calcola i risultati" />
+              </Grid>
+              <Grid x:Name="NoisePanel" Grid.Row="2" RowDefinitions="Auto,8,26,4,18,4,26,8,Auto,8,1,6,*">
+                <Grid ColumnDefinitions="*,8,*">
+                  <ToggleButton x:Name="NoiseToggle" Classes="pill small" Content="MISURA" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                IsCheckedChanged="OnNoiseToggle"
+                                ToolTip.Tip="Ferma l'SDR sulla IF e ne misura il rumore. Acceso, il satellite non si ascolta" />
+                  <Button Grid.Column="2" Classes="pill small" Content="TARATURA" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="OnCalibration"
+                          ToolTip.Tip="Dati di ricevitore, antenna e sorgenti, per la misura guidata" />
+                </Grid>
+                <Grid Grid.Row="2" ColumnDefinitions="72,*">
+                  <TextBlock Classes="label" Text="IF (MHz)" VerticalAlignment="Center" />
+                  <TextBox x:Name="NoiseIfBox" Grid.Column="1" Height="26" MinHeight="26" Padding="8,3" FontSize="12" FontFeatures="+tnum"
+                           KeyDown="OnNoiseIfKey" LostFocus="OnNoiseIfLeft"
+                           ToolTip.Tip="Centro della banda misurata, all'uscita del transverter. Invio per confermare" />
+                </Grid>
+                <Grid Grid.Row="4" ColumnDefinitions="72,*">
+                  <TextBlock Classes="label" Text="Banda" />
+                  <TextBlock x:Name="NoiseBandText" Grid.Column="1" Classes="label" FontFeatures="+tnum" Margin="9,0,0,0" />
+                </Grid>
+                <Grid Grid.Row="6" ColumnDefinitions="72,*">
+                  <TextBlock Classes="label" Text="Media" VerticalAlignment="Center" />
+                  <ComboBox x:Name="NoiseSpeedBox" Grid.Column="1" Height="26" MinHeight="26" FontSize="12" Padding="8,0" HorizontalAlignment="Stretch"
+                            SelectionChanged="OnNoiseSpeed"
+                            ToolTip.Tip="Rapida per muovere l'illuminatore, lenta per le differenze piccole" />
+                </Grid>
+                <Grid Grid.Row="8" ColumnDefinitions="*,6,*,6,*">
+                  <Button x:Name="NoiseZeroButton" Classes="pill small" Content="ZERO" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="OnNoiseZero"
+                          ToolTip.Tip="Il livello di adesso diventa lo zero" />
+                  <Button x:Name="NoiseMaxButton" Grid.Column="2" Classes="pill small" Content="MAX" MinWidth="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="OnNoiseMax"
+                          ToolTip.Tip="Azzera il massimo: riparte dal livello di adesso" />
+                  <Button x:Name="NoiseBigButton" Grid.Column="4" Classes="pill small" Content="GRANDE" MinWidth="0" Padding="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="OnBig"
+                          ToolTip.Tip="Lettura a schermo intero, da vedere a qualche metro. Esc per chiudere" />
+                </Grid>
+                <Border Grid.Row="10" Background="{StaticResource GsLine}" />
+                <TextBlock x:Name="NoiseNoteText" Grid.Row="12" FontSize="12" Foreground="{StaticResource GsDim}" FontFeatures="+tnum" TextWrapping="Wrap" />
+              </Grid>
+              <Grid x:Name="GuidePanel" Grid.Row="2" IsVisible="False" RowDefinitions="Auto,8,26,4,26,8,Auto,8,1,6,*">
+                <Grid ColumnDefinitions="*,8,*">
+                  <Button x:Name="GuideSunButton" Classes="pill small" Content="SOLE" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="OnGuideSun" />
+                  <Button x:Name="GuideMoonButton" Grid.Column="2" Classes="pill small" Content="LUNA" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="OnGuideMoon"
+                          ToolTip.Tip="Con 80 cm sono pochi decimi di dB: servono molte letture" />
+                </Grid>
+                <Grid Grid.Row="2" ColumnDefinitions="72,*">
+                  <TextBlock Classes="label" Text="Lettura" VerticalAlignment="Center" />
+                  <ComboBox x:Name="GuideSecondsBox" Grid.Column="1" Height="26" MinHeight="26" FontSize="12" Padding="8,0" HorizontalAlignment="Stretch"
+                            SelectionChanged="OnGuideChoice" ToolTip.Tip="Durata di ogni lettura" />
+                </Grid>
+                <Grid Grid.Row="4" ColumnDefinitions="72,*">
+                  <TextBlock Classes="label" Text="Sorgente" VerticalAlignment="Center" />
+                  <ComboBox x:Name="GuideCyclesBox" Grid.Column="1" Height="26" MinHeight="26" FontSize="12" Padding="8,0" HorizontalAlignment="Stretch"
+                            SelectionChanged="OnGuideChoice" ToolTip.Tip="Quante volte si legge la sorgente, con il cielo freddo prima e dopo. Si può finire anche prima" />
+                </Grid>
+                <Grid Grid.Row="6" ColumnDefinitions="*,8,*">
+                  <Button x:Name="GuideStartButton" Classes="pill small" Content="AVVIA" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="OnGuideStart" />
+                  <Button Grid.Column="2" Classes="pill small" Content="TARATURA" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                          Click="OnCalibration"
+                          ToolTip.Tip="Dati di ricevitore, antenna e sorgenti. Si possono inserire anche dopo la misura: i risultati si ricalcolano" />
+                </Grid>
+                <Border Grid.Row="8" Background="{StaticResource GsLine}" />
+                <TextBlock x:Name="GuideNoteText" Grid.Row="10" FontSize="12" Foreground="{StaticResource GsDim}" FontFeatures="+tnum" TextWrapping="Wrap" />
+              </Grid>
+             </Grid>
+            </Border>
+            <Grid x:Name="NoiseBody" Grid.Column="2" RowDefinitions="64,6,*">
+              <Grid ColumnDefinitions="Auto,*,Auto">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <TextBlock x:Name="NoiseBig" FontSize="50" FontWeight="Bold" FontFeatures="+tnum" VerticalAlignment="Center" Text="—"
+                             ToolTip.Tip="Rumore rispetto allo zero. Verde: sale; rosso: scende" />
+                  <TextBlock Classes="unit" Text="dB" FontSize="16" Margin="0,0,0,10" />
+                  <TextBlock x:Name="NoiseArrow" FontSize="30" MinWidth="34" VerticalAlignment="Center" />
+                </StackPanel>
+                <Grid Grid.Column="2" ColumnDefinitions="Auto,12,Auto" RowDefinitions="20,20,20" VerticalAlignment="Center">
+                  <TextBlock Classes="label" Text="Massimo" />
+                  <TextBlock x:Name="NoiseMaxText" Grid.Column="2" Classes="value" FontSize="14" />
+                  <TextBlock Grid.Row="1" Classes="label" Text="Dal massimo" ToolTip.Tip="Quanto manca per tornare al massimo" />
+                  <TextBlock x:Name="NoiseBelowText" Grid.Row="1" Grid.Column="2" Classes="value" FontSize="14" />
+                  <TextBlock Grid.Row="2" Classes="label" Text="Incertezza" ToolTip.Tip="Solo il rumore statistico della media (1σ). La deriva termica del transverter e dell'SDR si aggiunge" />
+                  <TextBlock x:Name="NoiseSigmaText" Grid.Row="2" Grid.Column="2" Classes="value" FontSize="14" />
+                </Grid>
+              </Grid>
+              <c:NoiseView x:Name="NoiseChart" Grid.Row="2" />
+            </Grid>
+            <Grid x:Name="GuideBody" Grid.Column="2" IsVisible="False" RowDefinitions="24,36,4,26,8,*">
+              <TextBlock x:Name="GuideTitle" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource GsText}" TextTrimming="CharacterEllipsis" />
+              <TextBlock x:Name="GuideText" Grid.Row="1" FontSize="13" FontFeatures="+tnum" Foreground="{StaticResource GsDim}" TextWrapping="Wrap" />
+              <StackPanel x:Name="GuideSteps" Grid.Row="3" Orientation="Horizontal" Spacing="8" IsVisible="False">
+                <Button x:Name="GuideConfirmButton" Classes="pill small on" Content="CONFERMA" MinWidth="96" HorizontalContentAlignment="Center" Click="OnGuideConfirm"
+                        ToolTip.Tip="La parabola è a posto: dopo 2 secondi si comincia a misurare" />
+                <Button x:Name="GuideRepeatButton" Classes="pill small" Content="RIPETI" MinWidth="68" HorizontalContentAlignment="Center" Click="OnGuideRepeat"
+                        ToolTip.Tip="Butta l'ultima lettura e la rifà" />
+                <Button x:Name="GuideSkipButton" Classes="pill small" Content="SALTA" MinWidth="64" HorizontalContentAlignment="Center" Click="OnGuideSkip" />
+                <Button x:Name="GuideFinishButton" Classes="pill small" Content="FINE" MinWidth="58" HorizontalContentAlignment="Center" Click="OnGuideFinish"
+                        ToolTip.Tip="Si ferma qui e calcola con le letture già fatte" />
+                <Button Classes="pill small" Content="GRANDE" MinWidth="70" HorizontalContentAlignment="Center" Click="OnBig"
+                        ToolTip.Tip="Lettura a schermo intero, da vedere a qualche metro. Quando c'è da cercare il massimo si apre da sola" />
+              </StackPanel>
+              <StackPanel x:Name="GuideHistory" Grid.Row="3" Orientation="Horizontal" Spacing="8">
+                <ComboBox x:Name="GuideRunsBox" Width="190" Height="26" MinHeight="26" FontSize="12" Padding="8,0" PlaceholderText="nessuna misura"
+                          SelectionChanged="OnGuideRun" ToolTip.Tip="Misure salvate" />
+                <Button Classes="pill small" Content="CARTELLA" MinWidth="78" HorizontalContentAlignment="Center" Click="OnGuideFolder"
+                        ToolTip.Tip="Apre Documenti\GroundSat Misure: una misura per file, e la tabella misure.csv" />
+              </StackPanel>
+              <Grid Grid.Row="5" ColumnDefinitions="140,10,*">
+                <Border Classes="well" Padding="10,6">
+                  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <TextBlock x:Name="GuideReadNames" FontSize="12" LineHeight="17" Foreground="{StaticResource GsDim}" />
+                      <TextBlock x:Name="GuideReadValues" Grid.Column="1" FontSize="12" LineHeight="17" FontFeatures="+tnum" TextAlignment="Right" />
+                    </Grid>
+                  </ScrollViewer>
+                </Border>
+                <Border Grid.Column="2" Classes="well" Padding="10,6">
+                  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                    <Grid ColumnDefinitions="Auto,12,*">
+                      <TextBlock x:Name="GuideNames" FontSize="12" LineHeight="17" Foreground="{StaticResource GsDim}" />
+                      <TextBlock x:Name="GuideValues" Grid.Column="2" FontSize="12" LineHeight="17" FontFeatures="+tnum" />
+                    </Grid>
+                  </ScrollViewer>
+                </Border>
+              </Grid>
             </Grid>
           </Grid>
 

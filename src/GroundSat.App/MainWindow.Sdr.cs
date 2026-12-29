@@ -364,6 +364,7 @@ public partial class MainWindow
     {
         if (_sdrUpdating) return;
         _set.SdrGain = (int)SdrGainSlider.Value;
+        RestartNoise();
         SdrGainText.Text = _set.SdrGain.ToString(It);
         try { _sdr?.Source.SetGain(_set.SdrGain); }
         catch (Exception ex) { StatusText.Text = ex.Message; }
@@ -475,6 +476,7 @@ public partial class MainWindow
 
     private void StopSdr()
     {
+        StopNoise(follow: false);
         EndAuto("SDR fermo", sdrStopping: true);
         StopRecording("SDR fermo");
         _sdrTimer?.Stop();
@@ -592,7 +594,7 @@ public partial class MainWindow
     /// l'SDR non serva ad altro (TERRA, registrazione, riascolto, Identifica, FT4).
     /// </summary>
     private FixedWindow? HeldWindow() =>
-        _auto is { } a ? a.Turns.Fixed : _set.AutoListen && !_set.SdrTerra && AutoBusy() is null ? _autoWindow : null;
+        _noiseWindow is { } n ? n : _auto is { } a ? a.Turns.Fixed : _set.AutoListen && !_set.SdrTerra && AutoBusy() is null ? _autoWindow : null;
 
     /// <summary>Ogni 50 ms: centro dell'SDR, NCO, ritaglio, scala e didascalia.</summary>
     private void SdrFollow()
@@ -754,8 +756,10 @@ public partial class MainWindow
         else
         {
             Waterfall.NominalHz = Waterfall.MarkerHz = Waterfall.BandLowHz = Waterfall.BandHighHz = double.NaN;
-            SdrCaption.Text = outside ? "finestra Auto" : "nessun downlink";
-            ToolTip.SetTip(SdrFreq, outside
+            SdrCaption.Text = outside ? _noiseWindow is not null ? "Noise Meter" : "finestra Auto" : "nessun downlink";
+            ToolTip.SetTip(SdrFreq, outside && _noiseWindow is not null
+                ? "L'SDR è fermo sulla IF della scheda Misure. Per ascoltare altro spegni MISURA"
+                : outside
                 ? $"L'SDR è fermo sulla FINESTRA della scheda Auto, a {held!.CentreHz / 1e6:0.000} MHz: il satellite selezionato ne è fuori. Per ascoltarlo spegni AUTO"
                 : "Scegli un satellite e un trasmettitore, o accendi TERRA");
             PlainCaption();
