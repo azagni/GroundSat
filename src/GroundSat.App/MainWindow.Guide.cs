@@ -194,6 +194,18 @@ public partial class MainWindow
         sim.NoiseLevel = 0.02 * Math.Sqrt(k / (rx + cold) + 0.01);
     }
 
+    /// <summary>Nella simulazione, mentre si cerca la sorgente, il lobo le passa sopra avanti e indietro.</summary>
+    private void SimulateSearch()
+    {
+        if (_sim is not { } sim || _guide is not { State: GuideState.Waiting, Target: NoiseTarget.Source }) return;
+        SimulateTarget(NoiseTarget.Cold);
+        double low = sim.NoiseLevel;
+        SimulateTarget(NoiseTarget.Source);
+        double high = sim.NoiseLevel, off = 1.4 * Math.Sin(DateTime.UtcNow.TimeOfDay.TotalSeconds * 2 * Math.PI / 24);
+        double part = Math.Exp(-2.77 * off * off);
+        sim.NoiseLevel = Math.Sqrt(low * low + (high * high - low * low) * part);
+    }
+
     /// <summary>Letture del Noise Meter, dieci al secondo.</summary>
     private void GuideAdd(NoiseReading r)
     {
@@ -238,6 +250,7 @@ public partial class MainWindow
             if (run is { IsMoon: false, FluxSfu: 0 }) _ = FetchFlux(run, null);
         }
         else _guideShown = _guideRuns.FirstOrDefault().Run;
+        CloseBig();
         if (own) StopNoise();
         ShowRuns();
         ShowGuide();
@@ -352,8 +365,20 @@ public partial class MainWindow
 
     // ---- TARATURA
 
+    private Flyout? _calFlyout;
+
+    private void OnCalibration(object? sender, RoutedEventArgs e)
+    {
+        ShowCalibration();
+        if (sender is Control c) _calFlyout?.ShowAt(c);
+    }
+
     private void BuildCalibration()
     {
+        var CalPanel = new StackPanel { Width = 440, Spacing = 5 };
+        _calFlyout = new Flyout { Content = CalPanel, Placement = PlacementMode.TopEdgeAlignedLeft };
+        _calFlyout.FlyoutPresenterClasses.Add("bands");
+        _calFlyout.Closed += (_, _) => ApplyCalibration();
         void Title(string t) => CalPanel.Children.Add(new TextBlock { Text = t, Classes = { "title" }, Margin = new Thickness(0, 4, 0, 0) });
         void Field(string label, string tip, Func<StationData, double?> get, Action<StationData, double?> set, double min, double max, bool optional = false)
         {
@@ -370,9 +395,9 @@ public partial class MainWindow
             _calFields.Add(new(box, get, set, min, max, optional));
         }
         Title("RICEVITORE");
-        Field("Cifra di rumore del preamplificatore (dB)", "Dal foglio dati o misurata", s => s.PreampNfDb, (s, v) => s.PreampNfDb = v, 0, 20, true);
-        Field("Guadagno del preamplificatore (dB)", "Serve, con la voce qui sotto, a contare anche il rumore del transverter", s => s.PreampGainDb, (s, v) => s.PreampGainDb = v, 0, 80, true);
-        Field("Cifra di rumore del transverter dopo il preamplificatore (dB)", "Mixer e stadi seguenti", s => s.MixerNfDb, (s, v) => s.MixerNfDb = v, 0, 30, true);
+        Field("Cifra di rumore del ricevitore (dB)", "Di tutta la catena: transverter con il suo preamplificatore. Se si conosce solo quella del preamplificatore, compilare anche le due voci sotto", s => s.PreampNfDb, (s, v) => s.PreampNfDb = v, 0, 20, true);
+        Field("Guadagno del preamplificatore (dB)", "Vuoto se la cifra di rumore qui sopra è già quella di tutta la catena", s => s.PreampGainDb, (s, v) => s.PreampGainDb = v, 0, 80, true);
+        Field("Cifra di rumore degli stadi dopo il preamplificatore (dB)", "Mixer e stadi seguenti. Vuoto se la prima voce è già quella di tutta la catena", s => s.MixerNfDb, (s, v) => s.MixerNfDb = v, 0, 30, true);
         Field("Perdite prima del preamplificatore (dB)", "Guida d'onda, relè, cavo fra illuminatore e preamplificatore", s => s.FeedLossDb, (s, v) => s.FeedLossDb = v ?? 0, 0, 20);
         Title("ANTENNA");
         Field("Frequenza (MHz)", "Frequenza ricevuta, nella banda dei 10 GHz", s => s.RfMhz, (s, v) => s.RfMhz = v ?? 10_368, 10_000, 10_500);
@@ -383,6 +408,11 @@ public partial class MainWindow
         Field("Temperatura del terreno (°C)", "Del punto verso cui si punta per la lettura della terra", s => s.GroundC, (s, v) => s.GroundC = v ?? 15, -40, 60);
         Field("Flusso solare a 10 GHz (sfu)", "Vuoto: si usa quello del giorno, scaricato dalla NOAA", s => s.FluxSfu, (s, v) => s.FluxSfu = v, 50, 100_000, true);
         Field("Temperatura della Luna (K)", "Media 213 K; a 10 GHz cambia di circa 10 K con la fase", s => s.MoonK, (s, v) => s.MoonK = v ?? 213, 100, 400);
+        var close = new Button { Content = "CHIUDI", Classes = { "pill", "small", "on" }, MinWidth = 110, Margin = new Thickness(0, 8, 0, 0),
+            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right, HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Center };
+        ToolTip.SetTip(close, "Salva e ricalcola i risultati");
+        close.Click += (_, _) => _calFlyout?.Hide();
+        CalPanel.Children.Add(close);
         ShowCalibration();
     }
 
@@ -390,9 +420,6 @@ public partial class MainWindow
     {
         foreach (var f in _calFields) f.Box.Text = f.Get(_set.Station)?.ToString("0.###", It) ?? "";
     }
-
-    private void OnCalibrationOpened(object? sender, EventArgs e) => ShowCalibration();
-    private void OnCalibrationClosed(object? sender, EventArgs e) => ApplyCalibration();
 
     /// <summary>Un valore non valido torna quello di prima.</summary>
     private void ApplyCalibration()
@@ -474,7 +501,7 @@ public partial class MainWindow
         var tail = shown.Readings.TakeLast(60).Reverse().ToList();
         GuideReadNames.Text = string.Join('\n', tail.Select(r => r.Target switch
             { NoiseTarget.Cold => "Cielo", NoiseTarget.Source => shown.Source, NoiseTarget.Ground => "Terra", _ => "Fondo" }));
-        GuideReadValues.Text = string.Join('\n', tail.Select(r => $"{Signed(r.Db - (cold0?.Db ?? r.Db), 2)} dB"));
+        GuideReadValues.Text = string.Join('\n', tail.Select(r => $"{Signed(r.Db - (cold0?.Db ?? r.Db), shown.IsMoon ? 3 : 2)} dB"));
         ShowResults(shown, NoiseMath.Compute(shown, _set.Station));
     }
 
@@ -488,9 +515,9 @@ public partial class MainWindow
         string Expected(double v, string f, string unit) => Ok(v) ? $"  (atteso {F(v, f)}{unit})" : "";
         bool data = _set.Station.PreampNfDb is not null;
 
-        Line($"{run.Source} / cielo", Ok(m.SourceDb) ? $"{F(m.SourceDb, "0.00")} ± {F(m.SourceErrDb, "0.00")} dB{Expected(m.ExpectedSourceDb, "0.0#", "")}" : "—");
-        Line("Terra / cielo", Ok(m.GroundDb) ? $"{F(m.GroundDb, "0.00")} ± {F(m.GroundErrDb, "0.00")} dB{(data ? Expected(m.ExpectedGroundDb, "0.0", "") : "")}" : "—");
-        Line("Deriva del cielo", Ok(m.DriftDb) ? $"{F(m.DriftDb, "0.00")} dB" : "—");
+        Line($"{run.Source} / cielo", Ok(m.SourceDb) ? $"{F(m.SourceDb, "0.000")} ± {F(m.SourceErrDb, "0.000")} dB{Expected(m.ExpectedSourceDb, "0.00", "")}" : "—");
+        Line("Terra / cielo", Ok(m.GroundDb) ? $"{F(m.GroundDb, "0.000")} ± {F(m.GroundErrDb, "0.000")} dB{(data ? Expected(m.ExpectedGroundDb, "0.0", "") : "")}" : "—");
+        Line("Deriva del cielo", Ok(m.DriftDb) ? $"{F(m.DriftDb, "0.000")} dB" : "—");
         Line("Ricevitore", Ok(m.ReceiverK) ? $"{F(m.ReceiverK, "0")} K · NF {F(m.NoiseFigureDb, "0.0")} dB{Expected(m.ExpectedReceiverK, "0", " K")}"
             : Ok(m.ExpectedReceiverK) ? $"{F(m.ExpectedReceiverK, "0")} K dai dati di TARATURA" : "serve la terra, o TARATURA");
         Line("Sistema", Ok(m.SystemK) ? $"{F(m.SystemK, "0")} K, di cui cielo e lobi {F(m.ColdK, "0")} K" : "—");

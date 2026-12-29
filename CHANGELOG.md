@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.12.1 — 29/12/2026
+
+- Misure: **lettura a schermo intero**, da vedere a qualche metro mentre si muove la parabola. Si apre da sola quando c'è da
+  cercare il massimo su Sole o Luna, o con il tasto **GRANDE**; il fondo diventa verde sul massimo e si conferma da lì, anche con il dito.
+- TARATURA ha il tasto CHIUDI, si apre anche dal Noise Meter e la prima voce è la cifra di rumore di tutto il ricevitore.
+- Risultati con tre decimali: l'incertezza non è più «0,00».
+- Tasti della mappa su due colonne quando la mappa è bassa: gli ultimi restavano tagliati.
+
 ## 0.12.0 — 29/12/2026
 
 - **Misura guidata** nella scheda Misure, per i 10 GHz: cielo freddo, Sole o Luna, terra, con la parabola mossa a mano. Il

@@ -8,7 +8,7 @@
 
 <p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e decodifica dei pacchetti in un'unica finestra</p>
 
-<p class="cop-ver">Versione 0.12.0 · dicembre 2026</p>
+<p class="cop-ver">Versione 0.12.1 · dicembre 2026</p>
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
@@ -839,9 +839,12 @@ parabola sul **Sole** e a trovare la posizione migliore dell'illuminatore: si mu
 | Voce | Significato |
 |---|---|
 | Numero grande | rumore rispetto allo zero: **verde** con ▲ se sale, **rosso** con ▼ se scende, bianco se è fermo |
-| **Massimo**, **Dal massimo** | il valore più alto raggiunto e quanto manca per tornarci. **AZZERA MAX** lo fa ripartire |
+| **Massimo**, **Dal massimo** | il valore più alto raggiunto e quanto manca per tornarci. **MAX** lo fa ripartire |
 | **Incertezza** | il solo rumore statistico della media. La deriva termica di transverter e SDR si aggiunge |
 | **Media** | *Rapida* (0,3 s) per muovere l'illuminatore, *Media* (1 s), *Lenta* (5 s) per le differenze piccole |
+
+**GRANDE** mostra la lettura a **schermo intero**, da vedere a qualche metro mentre si muove la parabola: numero, tendenza, quanto
+manca al massimo e una barra che si riempie. Quando si è sul massimo il fondo diventa **verde**. Esc o CHIUDI per tornare.
 
 Si misura una banda larga fino a 1,5 MHz (0,58 con l'RTL-SDR a 0,96 MS/s), mediando le potenze e non i dB. I segnali che
 capitano nella banda si riconoscono e si scartano, e non spostano la lettura; se ne occupano troppa, una nota consiglia di cambiare
@@ -863,6 +866,8 @@ Confronta il rumore del **cielo freddo**, del **Sole** (o della **Luna**) e dell
    guadagno non si tocca, altrimenti si ricomincia.
 3. **AVVIA**. A ogni passo il programma dà azimut ed elevazione. Puntare, e premere **CONFERMA**: dopo 2 secondi, il tempo di
    togliere le mani, comincia la lettura. Un suono avvisa che è finita.
+   Quando c'è da cercare il massimo sul Sole o sulla Luna la **lettura a schermo intero** si apre da sola: il fondo diventa verde
+   sul massimo, e si conferma da lì, con il tasto grande o con Invio.
 4. L'ordine è cielo, sorgente, cielo, … terra, cielo. Il cielo si rilegge ogni volta per togliere la deriva del guadagno.
 5. L'ultimo passo, facoltativo, è il **fondo dell'SDR**: si stacca la IF e si misura il rumore del solo ricevitore, che poi si
    sottrae.
@@ -878,7 +883,7 @@ livello si muove durante una lettura, il programma lo segnala: forse la parabola
 | G/T, Antenna | dal rapporto con il Sole e dal flusso solare; guadagno ed efficienza hanno bisogno anche della temperatura di sistema |
 | *atteso* | quello che si avrebbe con i dati di TARATURA |
 
-**TARATURA** raccoglie i dati della stazione: cifra di rumore e guadagno del preamplificatore, perdite, diametro della parabola,
+**TARATURA** raccoglie i dati della stazione: cifra di rumore del ricevitore (di tutta la catena, transverter e preamplificatore), perdite, diametro della parabola,
 temperatura del terreno. Si possono inserire anche **dopo** la misura: ogni misura è salvata con le letture originali, e i risultati si
 ricalcolano. Il flusso solare si scarica da solo dalla NOAA; senza rete si può scrivere a mano, o si aggiunge entro due giorni
 riaprendo il programma collegati.

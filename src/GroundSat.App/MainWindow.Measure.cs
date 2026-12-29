@@ -127,6 +127,7 @@ public partial class MainWindow
         _noise = null;
         _noiseWindow = null;
         AbortGuide("il Noise Meter si è fermato");
+        CloseBig();
         ShowNoise();
         if (follow) SdrFollow();
     }
@@ -154,8 +155,10 @@ public partial class MainWindow
             GuideAdd(r);
             if (_noise is null) return;                      // la misura guidata è finita e ha fermato tutto
         }
+        SimulateSearch();
         if (_set.MeasureGuided) ShowGuide();
         else ShowNoise();
+        UpdateBig();
     }
 
     private void OnNoiseZero(object? sender, RoutedEventArgs e) { _noiseTrace.Zero(); ShowNoise(); }
@@ -177,6 +180,7 @@ public partial class MainWindow
         _noiseUpdating = false;
         TabMeasure.Classes.Set("rec", on);
         NoiseZeroButton.IsEnabled = NoiseMaxButton.IsEnabled = on && has;
+        NoiseBigButton.IsEnabled = on;
 
         double half = NoiseBand / 2;
         NoiseBandText.Text = $"{((_set.MeasureIfHz - half) / 1e6).ToString("0.00", It)}–{((_set.MeasureIfHz + half) / 1e6).ToString("0.00", It)} MHz";
