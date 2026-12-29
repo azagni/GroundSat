@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.12.0 — 29/12/2026
+
+- **Misura guidata** nella scheda Misure, per i 10 GHz: cielo freddo, Sole o Luna, terra, con la parabola mossa a mano. Il
+  programma dice dove puntare, aspetta CONFERMA e avvisa con un suono a lettura finita. Dal metodo Y ricava temperatura e cifra di
+  rumore, G/T, guadagno ed efficienza dell'antenna; il cielo riletto fra una lettura e l'altra toglie la deriva del guadagno.
+- **TARATURA**: dati di preamplificatore, antenna e sorgenti, anche inseriti dopo; i risultati delle misure salvate si ricalcolano.
+- Flusso solare a 10 GHz interpolato dalle osservazioni a 8,8 e 15,4 GHz pubblicate dalla NOAA.
+- Con la sorgente *Simulazione* si può provare tutta la procedura senza transverter.
+
 ## 0.11.0 — 29/12/2026
 
 - Nuova scheda **Misure**, con il **Noise Meter**: rumore della IF di un transverter in dB rispetto a uno zero, con tendenza,

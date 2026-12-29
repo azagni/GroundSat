@@ -196,6 +196,14 @@ public sealed class AppSettings
     public double MeasureIfHz { get; set; } = 145_000_000;
     /// <summary>Velocità del Noise Meter: 0 rapida, 1 media, 2 lenta.</summary>
     public int NoiseSpeed { get; set; } = 1;
+    /// <summary>Misura guidata invece del Noise Meter, sulla Luna invece del Sole, secondi per lettura e numero di letture.</summary>
+    public bool MeasureGuided { get; set; }
+    public bool MeasureMoon { get; set; }
+    public int MeasureSeconds { get; set; } = 10;
+    public int MeasureSunCycles { get; set; } = 2;
+    public int MeasureMoonCycles { get; set; } = 10;
+    /// <summary>Dati della stazione per i calcoli (tasto TARATURA).</summary>
+    public GroundSat.Core.Measure.StationData Station { get; set; } = new();
 
     // ---- ascolto automatico dei passaggi (scheda Auto) ----
     public bool AutoListen { get; set; }

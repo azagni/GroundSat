@@ -39,6 +39,7 @@ public partial class MainWindow
         _noiseTrace.Speed = NoiseSpeed.All[NoiseSpeedBox.SelectedIndex];
         ShowNoiseIf();
         ShowNoise();
+        InitGuide();
     }
 
     private void ShowNoiseIf() => NoiseIfBox.Text = (_set.MeasureIfHz / 1e6).ToString("0.000###", It);
@@ -125,6 +126,7 @@ public partial class MainWindow
         if (_sdr is { } rx) rx.Noise = null;
         _noise = null;
         _noiseWindow = null;
+        AbortGuide("il Noise Meter si è fermato");
         ShowNoise();
         if (follow) SdrFollow();
     }
@@ -134,6 +136,7 @@ public partial class MainWindow
     {
         if (_noise is null) return;
         _noise.Restart();
+        AbortGuide("guadagno o frequenza cambiati");
         _noiseTrace.Reset();
         _noiseLast = default;
         _noiseSeen = DateTime.UtcNow;
@@ -148,8 +151,11 @@ public partial class MainWindow
             _noiseLast = r;
             _noiseSeen = DateTime.UtcNow;
             _noiseTrace.Add(r);
+            GuideAdd(r);
+            if (_noise is null) return;                      // la misura guidata è finita e ha fermato tutto
         }
-        ShowNoise();
+        if (_set.MeasureGuided) ShowGuide();
+        else ShowNoise();
     }
 
     private void OnNoiseZero(object? sender, RoutedEventArgs e) { _noiseTrace.Zero(); ShowNoise(); }

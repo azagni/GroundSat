@@ -34,6 +34,10 @@ dinamicamente. Dettagli in `lib/win-x64/README.md`.
 (<https://github.com/rtlsdrblog/rtl-sdr-blog>), licenza GPL-2.0 o successiva, Copyright (C) 2012-2014 Steve Markgraf,
 Dimitri Stolnikov e altri. Versione, sorgenti e modo di compilarla in `lib/win-x64/README.md`.
 
+### Flusso solare
+Osservazioni della rete RSTN dell'aeronautica degli Stati Uniti, pubblicate da NOAA / Space Weather Prediction Center
+(<https://services.swpc.noaa.gov>).
+
 ### Uscita audio
 **NAudio** (NAudio.Core e NAudio.WinMM, <https://github.com/naudio/NAudio>), licenza MIT,
 Copyright (c) 2020 Mark Heath: riproduzione dell'audio demodulato su Windows.

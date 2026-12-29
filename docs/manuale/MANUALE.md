@@ -8,7 +8,7 @@
 
 <p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e decodifica dei pacchetti in un'unica finestra</p>
 
-<p class="cop-ver">Versione 0.11.0 · dicembre 2026</p>
+<p class="cop-ver">Versione 0.12.0 · dicembre 2026</p>
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
@@ -137,10 +137,10 @@ I passi 3, 4 e 5 sono facoltativi: senza radio, rotore e SDR GroundSat funziona 
 La finestra si apre larga 1440 pixel e si può stringere fino a 1180; quando manca spazio le etichette dei
 comandi SDR e del decoder diventano suggerimenti, ma i comandi restano tutti visibili.
 
-Il riquadro in basso a sinistra ha sei **schede**: **Passaggi** (tabella e linea temporale, §8),
+Il riquadro in basso a sinistra ha sette **schede**: **Passaggi** (tabella e linea temporale, §8),
 **Candidati** (tutti i satelliti di una banda sotto la cascata, §13),
 **Decoder** (pacchetti ricevuti e qualità del segnale, §14), **Registrazioni** (canale dell'SDR e riascolto, §13),
-**Identifica** (quale satellite si sta ascoltando, §13) e **Auto** (ascolto automatico dei passaggi, §13). Un clic sul nome cambia scheda; la scelta si ricorda alla riapertura.
+**Identifica** (quale satellite si sta ascoltando, §13), **Auto** (ascolto automatico dei passaggi, §13) e **Misure** (rumore di Sole e Luna a 10 GHz, §13). Un clic sul nome cambia scheda; la scelta si ricorda alla riapertura.
 I comandi di ogni scheda sono nella riga sotto i nomi delle schede.
 
 Con la cascata SDR chiusa la mappa occupa tutta la colonna sinistra:
@@ -822,7 +822,7 @@ corso una registrazione, un riascolto, Identifica o una trasmissione FT4. Con AU
 
 ### Misure: Noise Meter
 
-La scheda **Misure** legge quanto **rumore** esce dalla IF di un transverter e ne mostra le variazioni in dB. Serve a puntare la
+La scheda **Misure** ha due pagine: **NOISE METER**, descritta qui, e **GUIDATA**, più sotto. Il Noise Meter legge quanto **rumore** esce dalla IF di un transverter e ne mostra le variazioni in dB. Serve a puntare la
 parabola sul **Sole** e a trovare la posizione migliore dell'illuminatore: si muove, e si guarda se il numero sale.
 
 > **Prima di collegare** controllare che il transverter **non possa andare in trasmissione** e che sul cavo della IF non ci sia
@@ -848,6 +848,47 @@ capitano nella banda si riconoscono e si scartano, e non spostano la lettura; se
 IF. Mentre si misura la scheda è in rosso, il satellite non si ascolta e l'ascolto automatico aspetta.
 
 L'idea di questa pagina è del Noise Meter per tinySA di Ivan IZ0JNY.
+
+### Misure: misura guidata
+
+Confronta il rumore del **cielo freddo**, del **Sole** (o della **Luna**) e della **terra**, e ne ricava le prestazioni della stazione a
+10 GHz. La parabola si muove a mano: il programma dice dove puntarla e aspetta.
+
+> Valgono le precauzioni del Noise Meter. Inoltre una parabola lucida concentra sull'illuminatore anche la luce e il calore del
+> Sole: non lasciarla puntata a lungo e **non mettere il viso o le mani nel fuoco**.
+
+1. In **GUIDATA** scegliere **SOLE** o **LUNA**, la durata di ogni lettura e quante volte leggere la sorgente. Per il Sole bastano 2
+   volte; per la Luna, che con 80 cm dà pochi decimi di dB, almeno 10.
+2. Con la parabola sul Sole regolare **RF** nel pannello SDR finché la nota dice che l'ingresso va bene: durante la misura il
+   guadagno non si tocca, altrimenti si ricomincia.
+3. **AVVIA**. A ogni passo il programma dà azimut ed elevazione. Puntare, e premere **CONFERMA**: dopo 2 secondi, il tempo di
+   togliere le mani, comincia la lettura. Un suono avvisa che è finita.
+4. L'ordine è cielo, sorgente, cielo, … terra, cielo. Il cielo si rilegge ogni volta per togliere la deriva del guadagno.
+5. L'ultimo passo, facoltativo, è il **fondo dell'SDR**: si stacca la IF e si misura il rumore del solo ricevitore, che poi si
+   sottrae.
+
+**RIPETI** butta l'ultima lettura e la rifà, **SALTA** passa oltre (terra e fondo), **FINE** calcola con le letture già fatte. Se il
+livello si muove durante una lettura, il programma lo segnala: forse la parabola non era ferma.
+
+| Risultato | Da dove viene |
+|---|---|
+| Sole / cielo, Terra / cielo | rapporti misurati, con l'incertezza |
+| Ricevitore | temperatura e cifra di rumore, dal rapporto terra / cielo |
+| Sistema | ricevitore più cielo e rumore raccolto dai lobi |
+| G/T, Antenna | dal rapporto con il Sole e dal flusso solare; guadagno ed efficienza hanno bisogno anche della temperatura di sistema |
+| *atteso* | quello che si avrebbe con i dati di TARATURA |
+
+**TARATURA** raccoglie i dati della stazione: cifra di rumore e guadagno del preamplificatore, perdite, diametro della parabola,
+temperatura del terreno. Si possono inserire anche **dopo** la misura: ogni misura è salvata con le letture originali, e i risultati si
+ricalcolano. Il flusso solare si scarica da solo dalla NOAA; senza rete si può scrivere a mano, o si aggiunge entro due giorni
+riaprendo il programma collegati.
+
+Le misure sono in `Documenti\GroundSat Misure`, una per file, con la tabella `misure.csv` che si apre in Excel (**CARTELLA**).
+
+Per provare la procedura senza transverter scegliere la sorgente *Simulazione* in Impostazioni › SDR.
+
+I risultati sono buoni quanto i dati: il flusso solare ha un'incertezza di qualche per cento, e il rumore raccolto dai lobi è una
+stima. Edifici e alberi vicini alla direzione del cielo freddo lo scaldano e falsano tutto il resto.
 
 ### Segnale acustico di AOS
 

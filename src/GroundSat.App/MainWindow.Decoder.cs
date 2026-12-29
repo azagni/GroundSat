@@ -135,6 +135,7 @@ public partial class MainWindow
         if (_ready) _set.BottomTab = i;
         ShowMulti(i == 4);
         if (i == 1) DecoderTick();
+        if (i == 6 && _ready) ShowGuide();
     }
 
     /// <summary>Testata stretta: prima spariscono le etichette, poi il contatore (resta nel suggerimento).</summary>
