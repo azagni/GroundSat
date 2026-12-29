@@ -363,8 +363,12 @@ public partial class MainWindow
     private void OnSdrGain(object? sender, Avalonia.Controls.Primitives.RangeBaseValueChangedEventArgs e)
     {
         if (_sdrUpdating) return;
+        if (_noise is not null)
+        {
+            NoiseGainByHand((int)SdrGainSlider.Value);       // guadagno della misura: quello dei satelliti resta com'era
+            return;
+        }
         _set.SdrGain = (int)SdrGainSlider.Value;
-        RestartNoise();
         SdrGainText.Text = _set.SdrGain.ToString(It);
         try { _sdr?.Source.SetGain(_set.SdrGain); }
         catch (Exception ex) { StatusText.Text = ex.Message; }
@@ -374,6 +378,7 @@ public partial class MainWindow
     {
         if (_sdr is not null) return;
         ISdrSource src;
+        bool bias = _set.SdrBiasTee && !_noiseStarting;       // sulla IF di un transverter mai tensione
         try
         {
             if (_replay is { } file)
@@ -388,17 +393,17 @@ public partial class MainWindow
             }
             else if (_set.SdrSource == "RtlSdr")
             {
-                var r = new RtlSdrSource(_set.SdrRate, _set.SdrGain, _set.SdrBiasTee);
+                var r = new RtlSdrSource(_set.SdrRate, _set.SdrGain, bias);
                 src = r;
-                _sdrInfo = $"{r.Name} · {r.Tuner} · {Rate(r.SampleRate)}" + (_set.SdrBiasTee ? " · bias-tee acceso" : "");
+                _sdrInfo = $"{r.Name} · {r.Tuner} · {Rate(r.SampleRate)}" + (bias ? " · bias-tee acceso" : "");
             }
             else
             {
                 var mode = _set.SdrGainMode == "Sensitivity" ? AirspyGainMode.Sensitivity : AirspyGainMode.Linearity;
-                var a = new AirspySource((uint)_set.SdrSampleRate, mode, _set.SdrGain, _set.SdrBiasTee);
+                var a = new AirspySource((uint)_set.SdrSampleRate, mode, _set.SdrGain, bias);
                 src = a;
                 _sdrInfo = $"{a.Name} · libairspy {AirspySource.LibraryVersion()} · {Rate(a.SampleRate)}"
-                           + (_set.SdrBiasTee ? " · bias-tee acceso" : "");
+                           + (bias ? " · bias-tee acceso" : "");
             }
         }
         catch (DllNotFoundException)

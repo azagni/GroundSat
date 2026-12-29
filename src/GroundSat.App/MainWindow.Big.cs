@@ -52,7 +52,7 @@ public partial class MainWindow
         string number = !has ? "…" : Signed(_noiseTrace.DeltaDb, 2);
         var color = trend > 0 ? Palette.Green : trend < 0 ? Palette.Red : Palette.Text;
         string arrow = trend > 0 ? "▲ sale" : trend < 0 ? "▼ scende" : "fermo";
-        string peak = !has ? "imparo la forma della banda…"
+        string peak = !has ? _level is not null ? "regolo il livello dell'SDR…" : "imparo la forma della banda…"
             : $"{arrow} · massimo {Signed(_noiseTrace.MaxDb - _noiseTrace.ZeroDb, 2)} · mancano {Math.Max(0, below).ToString("0.00", It)} dB";
         double fill = has ? 1 - below / scale : 0;
 
