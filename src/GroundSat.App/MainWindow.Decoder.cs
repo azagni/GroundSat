@@ -136,6 +136,7 @@ public partial class MainWindow
         ShowMulti(i == 4);
         if (i == 1) DecoderTick();
         if (i == 6 && _ready) ShowGuide();
+        if (_ready) ShowSky();
     }
 
     /// <summary>Testata stretta: prima spariscono le etichette, poi il contatore (resta nel suggerimento).</summary>

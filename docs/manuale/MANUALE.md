@@ -8,7 +8,7 @@
 
 <p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e decodifica dei pacchetti in un'unica finestra</p>
 
-<p class="cop-ver">Versione 0.12.2 · dicembre 2026</p>
+<p class="cop-ver">Versione 0.12.3 · dicembre 2026</p>
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
@@ -850,6 +850,10 @@ manca al massimo e una barra che si riempie. Quando si è sul massimo il fondo d
 Si misura una banda larga fino a 1,5 MHz (0,58 con l'RTL-SDR a 0,96 MS/s), mediando le potenze e non i dB. I segnali che
 capitano nella banda si riconoscono e si scartano, e non spostano la lettura; se ne occupano troppa, una nota consiglia di cambiare
 IF. Mentre si misura la scheda è in rosso, il satellite non si ascolta e l'ascolto automatico aspetta.
+
+Con la scheda Misure aperta il pannello in basso a destra lascia il satellite e mostra **Sole e Luna**: azimut ed elevazione di adesso, i
+prossimi orari di sorgere, punto più alto e tramonto, e dove puntare per il **cielo freddo**. Sono calcolati per il QTH delle
+Impostazioni: misurando da un altro posto va cambiato. Valgono sempre per l'ora vera, anche se quella della mappa è stata spostata.
 
 Spegnendo MISURA tornano il preset e il guadagno usati per i satelliti. Il **bias-tee** invece resta spento, perché la IF potrebbe
 essere ancora collegata: se serve, si riaccende con STOP e START dell'SDR.

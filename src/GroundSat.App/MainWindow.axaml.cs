@@ -279,6 +279,7 @@ public partial class MainWindow : Window
         UpdateClock(t);
         SyncSdrMode(CurrentTx?.Uuid);   // anche a SDR fermo
         DecoderTick();
+        ShowSky();
 
         var (jd, fr) = JulianDate.FromDateTime(t);
         double gmst = JulianDate.Gmst(jd + fr);

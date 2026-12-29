@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.3 — 29/12/2026
+
+- Misure: con la scheda aperta, il pannello in basso a destra mostra **azimut ed elevazione di Sole e Luna** al posto del satellite, con
+  gli orari di sorgere, tramonto e punto più alto, e la direzione del cielo freddo. Cambiando scheda torna il satellite.
+
 ## 0.12.2 — 29/12/2026
 
 - Misure: premendo MISURA o AVVIA l'SDR **si prepara da solo**. Guadagno fisso (AGC spento), preset sensibile dell'Airspy, bias-tee

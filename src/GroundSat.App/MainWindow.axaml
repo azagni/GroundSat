@@ -957,7 +957,7 @@
       </Border>
 
       <!-- dati del satellite selezionato: trasmettitore, riquadri RX/TX con il Doppler, 6 righe compatte -->
-      <Border Grid.Column="2" Classes="panel">
+      <Border x:Name="SatPanel" Grid.Column="2" Classes="panel">
         <Grid RowDefinitions="Auto,6,Auto,8,Auto,8,*">
           <Grid x:Name="SatHead" ColumnDefinitions="*,8,Auto">
             <!-- se non ci stanno entrambi il numero NORAD va nel suggerimento (FitSatHead) -->
@@ -1040,6 +1040,52 @@
             <TextBlock Grid.Row="5" Grid.Column="1" Classes="value" x:Name="VSun" />
             <TextBlock Grid.Row="5" Grid.Column="3" Classes="label" Text="Locatore" />
             <TextBlock Grid.Row="5" Grid.Column="4" Classes="value" x:Name="VLoc" FontFamily="{StaticResource GsMono}" FontSize="16" />
+          </Grid>
+        </Grid>
+      </Border>
+
+      <!-- con la scheda Misure aperta, al posto del satellite: dove sono Sole e Luna adesso -->
+      <Border x:Name="SkyPanel" Grid.Column="2" Classes="panel" IsVisible="False">
+        <Grid RowDefinitions="Auto,8,Auto,10,24,24">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Text="SOLE E LUNA ADESSO" Classes="title" />
+            <TextBlock Grid.Column="1" Classes="label small" Text="orari locali, i prossimi" />
+          </Grid>
+          <Grid Grid.Row="2" ColumnDefinitions="*,8,*">
+            <Border Classes="readout">
+              <Grid RowDefinitions="18,34,34,8,*" ColumnDefinitions="Auto,*">
+                <TextBlock Classes="title" Text="SOLE" VerticalAlignment="Center" />
+                <TextBlock x:Name="SunState" Grid.Column="1" Classes="label small" HorizontalAlignment="Right" />
+                <TextBlock Grid.Row="1" Classes="label" Text="Azimut" />
+                <TextBlock x:Name="SunAz" Grid.Row="1" Grid.Column="1" Classes="big" FontSize="26" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                <TextBlock Grid.Row="2" Classes="label" Text="Elevaz." />
+                <TextBlock x:Name="SunEl" Grid.Row="2" Grid.Column="1" Classes="big" FontSize="26" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                <TextBlock Grid.Row="4" Classes="label" LineHeight="22" VerticalAlignment="Top" Text="Sorge&#10;Più alto&#10;Tramonta" />
+                <TextBlock x:Name="SunTimes" Grid.Row="4" Grid.Column="1" FontSize="13" LineHeight="22" FontFeatures="+tnum" TextAlignment="Right" />
+              </Grid>
+            </Border>
+            <Border Grid.Column="2" Classes="readout">
+              <Grid RowDefinitions="18,34,34,8,*" ColumnDefinitions="Auto,*">
+                <TextBlock Classes="title" Text="LUNA" VerticalAlignment="Center" />
+                <TextBlock x:Name="MoonState" Grid.Column="1" Classes="label small" HorizontalAlignment="Right" />
+                <TextBlock Grid.Row="1" Classes="label" Text="Azimut" />
+                <TextBlock x:Name="MoonAz" Grid.Row="1" Grid.Column="1" Classes="big" FontSize="26" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                <TextBlock Grid.Row="2" Classes="label" Text="Elevaz." />
+                <TextBlock x:Name="MoonEl" Grid.Row="2" Grid.Column="1" Classes="big" FontSize="26" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                <TextBlock Grid.Row="4" Classes="label" LineHeight="22" VerticalAlignment="Top" Text="Sorge&#10;Più alto&#10;Tramonta" />
+                <TextBlock x:Name="MoonTimes" Grid.Row="4" Grid.Column="1" FontSize="13" LineHeight="22" FontFeatures="+tnum" TextAlignment="Right" />
+              </Grid>
+            </Border>
+          </Grid>
+          <Grid Grid.Row="4" ColumnDefinitions="Auto,*" Background="Transparent"
+                ToolTip.Tip="Azimut ed elevazione consigliati per la lettura del cielo: stessa elevazione, 30° a lato, lontano dall'altro astro">
+            <TextBlock x:Name="SkyColdName" Classes="label" />
+            <TextBlock x:Name="SkyCold" Grid.Column="1" Classes="value" />
+          </Grid>
+          <Grid Grid.Row="5" ColumnDefinitions="Auto,*" Background="Transparent"
+                ToolTip.Tip="Posizione della stazione, da Impostazioni › Stazione: se ti sposti, cambiala">
+            <TextBlock Classes="label" Text="Calcolato per il QTH" />
+            <TextBlock x:Name="SkyQth" Grid.Column="1" Classes="value" FontFamily="{StaticResource GsMono}" />
           </Grid>
         </Grid>
       </Border>
