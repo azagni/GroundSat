@@ -91,7 +91,7 @@ public partial class MainWindow
     private void FitPassesCaption()
     {
         if (_multi) return;
-        const double buttons = 72 + 8 + 72 + 12;
+        const double buttons = 60 + 6 + 60 + 6 + 48 + 12;
         double free = DriftBox.IsVisible ? _driftWidth - buttons
             : PassesBody.Bounds.Width - buttons - (PassesTight ? 520 : 646) - 44;
         string n = _passCount == 1 ? "1 passaggio" : $"{_passCount} passaggi";

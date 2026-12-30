@@ -26,13 +26,13 @@ public partial class MainWindow
     {
         _multi = on;
         if (!on) Waterfall.SetInView([]);
-        PassHeader.IsVisible = PassTable.IsVisible = DriftToggle.IsVisible = !on;
+        PassHeader.IsVisible = PassTable.IsVisible = DriftToggle.IsVisible = ExtToggle.IsVisible = !on;
         Multi.IsVisible = MultiLegend.IsVisible = on;
-        // senza DRIFT, FILTRA va nell'angolo
-        PassesHead.ColumnDefinitions[3].Width = new GridLength(on ? 0 : 8);
-        PassesHead.ColumnDefinitions[4].Width = new GridLength(on ? 0 : 72);
+        // senza DRIFT ed EXT, FILTRA va nell'angolo
+        foreach (var (col, w) in new[] { (3, 6), (4, 60), (5, 6), (6, 48) })
+            PassesHead.ColumnDefinitions[col].Width = new GridLength(on ? 0 : w);
         // i nomi vogliono righe: la linea temporale cede un po' di altezza
-        PassesBody.RowDefinitions[4].Height = new GridLength(on ? 100 : 144);
+        ShowExt();
         DriftBox.IsVisible = !on && DriftToggle.IsChecked == true;
         DriftColumn();
         if (_ready) Tick();
@@ -77,8 +77,8 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// Asse di frequenza: quello della cascata, colonna per colonna. A SDR fermo la prima banda scelta nel filtro per intero
-    /// (UHF se non ce n'è).
+    /// Asse di frequenza: quello della cascata, colonna per colonna. A SDR fermo quello che l'SDR riceverebbe nella prima banda
+    /// scelta nel filtro (UHF se non ce n'è), attorno al satellite selezionato.
     /// </summary>
     private void MultiAxis()
     {
@@ -89,7 +89,9 @@ public partial class MainWindow
             return;
         }
         var band = DownlinkBand.All.FirstOrDefault(b => _set.PassBands.Contains(b.Code)) ?? DownlinkBand.All.First(b => b.Code == "UHF");
-        Multi.SetAxis((band.LowHz + band.HighHz) / 2, band.HighHz - band.LowHz, 0, Multi.Bounds.Width);
+        double? around = CurrentTx is { DownlinkLow: double lo } tx ? (lo + Math.Max(lo, tx.DownlinkHigh ?? lo)) / 2 : null;
+        var (low, high) = band.Window(_sdr?.Source.SampleRate ?? _set.SdrRate, around);
+        Multi.SetAxis((low + high) / 2, high - low, 0, Multi.Bounds.Width);
     }
 
     private void OnMultiPick(BandSignal s)

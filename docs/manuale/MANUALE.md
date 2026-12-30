@@ -8,7 +8,7 @@
 
 <p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e decodifica dei pacchetti in un'unica finestra</p>
 
-<p class="cop-ver">Versione 0.12.3 · dicembre 2026</p>
+<p class="cop-ver">Versione 0.12.6 · dicembre 2026</p>
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
@@ -246,6 +246,13 @@ sinistra); la linea verticale verde è l'istante attuale (o simulato).
 | Clic su un passaggio | seleziona il satellite e quel passaggio (per il grafico DRIFT) |
 
 Sono considerati solo i passaggi sopra l'**elevazione minima** (*Impostazioni › Stazione*).
+
+### Cascata alta: EXT
+
+Il tasto **EXT**, in alto a destra nella scheda, dà alla cascata dell'SDR almeno il **doppio** dell'altezza: la linea temporale sparisce
+e la tabella, più corta, scende in fondo. Se la cascata era chiusa la apre. Radar, rotore e dati del satellite non si spostano. Di nuovo
+**EXT** rimette la vista normale; lo fanno anche **DRIFT**, che ha bisogno dell'altezza, e la chiusura dell'SDR. Vale solo per questa
+scheda: nelle altre la cascata torna all'altezza solita. La scelta si ricorda alla riapertura.
 
 ### Il filtro per banda: FILTRA
 
@@ -629,6 +636,10 @@ segnale nella cascata ha sotto il nome di chi può averlo prodotto.
   la linea al centro e una fascia tenue larga quanto la banda passante.
 - **Triangoli verdi** sul bordo della cascata: i satelliti in vista, sulla stessa colonna delle linee verdi. Quello giallo resta la
   frequenza nominale del satellite selezionato, senza Doppler. Compaiono solo con la scheda Candidati aperta e l'SDR acceso.
+- **In UHF** la vista larga resta fra 435 e 438 MHz, dove stanno i satelliti: con RS-44 e l'RTL-SDR va da 435,0 a 437,4. Trascinando la
+  scala, o con TERRA, si può andare anche fuori.
+- **A SDR fermo** si vede il tratto che l'SDR scelto riceverebbe in una volta, attorno al satellite selezionato; in UHF al massimo
+  435–438 MHz. I numeri con la freccia ai bordi dicono quanti satelliti restano fuori, da una parte e dall'altra.
 - **FILTRA** sceglie le bande, le stesse del filtro dei Passaggi (§8). Contano i soli trasmettitori attivi.
 - **Nomi.** Se le linee sono fitte non ci stanno tutti: hanno la precedenza i satelliti in vista e poi i primi in arrivo. Con il mouse su
   una linea si leggono nome, orari, elevazione, frequenza e modo. Lo **Span** della cascata allarga il disegno.

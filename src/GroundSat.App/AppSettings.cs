@@ -142,6 +142,8 @@ public sealed class AppSettings
     public double SdrPpm { get; set; }
     /// <summary>Cascata aperta sotto la mappa.</summary>
     public bool SdrPanel { get; set; }
+    /// <summary>Scheda Passaggi con la cascata alta il doppio, senza linea temporale (tasto EXT).</summary>
+    public bool PassesExt { get; set; }
     /// <summary>Modo della cascata scelto a mano per trasmettitore (uuid SatNOGS → USB/LSB/CW/FM); assente = automatico.</summary>
     public Dictionary<string, string> SdrModeByTx { get; set; } = [];
     /// <summary>Trasmettitori (uuid) con la cascata senza Doppler: cursore fermo sulla frequenza nominale.</summary>

@@ -2,6 +2,8 @@
 // Copyright (C) 2026 Alberto Zagni I2KBD
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+using GroundSat.Core.Sdr;
+
 namespace GroundSat.Core.Tracking;
 
 /// <summary>Banda di downlink del filtro dei passaggi, estremi compresi. Il codice si salva nelle impostazioni.</summary>
@@ -23,6 +25,27 @@ public sealed record DownlinkBand(string Code, string Range, double LowHz, doubl
         if (t.DownlinkLow is not (> 0 and double low)) return false;
         double high = t.DownlinkHigh is double h && h > low ? h : low;
         return low <= HighHz && high >= LowHz;
+    }
+
+    /// <summary>
+    /// Il tratto da mostrare a SDR fermo: largo quanto l'SDR riceve in una volta, attorno al satellite scelto. In UHF mai oltre il
+    /// segmento satellitare, 435–438 MHz. SHF e X, dove l'SDR da solo non arriva, si vedono per intero.
+    /// </summary>
+    /// <param name="sdrHz">Larghezza ricevuta dall'SDR.</param>
+    /// <param name="aroundHz">Downlink scelto; fuori dalla banda, o nullo, si parte da dove stanno di solito i satelliti.</param>
+    public (double LowHz, double HighHz) Window(double sdrHz, double? aroundHz)
+    {
+        if (LowHz >= 1e9) return (LowHz, HighHz);
+        double width = Math.Clamp(sdrHz, 1e5, HighHz - LowHz);
+        if (Code == "UHF")
+        {
+            // lo stesso tratto che si vedrà accendendo l'SDR
+            double sat = aroundHz is double u && u >= LowHz && u <= HighHz ? Math.Clamp(u, UhfSegment.LowHz, UhfSegment.HighHz) : 436.5e6;
+            return UhfSegment.Seen(sat, UhfSegment.Centre(sat, width), width);
+        }
+        double centre = aroundHz is double f && f >= LowHz && f <= HighHz ? f : Code == "VHF" ? 145.9e6 : 29.4e6;
+        double from = Math.Clamp(centre - width / 2, LowHz, HighHz - width);
+        return (from, from + width);
     }
 
     /// <summary>true se almeno un trasmettitore attivo scende in una delle bande; senza bande scelte passano tutti.</summary>

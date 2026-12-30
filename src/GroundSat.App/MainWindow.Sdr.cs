@@ -43,7 +43,7 @@ public partial class MainWindow
     private bool _spanShort;
     private void ShowSpan()
     {
-        string s = SpanLabel(_windowShown is { } w ? w.WidthHz : SpanNow(), _sdr?.Source.SampleRate ?? _set.SdrRate);
+        string s = SpanLabel(_windowShown is { } w ? w.WidthHz : _segmentShown > 0 ? _segmentShown : SpanNow(), _sdr?.Source.SampleRate ?? _set.SdrRate);
         SdrSpanText.Text = _spanShort ? s.Replace(" kHz", "k").Replace(" MHz", "M") : s;
     }
 
@@ -148,7 +148,9 @@ public partial class MainWindow
         Waterfall.Wheel += SdrWheel;
         Waterfall.Panned += SdrPan;
         InitTerra();
+        bool ext = _set.PassesExt && _set.SdrPanel;
         SdrToggle.IsChecked = _set.SdrPanel;
+        ExtToggle.IsChecked = ext;
     }
 
     private void OnSdrToggle(object? sender, RoutedEventArgs e)
@@ -156,7 +158,8 @@ public partial class MainWindow
         bool on = SdrToggle.IsChecked == true;
         // mappa −25%: la colonna sinistra si divide 3:1 fra mappa e cascata
         LeftColumn.RowDefinitions = RowDefinitions.Parse(on ? "3*,12,*" : "*,0,0");
-        KeepWaterfall();
+        if (!on) ExtToggle.IsChecked = false;                // senza cascata torna la linea temporale
+        ShowExt();
         SdrPanel.IsVisible = on;
         // la mappa più bassa mostra meno latitudini: la fascia del QTH resta in vista
         Dispatcher.UIThread.Post(() => Map.CenterOn(Map.CenterLon, _set.Qth.LatDeg), DispatcherPriority.Loaded);
@@ -173,9 +176,15 @@ public partial class MainWindow
     private void KeepWaterfall()
     {
         const double shortColumn = 520, panel = 170;
-        double h = LeftColumn.Bounds.Height;
+        bool ext = ExtShown;
+        double h = LeftColumn.Bounds.Height - (ext ? TimelineH + TimelineGap : 0);
         double min = SdrToggle.IsChecked == true && h > 0 && h < shortColumn ? Math.Min(panel, h / 2) : 0;
         if (LeftColumn.RowDefinitions[2].MinHeight != min) LeftColumn.RowDefinitions[2].MinHeight = min;
+        if (SdrToggle.IsChecked != true) return;
+        // EXT: lo spazio della linea temporale va tutto alla cascata; se non basta a raddoppiarla il resto lo cede la mappa
+        double normal = Math.Max(min, (h - 12) / 4);
+        var height = ext && h > 0 ? new GridLength(Math.Round(normal + Math.Max(TimelineH + TimelineGap, normal - SdrChrome))) : GridLength.Star;
+        if (LeftColumn.RowDefinitions[2].Height != height) LeftColumn.RowDefinitions[2].Height = height;
     }
 
     private void OnSdrStartStop(object? sender, RoutedEventArgs e)
@@ -491,6 +500,7 @@ public partial class MainWindow
         _sim = null;
         _sdrView = null;
         _windowShown = null;
+        _segmentShown = 0;
         ShowSpan();
         rx?.Dispose();
         _demod = null;
@@ -505,6 +515,9 @@ public partial class MainWindow
     }
 
     private DateTime _sdrRetuned;
+    /// <summary>Sintonia scelta per la vista larga in UHF (<see cref="UhfSegment"/>), e larghezza mostrata con lo Span al massimo (0 = no).</summary>
+    private bool _segmentTuned;
+    private double _segmentShown;
 
     /// <summary>
     /// Sorgente simulata con TERRA: se il satellite selezionato è in vista e trasmette lì vicino si sente lui, con il suo
@@ -576,6 +589,7 @@ public partial class MainWindow
     private void PanRetune(SdrReceiver rx, SdrTarget t, double shown, double fs)
     {
         _sdrNominal = t.NominalHz;
+        _segmentTuned = false;                               // finito lo spostamento a mano si torna al segmento
         if (_panDrag || _rec is not null) return;
         long want = ViewPan.Center(_sdrFrame, shown, t.RxHz, fs, rx.Source.CenterHz);
         if (shown >= fs) want = (long)Math.Round(_sdrFrame);
@@ -622,7 +636,10 @@ public partial class MainWindow
         }
 
         bool full = window is null && (span <= 0 || span >= fs);
-        double shown = window is not null ? window.WidthHz : full ? fs : span;
+        // un satellite in UHF: la vista non esce da 435–438 MHz, e da 1 MHz in su anche l'SDR si sintonizza per riempirla
+        bool segment = held is null && _auto is null && _replay is null && !_set.SdrTerra && t is not null && UhfSegment.Has(t.NominalHz);
+        bool wide = segment && (full || span >= 1e6);
+        double shown = window is not null ? window.WidthHz : full ? segment ? Math.Min(fs, UhfSegment.WidthHz) : fs : span;
         bool panned = _auto is null && held is null && PanHolds(t, shown);
 
         try
@@ -643,12 +660,19 @@ public partial class MainWindow
                 // risintonie in 0,5 s né una sullo stesso centro: airspy_set_freq a raffica blocca l'R2, che
                 // poi va spento e riacceso
                 static bool Inside(double rxHz, long c, double fs) => rxHz - c >= 0.02 * fs && rxHz - c <= 0.4 * fs;
+                bool Fits(double rxHz, long c, bool wideTuned) => wideTuned ? Math.Abs(rxHz - c) <= 0.45 * fs : Inside(rxHz, c, fs);
                 bool newSat = t.NominalHz != _sdrNominal;
-                if (_auto is not null) AutoTune(rx);
-                else if (held is null && !panned && (newSat || !Inside(t.RxHz, rx.Source.CenterHz, fs)))
+                if (_auto is not null)
+                {
+                    AutoTune(rx);
+                    _segmentTuned = false;
+                }
+                else if (held is null && !panned && (newSat || !Fits(t.RxHz, rx.Source.CenterHz, _segmentTuned)
+                                                       || wide != _segmentTuned && _rec is null))     // una registrazione avrebbe un buco
                 {
                     long want = (long)(Math.Round((t.NominalHz - 0.1 * fs) / 1000) * 1000);
                     if (!Inside(t.RxHz, want, fs)) want = (long)(Math.Round((t.RxHz - 0.1 * fs) / 1000) * 1000);
+                    if (wide) want = UhfSegment.Centre(Fits(t.RxHz, UhfSegment.Centre(t.NominalHz, fs), true) ? t.NominalHz : t.RxHz, fs);
                     var now = DateTime.UtcNow;
                     if (want != rx.Source.CenterHz && (now - _sdrRetuned).TotalSeconds >= 0.5)
                     {
@@ -656,7 +680,7 @@ public partial class MainWindow
                         _sdrRetuned = now;
                         Waterfall.Clear();
                     }
-                    if (want == rx.Source.CenterHz) _sdrNominal = t.NominalHz;
+                    if (want == rx.Source.CenterHz) (_sdrNominal, _segmentTuned) = (t.NominalHz, wide);
                 }
                 if (_sim is { } sim)
                 {
@@ -696,12 +720,23 @@ public partial class MainWindow
         if (window is not null || held is null || about != _windowPanFor) (_windowPan, _windowPanFor) = (null, about);
         double frame = window is not null ? window.MiddleHz
             : held is not null ? held.ViewCentre(_windowPan ?? (fromStart ? held.ViewFromStart(shown) : t is null ? about : Frame(t, shown)), shown) : panned ? _sdrFrame : full || t is null ? center : Frame(t, shown);
+        double fit = 0;
+        if (segment && !panned && !zoom && UhfSegment.Has(t!.RxHz))
+        {
+            (frame, shown) = UhfSegment.View(frame, full ? 0 : shown, t.NominalHz, center, fs);
+            if (full) fit = shown;
+        }
+        if (fit != _segmentShown)
+        {
+            _segmentShown = fit;
+            ShowSpan();
+        }
         if (zoom) rx.ZoomOffsetHz = frame - center;
         // risoluzione: circa 1024 righe FFT sull'ampiezza mostrata (almeno una per pixel). Zoom fino a
         // 8192 punti (5,9 Hz, finestra 170 ms sovrapposta); spettro largo fino a 65536 solo quando si vede
         rx.Zoom.RequestSize(zoom ? SpectrumAnalyzer.SizeFor(rx.ZoomRate, shown, 1024, 2048, 8192) : 2048);
         // (con SOLO DOPPLER la risoluzione è sempre la più fine: i segnali fissi si riconoscono riga per riga)
-        rx.Wide.RequestSize(_onlyDoppler is not null && !zoom ? 65536 : zoom || full ? 8192 : SpectrumAnalyzer.SizeFor(fs, shown, 1024, 8192, 65536, up: true));
+        rx.Wide.RequestSize(_onlyDoppler is not null && !zoom ? 65536 : zoom || full && shown >= fs ? 8192 : SpectrumAnalyzer.SizeFor(fs, shown, 1024, 8192, 65536, up: true));
         if (t is not null && _dec is CwDecoder cw)
         {
             _sdrModeCw = ToDemod(t.Mode);

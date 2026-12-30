@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.12.6 — 30/12/2026
+
+- Passaggi: tasto **EXT**, cascata alta almeno il doppio. La linea temporale sparisce e la tabella scende in fondo. Di nuovo EXT, o DRIFT, per
+  tornare alla vista normale; la scelta si ricorda alla riapertura.
+
+## 0.12.5 — 30/12/2026
+
+- Cascata e Candidati, con un satellite in UHF: la vista larga **non scende sotto 435 MHz** e non supera 438. Vicino a 435 MHz lo spazio
+  che avanza va verso l'alto: RS-44 con l'RTL-SDR si vede da 435,0 a 437,4 invece che da 434,2 a 436,6.
+- Con l'Airspy a 10 MS/s lo Span al massimo mostra 435–438 MHz invece di 10 MHz.
+
+## 0.12.4 — 30/12/2026
+
+- Candidati, a SDR fermo: il tratto di frequenze è quello che l'SDR scelto riceve davvero (2,4 MHz con l'RTL-SDR) attorno al satellite
+  selezionato, e in UHF mai oltre **435–438 MHz**. Prima mostrava sempre 430–440 MHz, per metà vuoti.
+
 ## 0.12.3 — 29/12/2026
 
 - Misure: con la scheda aperta, il pannello in basso a destra mostra **azimut ed elevazione di Sole e Luna** al posto del satellite, con
