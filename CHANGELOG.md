@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.6 — 30/12/2026
+
+- Passaggi: tasto **EXT**, cascata alta almeno il doppio. La linea temporale sparisce e la tabella scende in fondo. Di nuovo EXT, o DRIFT, per
+  tornare alla vista normale; la scelta si ricorda alla riapertura.
+
 ## 0.12.5 — 30/12/2026
 
 - Cascata e Candidati, con un satellite in UHF: la vista larga **non scende sotto 435 MHz** e non supera 438. Vicino a 435 MHz lo spazio

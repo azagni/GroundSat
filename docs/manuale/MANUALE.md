@@ -8,7 +8,7 @@
 
 <p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e decodifica dei pacchetti in un'unica finestra</p>
 
-<p class="cop-ver">Versione 0.12.5 · dicembre 2026</p>
+<p class="cop-ver">Versione 0.12.6 · dicembre 2026</p>
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
@@ -246,6 +246,13 @@ sinistra); la linea verticale verde è l'istante attuale (o simulato).
 | Clic su un passaggio | seleziona il satellite e quel passaggio (per il grafico DRIFT) |
 
 Sono considerati solo i passaggi sopra l'**elevazione minima** (*Impostazioni › Stazione*).
+
+### Cascata alta: EXT
+
+Il tasto **EXT**, in alto a destra nella scheda, dà alla cascata dell'SDR almeno il **doppio** dell'altezza: la linea temporale sparisce
+e la tabella, più corta, scende in fondo. Se la cascata era chiusa la apre. Radar, rotore e dati del satellite non si spostano. Di nuovo
+**EXT** rimette la vista normale; lo fanno anche **DRIFT**, che ha bisogno dell'altezza, e la chiusura dell'SDR. Vale solo per questa
+scheda: nelle altre la cascata torna all'altezza solita. La scelta si ricorda alla riapertura.
 
 ### Il filtro per banda: FILTRA
 

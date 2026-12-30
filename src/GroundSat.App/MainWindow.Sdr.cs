@@ -148,7 +148,9 @@ public partial class MainWindow
         Waterfall.Wheel += SdrWheel;
         Waterfall.Panned += SdrPan;
         InitTerra();
+        bool ext = _set.PassesExt && _set.SdrPanel;
         SdrToggle.IsChecked = _set.SdrPanel;
+        ExtToggle.IsChecked = ext;
     }
 
     private void OnSdrToggle(object? sender, RoutedEventArgs e)
@@ -156,7 +158,8 @@ public partial class MainWindow
         bool on = SdrToggle.IsChecked == true;
         // mappa −25%: la colonna sinistra si divide 3:1 fra mappa e cascata
         LeftColumn.RowDefinitions = RowDefinitions.Parse(on ? "3*,12,*" : "*,0,0");
-        KeepWaterfall();
+        if (!on) ExtToggle.IsChecked = false;                // senza cascata torna la linea temporale
+        ShowExt();
         SdrPanel.IsVisible = on;
         // la mappa più bassa mostra meno latitudini: la fascia del QTH resta in vista
         Dispatcher.UIThread.Post(() => Map.CenterOn(Map.CenterLon, _set.Qth.LatDeg), DispatcherPriority.Loaded);
@@ -173,9 +176,15 @@ public partial class MainWindow
     private void KeepWaterfall()
     {
         const double shortColumn = 520, panel = 170;
-        double h = LeftColumn.Bounds.Height;
+        bool ext = ExtShown;
+        double h = LeftColumn.Bounds.Height - (ext ? TimelineH + TimelineGap : 0);
         double min = SdrToggle.IsChecked == true && h > 0 && h < shortColumn ? Math.Min(panel, h / 2) : 0;
         if (LeftColumn.RowDefinitions[2].MinHeight != min) LeftColumn.RowDefinitions[2].MinHeight = min;
+        if (SdrToggle.IsChecked != true) return;
+        // EXT: lo spazio della linea temporale va tutto alla cascata; se non basta a raddoppiarla il resto lo cede la mappa
+        double normal = Math.Max(min, (h - 12) / 4);
+        var height = ext && h > 0 ? new GridLength(Math.Round(normal + Math.Max(TimelineH + TimelineGap, normal - SdrChrome))) : GridLength.Star;
+        if (LeftColumn.RowDefinitions[2].Height != height) LeftColumn.RowDefinitions[2].Height = height;
     }
 
     private void OnSdrStartStop(object? sender, RoutedEventArgs e)

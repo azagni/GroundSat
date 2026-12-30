@@ -26,13 +26,13 @@ public partial class MainWindow
     {
         _multi = on;
         if (!on) Waterfall.SetInView([]);
-        PassHeader.IsVisible = PassTable.IsVisible = DriftToggle.IsVisible = !on;
+        PassHeader.IsVisible = PassTable.IsVisible = DriftToggle.IsVisible = ExtToggle.IsVisible = !on;
         Multi.IsVisible = MultiLegend.IsVisible = on;
-        // senza DRIFT, FILTRA va nell'angolo
-        PassesHead.ColumnDefinitions[3].Width = new GridLength(on ? 0 : 8);
-        PassesHead.ColumnDefinitions[4].Width = new GridLength(on ? 0 : 72);
+        // senza DRIFT ed EXT, FILTRA va nell'angolo
+        foreach (var (col, w) in new[] { (3, 6), (4, 60), (5, 6), (6, 48) })
+            PassesHead.ColumnDefinitions[col].Width = new GridLength(on ? 0 : w);
         // i nomi vogliono righe: la linea temporale cede un po' di altezza
-        PassesBody.RowDefinitions[4].Height = new GridLength(on ? 100 : 144);
+        ShowExt();
         DriftBox.IsVisible = !on && DriftToggle.IsChecked == true;
         DriftColumn();
         if (_ready) Tick();
