@@ -2,6 +2,8 @@
 // Copyright (C) 2026 Alberto Zagni I2KBD
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+using GroundSat.Core.Sdr;
+
 namespace GroundSat.Core.Tracking;
 
 /// <summary>Banda di downlink del filtro dei passaggi, estremi compresi. Il codice si salva nelle impostazioni.</summary>
@@ -34,15 +36,15 @@ public sealed record DownlinkBand(string Code, string Range, double LowHz, doubl
     public (double LowHz, double HighHz) Window(double sdrHz, double? aroundHz)
     {
         if (LowHz >= 1e9) return (LowHz, HighHz);
-        var (low, high, home) = Code switch
+        double width = Math.Clamp(sdrHz, 1e5, HighHz - LowHz);
+        if (Code == "UHF")
         {
-            "UHF" => (435e6, 438e6, 436.5e6),
-            "VHF" => (LowHz, HighHz, 145.9e6),
-            _ => (LowHz, HighHz, 29.4e6),
-        };
-        double width = Math.Clamp(sdrHz, 1e5, high - low);
-        double centre = aroundHz is double f && f >= LowHz && f <= HighHz ? f : home;
-        double from = Math.Clamp(centre - width / 2, low, high - width);
+            // lo stesso tratto che si vedrà accendendo l'SDR
+            double sat = aroundHz is double u && u >= LowHz && u <= HighHz ? Math.Clamp(u, UhfSegment.LowHz, UhfSegment.HighHz) : 436.5e6;
+            return UhfSegment.Seen(sat, UhfSegment.Centre(sat, width), width);
+        }
+        double centre = aroundHz is double f && f >= LowHz && f <= HighHz ? f : Code == "VHF" ? 145.9e6 : 29.4e6;
+        double from = Math.Clamp(centre - width / 2, LowHz, HighHz - width);
         return (from, from + width);
     }
 

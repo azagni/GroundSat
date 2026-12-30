@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.12.5 — 30/12/2026
+
+- Cascata e Candidati, con un satellite in UHF: la vista larga **non scende sotto 435 MHz** e non supera 438. Vicino a 435 MHz lo spazio
+  che avanza va verso l'alto: RS-44 con l'RTL-SDR si vede da 435,0 a 437,4 invece che da 434,2 a 436,6.
+- Con l'Airspy a 10 MS/s lo Span al massimo mostra 435–438 MHz invece di 10 MHz.
+
 ## 0.12.4 — 30/12/2026
 
 - Candidati, a SDR fermo: il tratto di frequenze è quello che l'SDR scelto riceve davvero (2,4 MHz con l'RTL-SDR) attorno al satellite
