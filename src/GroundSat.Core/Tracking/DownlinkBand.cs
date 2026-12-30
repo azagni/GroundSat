@@ -25,6 +25,27 @@ public sealed record DownlinkBand(string Code, string Range, double LowHz, doubl
         return low <= HighHz && high >= LowHz;
     }
 
+    /// <summary>
+    /// Il tratto da mostrare a SDR fermo: largo quanto l'SDR riceve in una volta, attorno al satellite scelto. In UHF mai oltre il
+    /// segmento satellitare, 435–438 MHz. SHF e X, dove l'SDR da solo non arriva, si vedono per intero.
+    /// </summary>
+    /// <param name="sdrHz">Larghezza ricevuta dall'SDR.</param>
+    /// <param name="aroundHz">Downlink scelto; fuori dalla banda, o nullo, si parte da dove stanno di solito i satelliti.</param>
+    public (double LowHz, double HighHz) Window(double sdrHz, double? aroundHz)
+    {
+        if (LowHz >= 1e9) return (LowHz, HighHz);
+        var (low, high, home) = Code switch
+        {
+            "UHF" => (435e6, 438e6, 436.5e6),
+            "VHF" => (LowHz, HighHz, 145.9e6),
+            _ => (LowHz, HighHz, 29.4e6),
+        };
+        double width = Math.Clamp(sdrHz, 1e5, high - low);
+        double centre = aroundHz is double f && f >= LowHz && f <= HighHz ? f : home;
+        double from = Math.Clamp(centre - width / 2, low, high - width);
+        return (from, from + width);
+    }
+
     /// <summary>true se almeno un trasmettitore attivo scende in una delle bande; senza bande scelte passano tutti.</summary>
     public static bool Passes(IReadOnlyCollection<string> codes, IEnumerable<Transmitter> transmitters)
     {

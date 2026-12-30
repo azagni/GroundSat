@@ -50,4 +50,29 @@ public class DownlinkBandTests
         Assert.False(DownlinkBand.Passes(["HF"], []));
         Assert.True(DownlinkBand.Passes(["??"], [vhf]));                         // codice sconosciuto nelle impostazioni: ignorato
     }
+
+    [Theory]
+    [InlineData("UHF", 10e6, 435.64e6, 435e6, 438e6)]          // mai oltre il segmento satellitare
+    [InlineData("UHF", 2.4e6, 435.64e6, 435e6, 437.4e6)]       // RS-44 con l'RTL-SDR
+    [InlineData("UHF", 2.4e6, 436.5e6, 435.3e6, 437.7e6)]
+    [InlineData("UHF", 2.4e6, 437.9e6, 435.6e6, 438e6)]
+    [InlineData("UHF", 2.4e6, 145.9e6, 435.3e6, 437.7e6)]      // scelto in un'altra banda
+    [InlineData("VHF", 2.4e6, 145.9e6, 143.6e6, 146e6)]
+    [InlineData("VHF", 2.4e6, 137.1e6, 136e6, 138.4e6)]
+    [InlineData("VHF", 10e6, 145.9e6, 136e6, 146e6)]
+    [InlineData("SHF", 2.4e6, 2.4e9, 1e9, 3e9)]
+    public void Window_IsWhatTheSdrReceives(string code, double sdr, double around, double low, double high)
+    {
+        var (from, to) = DownlinkBand.All.Single(b => b.Code == code).Window(sdr, around);
+        Assert.Equal(low, from, 1.0);
+        Assert.Equal(high, to, 1.0);
+    }
+
+    [Fact]
+    public void Window_WithoutASatellite()
+    {
+        var (from, to) = DownlinkBand.All.Single(b => b.Code == "UHF").Window(2.4e6, null);
+        Assert.Equal(435.3e6, from, 1.0);
+        Assert.Equal(437.7e6, to, 1.0);
+    }
 }

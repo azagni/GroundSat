@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.4 — 30/12/2026
+
+- Candidati, a SDR fermo: il tratto di frequenze è quello che l'SDR scelto riceve davvero (2,4 MHz con l'RTL-SDR) attorno al satellite
+  selezionato, e in UHF mai oltre **435–438 MHz**. Prima mostrava sempre 430–440 MHz, per metà vuoti.
+
 ## 0.12.3 — 29/12/2026
 
 - Misure: con la scheda aperta, il pannello in basso a destra mostra **azimut ed elevazione di Sole e Luna** al posto del satellite, con
