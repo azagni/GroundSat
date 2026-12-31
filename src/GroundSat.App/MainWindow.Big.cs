@@ -13,14 +13,35 @@ public partial class MainWindow
     private BigReadingWindow? _big;
     private int _bigStep = -1;                                   // passo per cui è già stata aperta: chiusa a mano, non si riapre
 
-    private void OnBig(object? sender, RoutedEventArgs e) => OpenBig();
+    private double _bigLow = double.NaN;                         // livello più basso da quando si cerca il massimo
+
+    /// <summary>GRANDE: se la misura è ferma la avvia.</summary>
+    private void OnBig(object? sender, RoutedEventArgs e)
+    {
+        if (_noise is null) NoiseToggle.IsChecked = true;
+        OpenBig();
+    }
+
+    /// <summary>Il tasto verde: nella misura guidata conferma, nel Noise Meter fa ripartire il massimo da adesso.</summary>
+    private void BigButton()
+    {
+        if (_guide is not null) OnGuideConfirm(null, new RoutedEventArgs());
+        else if (_noiseTrace.HasLevel)
+        {
+            _noiseTrace.ResetMax();
+            _bigLow = double.NaN;
+            ShowNoise();
+            UpdateBig();
+        }
+    }
 
     private void OpenBig()
     {
         if (_big is not null || _noise is null) return;
         var w = new BigReadingWindow();
         _big = w;
-        w.Confirmed += () => OnGuideConfirm(null, new RoutedEventArgs());
+        _bigLow = double.NaN;
+        w.Confirmed += BigButton;
         w.Closed += (_, _) => { if (_big == w) _big = null; };
         w.Show(this);
         UpdateBig();
@@ -48,7 +69,9 @@ public partial class MainWindow
         // «sul massimo»: per la Luna, che vale pochi decimi, la soglia è più stretta
         bool moon = _guide is not null && GuideMoon;
         double near = moon ? 0.03 : 0.1, scale = moon ? 0.3 : 3;
-        bool risen = has && _noiseTrace.MaxDb - _noiseTrace.ZeroDb > 3 * near;
+        if (has && !(_bigLow <= _noiseTrace.LevelDb)) _bigLow = _noiseTrace.LevelDb;
+        // nel Noise Meter si può partire già puntati sul Sole: basta essere scesi e risaliti
+        bool risen = has && _noiseTrace.MaxDb - (_guide is null ? Math.Min(_noiseTrace.ZeroDb, _bigLow) : _noiseTrace.ZeroDb) > 3 * near;
         string number = !has ? "…" : Signed(_noiseTrace.DeltaDb, 2);
         var color = trend > 0 ? Palette.Green : trend < 0 ? Palette.Red : Palette.Text;
         string arrow = trend > 0 ? "▲ sale" : trend < 0 ? "▼ scende" : "fermo";
@@ -58,7 +81,9 @@ public partial class MainWindow
 
         if (_guide is not { } g)
         {
-            w.Update(new("NOISE METER", number, color, peak, fill, risen && below <= near, "", false));
+            var (note, noteColor) = NoiseNote(true, has);
+            bool wrong = noteColor == Palette.Red;               // SDR saturato o fermo: il numero non vale
+            w.Update(new("CERCA IL MASSIMO", number, color, wrong ? note.Replace('\n', ' ') : peak, fill, risen && !wrong && below <= near, "AZZERA IL MASSIMO", has));
             return;
         }
         if (g.State == GuideState.Measuring)
