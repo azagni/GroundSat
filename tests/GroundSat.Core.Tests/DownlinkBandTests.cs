@@ -84,4 +84,28 @@ public class DownlinkBandTests
     [InlineData("", 145.575e6, 146.075e6, true)]
     public void Touches_TheChosenBands(string codes, double low, double high, bool expected) =>
         Assert.Equal(expected, DownlinkBand.Touches(codes.Split(',', StringSplitOptions.RemoveEmptyEntries), low, high));
+
+    [Theory]
+    [InlineData(0.96e6)]
+    [InlineData(2.4e6)]
+    [InlineData(2.5e6)]
+    [InlineData(10e6)]
+    public void Centre_KeepsTheStartReceivedAndOffTheDcLine(double fs)
+    {
+        foreach (var band in DownlinkBand.All.Where(b => b.LowHz < 1e9))
+        {
+            Assert.True(band.InView(band.HomeHz));
+            Assert.InRange(Math.Abs(band.HomeHz - band.Centre(band.HomeHz, fs)), 0.0195 * fs, 0.45 * fs);
+        }
+    }
+
+    [Fact]
+    public void Centre_UhfStartsFrom435()
+    {
+        var uhf = DownlinkBand.All.Single(b => b.Code == "UHF");
+        Assert.Equal(436_200_000, uhf.Centre(uhf.HomeHz, 2.4e6));
+        Assert.False(uhf.InView(434.9e6));
+        Assert.False(uhf.InView(double.NaN));
+        Assert.True(uhf.Holds(434.9e6));
+    }
 }

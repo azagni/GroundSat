@@ -75,6 +75,7 @@ public partial class MainWindow
         string bands = string.Join(" ", DownlinkBand.All.Where(b => _set.PassBands.Contains(b.Code)).Select(b => b.Code));
         PassesCaption.IsVisible = true;
         PassesCaption.Text = (bands.Length > 0 ? bands : "tutte le bande")
+                             + (_explore ? " · banda ferma" : _sdr is not null && _picked ? " · segue il satellite" : "")
                              + (_multiApart ? $" · SDR su {(Waterfall.CenterHz / 1e6).ToString("0.0", It)} MHz" : "");
     }
 
@@ -103,7 +104,10 @@ public partial class MainWindow
     private void OnMultiPick(BandSignal s)
     {
         if (_replay is not null) { StatusText.Text = "Durante il riascolto il satellite non si cambia: prima STOP in Registrazioni"; return; }
+        _picked = true;                                      // da qui si segue lui
+        _exploreOn = false;
+        _sdrRetuned = DateTime.UtcNow;                       // niente giro sul satellite di prima
         SelectHeard(s.Satellite, s.Tx);
-        StatusText.Text = $"Selezionato {s.Satellite.Name}: {s.Tx.Label}";
+        StatusText.Text = $"Selezionato {s.Satellite.Name}: {s.Tx.Label}. TERRA per tornare a esplorare la banda";
     }
 }

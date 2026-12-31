@@ -277,6 +277,7 @@ public partial class MainWindow : Window
         DateTime t = Now;
         var qth = _set.Qth;
         UpdateClock(t);
+        SyncExplore();
         SyncSdrMode(CurrentTx?.Uuid);   // anche a SDR fermo
         DecoderTick();
         ShowSky();
@@ -1081,6 +1082,7 @@ public partial class MainWindow : Window
     {
         EndAuto("chiusura");
         EndReplay("", closing: true);
+        CloseExplore();
         _set.MapCenterLon = Map.CenterLon;
         _set.MapCenterLat = Map.CenterLat;
         _set.MapZoom = Map.Zoom;

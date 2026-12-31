@@ -549,6 +549,13 @@ public partial class MainWindow
         if (_set.SdrTerra)
         {
             centerHz = Math.Clamp(centerHz, ManualTuning.MinHz, ManualTuning.MaxHz);
+            // esplorando non si esce dalla banda: in UHF 435–438 MHz
+            if (_explore && DownlinkBand.All.FirstOrDefault(b => b.InView(t.RxHz)) is { } band)
+            {
+                var (low, high) = band.Extent;
+                if (high - low <= shown + 1) return;         // si vede già tutta
+                centerHz = Math.Clamp(centerHz, low + shown / 2, high - shown / 2);
+            }
             if (!_panDrag) _panRx = t.RxHz;
             double hz = ViewPan.Carry(_panRx, centerHz, shown, fs);
             if (hz != t.RxHz)
@@ -636,9 +643,12 @@ public partial class MainWindow
         }
 
         bool full = window is null && (span <= 0 || span >= fs);
+        // esplorando la banda (scheda Candidati) il centro è quello della banda, e un clic non lo sposta
+        var roam = _explore && _set.SdrTerra && held is null && _auto is null && _replay is null && t is not null
+            ? DownlinkBand.All.FirstOrDefault(b => b.Holds(t.NominalHz)) : null;
         // un satellite in UHF: la vista non esce da 435–438 MHz, e da 1 MHz in su anche l'SDR si sintonizza per riempirla
-        bool segment = held is null && _auto is null && _replay is null && !_set.SdrTerra && t is not null && UhfSegment.Has(t.NominalHz);
-        bool wide = segment && (full || span >= 1e6);
+        bool segment = held is null && _auto is null && _replay is null && (!_set.SdrTerra || roam is not null) && t is not null && UhfSegment.Has(t.NominalHz);
+        bool wide = roam is not null || segment && (full || span >= 1e6);
         double shown = window is not null ? window.WidthHz : full ? segment ? Math.Min(fs, UhfSegment.WidthHz) : fs : span;
         bool panned = _auto is null && held is null && PanHolds(t, shown);
 
@@ -672,7 +682,12 @@ public partial class MainWindow
                 {
                     long want = (long)(Math.Round((t.NominalHz - 0.1 * fs) / 1000) * 1000);
                     if (!Inside(t.RxHz, want, fs)) want = (long)(Math.Round((t.RxHz - 0.1 * fs) / 1000) * 1000);
-                    if (wide) want = UhfSegment.Centre(Fits(t.RxHz, UhfSegment.Centre(t.NominalHz, fs), true) ? t.NominalHz : t.RxHz, fs);
+                    if (roam is not null)
+                    {
+                        long c = roam.Centre(t.NominalHz, fs);
+                        if (Fits(t.RxHz, c, true)) want = c;
+                    }
+                    else if (wide) want = UhfSegment.Centre(Fits(t.RxHz, UhfSegment.Centre(t.NominalHz, fs), true) ? t.NominalHz : t.RxHz, fs);
                     var now = DateTime.UtcNow;
                     if (want != rx.Source.CenterHz && (now - _sdrRetuned).TotalSeconds >= 0.5)
                     {

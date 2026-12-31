@@ -19,6 +19,27 @@ public sealed record DownlinkBand(string Code, string Range, double LowHz, doubl
         new("X", "10–11 GHz", 10e9, 11e9),
     ];
 
+    /// <summary>Una frequenza comoda da cui cominciare a esplorare la banda.</summary>
+    public double HomeHz => Code switch { "HF" => 29.4e6, "VHF" => 145.825e6, "UHF" => 435.9e6, _ => (LowHz + HighHz) / 2 };
+
+    public bool Holds(double hz) => hz >= LowHz && hz <= HighHz;
+
+    /// <summary>Il tratto dove stanno i satelliti: in UHF 435–438 MHz, altrove tutta la banda.</summary>
+    public (double LowHz, double HighHz) Extent => Code == "UHF" ? (UhfSegment.LowHz, UhfSegment.HighHz) : (LowHz, HighHz);
+
+    /// <summary>true se la frequenza cade in <see cref="Extent"/>; un NaN no.</summary>
+    public bool InView(double hz) => hz >= Extent.LowHz && hz <= Extent.HighHz;
+
+    /// <summary>Sintonia ferma per vedere più banda possibile attorno a una frequenza, che resta fuori dalla riga in continua.</summary>
+    public long Centre(double hz, double fs)
+    {
+        if (Code == "UHF") return UhfSegment.Centre(Math.Clamp(hz, UhfSegment.LowHz, UhfSegment.HighHz), fs);
+        var (low, high) = Window(fs, hz);
+        double c = Math.Clamp((low + high) / 2, hz - 0.4 * fs, hz + 0.4 * fs);
+        if (Math.Abs(hz - c) < 0.02 * fs) c = hz - 0.04 * fs;
+        return (long)Math.Round(c / 1000) * 1000;
+    }
+
     /// <summary>Un transponder conta se la sua banda passante tocca questa, anche solo in parte.</summary>
     public bool Contains(Transmitter t)
     {

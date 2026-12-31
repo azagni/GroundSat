@@ -63,6 +63,7 @@ public partial class MainWindow
             Dispatcher.UIThread.Post(() => SdrTerraToggle.IsChecked = _set.SdrTerra);      // qui dentro il tasto resterebbe acceso
             return;
         }
+        ExploreTerra(on);                                   // in Candidati: banda ferma, o satellite
         _set.SdrTerra = on;
         _terraAnchor = _set.SdrTerraHz;
         _decView = null;                                    // tornando al satellite non è un AOS

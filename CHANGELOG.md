@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.13.0 — 31/12/2026
+
+- **Candidati serve a esplorare la banda**: aprendo la scheda l'SDR si ferma sulla banda del filtro, con lo Span al massimo, e cascata e
+  nomi restano sempre allineati. Trascinando la scala si scorre la banda, con un clic sulla cascata si ascolta un segnale.
+- L'SDR segue un satellite solo nei **Passaggi**, o dopo un clic su un candidato; il tasto **TERRA** torna a esplorare.
+- Tornando ai Passaggi si rimettono Span e frequenza di TERRA di prima.
+
 ## 0.12.9 — 31/12/2026
 
 - Candidati: **comanda il filtro**. Con UHF scelto e l'SDR su un satellite in VHF la scheda restava vuota, sull'asse della cascata; ora
