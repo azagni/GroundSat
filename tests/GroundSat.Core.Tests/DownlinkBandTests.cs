@@ -75,4 +75,13 @@ public class DownlinkBandTests
         Assert.Equal(435.06e6, from, 1.0);
         Assert.Equal(437.46e6, to, 1.0);
     }
+
+    [Theory]
+    [InlineData("UHF", 145.575e6, 146.075e6, false)]           // filtro UHF, SDR su UO-11
+    [InlineData("VHF", 145.575e6, 146.075e6, true)]
+    [InlineData("UHF", 435e6, 437.4e6, true)]
+    [InlineData("HF,UHF", 145.575e6, 146.075e6, false)]
+    [InlineData("", 145.575e6, 146.075e6, true)]
+    public void Touches_TheChosenBands(string codes, double low, double high, bool expected) =>
+        Assert.Equal(expected, DownlinkBand.Touches(codes.Split(',', StringSplitOptions.RemoveEmptyEntries), low, high));
 }

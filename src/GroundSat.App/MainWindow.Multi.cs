@@ -21,6 +21,7 @@ public partial class MainWindow
     private List<WatchedPass> _watch = [];
     private (DateTime From, int Version) _watchKey = (DateTime.MinValue, -1);
     private bool _watchBusy;
+    private bool _multiApart;                                // il filtro chiede una banda che la cascata non mostra
 
     private void ShowMulti(bool on)
     {
@@ -63,7 +64,7 @@ public partial class MainWindow
         MultiAxis();
         var signals = BandWatch.Signals(_watch, _set.PassBands, _set.Qth, t, Multi.LowHz, Multi.HighHz);
         Multi.SetData(signals, t, _set.SelectedId, _set.UseLocalTime);
-        Waterfall.SetInView(_sdr is not null ? Multi.InViewHz : []);
+        Waterfall.SetInView(_sdr is not null && !_multiApart ? Multi.InViewHz : []);
 
         var by = signals.DistinctBy(s => s.Satellite.NoradId).GroupBy(s => s.Arrival).ToDictionary(g => g.Key, g => g.Count());
         bool tight = PassesBody.Bounds.Width < 620;
@@ -73,17 +74,22 @@ public partial class MainWindow
             runs.Add(new Run($"{(runs.Count > 0 ? "     " : "")}{by.GetValueOrDefault(a)} {(tight ? brief : text)}") { Foreground = BandWatchView.BrushOf(a) });
         string bands = string.Join(" ", DownlinkBand.All.Where(b => _set.PassBands.Contains(b.Code)).Select(b => b.Code));
         PassesCaption.IsVisible = true;
-        PassesCaption.Text = bands.Length > 0 ? bands : "tutte le bande";
+        PassesCaption.Text = (bands.Length > 0 ? bands : "tutte le bande")
+                             + (_multiApart ? $" · SDR su {(Waterfall.CenterHz / 1e6).ToString("0.0", It)} MHz" : "");
     }
 
     /// <summary>
     /// Asse di frequenza: quello della cascata, colonna per colonna. A SDR fermo quello che l'SDR riceverebbe nella prima banda
-    /// scelta nel filtro (UHF se non ce n'è), attorno al satellite selezionato.
+    /// scelta nel filtro (UHF se non ce n'è), attorno al satellite selezionato. Lo stesso se la cascata è fuori dalle bande del
+    /// filtro: comanda il filtro.
     /// </summary>
     private void MultiAxis()
     {
         if (!_multi) return;
-        if (_sdr is not null && SdrPanel.IsVisible && Waterfall.Bounds.Width > 20 && Waterfall.TranslatePoint(default, Multi) is { } p)
+        double half = Waterfall.SpanHz / 2;
+        bool live = _sdr is not null && SdrPanel.IsVisible;
+        _multiApart = live && !DownlinkBand.Touches(_set.PassBands, Waterfall.CenterHz - half, Waterfall.CenterHz + half);
+        if (live && !_multiApart && Waterfall.Bounds.Width > 20 && Waterfall.TranslatePoint(default, Multi) is { } p)
         {
             Multi.SetAxis(Waterfall.CenterHz, Waterfall.SpanHz, p.X, Waterfall.Bounds.Width);
             return;

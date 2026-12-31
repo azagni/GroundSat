@@ -48,6 +48,13 @@ public sealed record DownlinkBand(string Code, string Range, double LowHz, doubl
         return (from, from + width);
     }
 
+    /// <summary>true se il tratto tocca una delle bande scelte; senza bande scelte vanno bene tutti.</summary>
+    public static bool Touches(IReadOnlyCollection<string> codes, double lowHz, double highHz)
+    {
+        var bands = All.Where(b => codes.Contains(b.Code)).ToList();
+        return bands.Count == 0 || bands.Any(b => highHz >= b.LowHz && lowHz <= b.HighHz);
+    }
+
     /// <summary>true se almeno un trasmettitore attivo scende in una delle bande; senza bande scelte passano tutti.</summary>
     public static bool Passes(IReadOnlyCollection<string> codes, IEnumerable<Transmitter> transmitters)
     {

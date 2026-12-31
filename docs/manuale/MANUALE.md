@@ -8,7 +8,7 @@
 
 <p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e decodifica dei pacchetti in un'unica finestra</p>
 
-<p class="cop-ver">Versione 0.12.8 · dicembre 2026</p>
+<p class="cop-ver">Versione 0.12.9 · dicembre 2026</p>
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
@@ -638,6 +638,9 @@ segnale nella cascata ha sotto il nome di chi può averlo prodotto.
   frequenza nominale del satellite selezionato, senza Doppler. Compaiono solo con la scheda Candidati aperta e l'SDR acceso.
 - **In UHF** la vista larga resta fra 435 e 438 MHz, dove stanno i satelliti: con RS-44 e l'RTL-SDR va da 435,0 a 437,4. Trascinando la
   scala, o con TERRA, si può andare anche fuori.
+- **Comanda il filtro**: se l'SDR è su un satellite di un'altra banda, per esempio in VHF con il filtro su UHF, la scheda mostra la banda
+  del filtro e non più quella della cascata; accanto a FILTRA è scritto dove sta l'SDR. Con un clic su un candidato l'SDR ci va, e i due
+  assi tornano allineati.
 - **A SDR fermo** si vede il tratto che l'SDR scelto riceverebbe in una volta, attorno al satellite selezionato; in UHF al massimo
   435–438 MHz. I numeri con la freccia ai bordi dicono quanti satelliti restano fuori, da una parte e dall'altra.
 - **FILTRA** sceglie le bande, le stesse del filtro dei Passaggi (§8). Contano i soli trasmettitori attivi.

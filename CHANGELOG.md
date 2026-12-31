@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.9 — 31/12/2026
+
+- Candidati: **comanda il filtro**. Con UHF scelto e l'SDR su un satellite in VHF la scheda restava vuota, sull'asse della cascata; ora
+  mostra la banda del filtro, e accanto a FILTRA è scritto dove sta l'SDR. Un clic su un candidato ci porta l'SDR.
+
 ## 0.12.8 — 31/12/2026
 
 - Misure: **Noise Meter** e **Guidata** sono due linguette sottolineate, non più tasti verdi che sembravano accesi. Il verde resta a
