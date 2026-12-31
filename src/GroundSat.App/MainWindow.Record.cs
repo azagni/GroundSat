@@ -246,7 +246,7 @@ public partial class MainWindow
         }
         if (!inView || _set.SelectedId != _recSkip) _recSkip = -1;
         // il satellite di prova è sempre in vista: da solo non si registra
-        if (_autoRun is null && _set.RecordAuto && _rec is null && _noise is null && inView && _recSkip < 0 && _sdr is not null && _replay is null && !_set.SdrTerra
+        if (_autoRun is null && _set.RecordAuto && _rec is null && _noise is null && !_bandTest && inView && _recSkip < 0 && _sdr is not null && _replay is null && !_set.SdrTerra
             && _set.SelectedId != TestSatellite.NoradId && (_offset == TimeSpan.Zero || _sim is not null) && StartRecording(true) is not null)
             _recSkip = _set.SelectedId;                       // non si riprova a ogni giro
         ShowRecord();

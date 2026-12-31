@@ -18,7 +18,7 @@ using GroundSat.Core.Tracking;
 namespace GroundSat.App;
 
 /// <summary>Riga della coda: un passaggio che sarà ascoltato da solo.</summary>
-public sealed class AutoRow(AutoPass p, bool local, IBrush brush, string how, IReadOnlyList<string> with) : Notifier
+public sealed class AutoRow(AutoPass p, bool local, IBrush brush, string how, IReadOnlyList<string> with, bool outside = false) : Notifier
 {
     /// <summary>In corso, ma adesso è il turno di un altro.</summary>
     public static readonly IBrush Waiting = new SolidColorBrush(Color.Parse("#ff9a00"));
@@ -33,14 +33,17 @@ public sealed class AutoRow(AutoPass p, bool local, IBrush brush, string how, IR
     private static string Mmss(TimeSpan d) => $"{(int)d.TotalMinutes}:{d.Seconds:00}";
     public string Frequency => (Item.Tx.DownlinkHz!.Value / 1e6).ToString("0.000", System.Globalization.CultureInfo.GetCultureInfo("it-IT"));
     public string Tip => $"{Name} · {T(p.Pass.Aos, local):dd/MM HH:mm:ss}–{T(p.Pass.Los, local):HH:mm:ss} {(local ? "ora locale" : "UTC")} · {Mmss(p.Pass.Duration)}\n{Item.Tx.Label}"
+        + (outside ? "\nFuori dalla finestra dell'SDR: non si ascolta. La finestra si sposta con FINESTRA" : "")
         + (with.Count == 0 ? "" : with.Count <= 4 ? $"\n{(How == "insieme" ? "Ricevuto insieme a" : "A turno con")} {string.Join(", ", with)}"
             : $"\n{(How == "insieme" ? "Ricevuto insieme ad" : "A turno con")} altri {with.Count} che passano in quel tempo");
     /// <summary>Rosso in ascolto, arancione in attesa del turno, verde in corso ma non ascoltato.</summary>
     public IBrush Brush { get => _brush; private set => Set(ref _brush, value); }
     private IBrush _brush = brush;
+    /// <summary>Elevazione e durata: grigie come il resto se il satellite è fuori dalla finestra.</summary>
+    public IBrush Plain { get; } = outside ? Palette.Dim : Palette.Text;
     /// <summary>Come divide l'SDR con quelli che gli si sovrappongono.</summary>
     public string How { get; } = how;
-    public string Mark => How.Length == 0 ? "" : How == "insieme" ? "I" : "T";
+    public string Mark => outside ? "fuori" : How.Length == 0 ? "" : How == "insieme" ? "I" : "T";
 
     /// <summary>Ogni mezzo secondo: i passaggi in corso si distinguono da quelli che devono venire.</summary>
     public void Update(DateTime t)
@@ -109,6 +112,7 @@ public partial class MainWindow
     private AutoRun? _autoRun;                                 // quello che si vede nel pannello SDR
     private string _autoShown = "";
     private List<AutoPass> _autoQueue = [];
+    private List<AutoPass> _autoOut = [];                      // con la finestra fissa: chi passa ma ne è fuori, solo da mostrare
     private readonly ObservableCollection<AutoRow> _autoRows = [];
     private readonly ObservableCollection<SavedPassRow> _savedRows = [];
     private readonly Dictionary<int, DateTime> _autoDone = [];        // satellite → LOS del passaggio già ascoltato o interrotto
@@ -151,8 +155,9 @@ public partial class MainWindow
         _autoKey = (t, _passesVersion);
         var window = AutoWindow();
         ShowWindowButton();
-        var sats = AutoPool().Where(s => !_set.AutoExcluded.Contains(s.NoradId))
-            .Select(s => (Sat: s, Tx: AutoTx(s.NoradId, window))).Where(x => x.Tx is not null).ToList();
+        var pool = AutoPool().Where(s => !_set.AutoExcluded.Contains(s.NoradId)).Select(s => (Sat: s, Tx: AutoTx(s.NoradId, window))).ToList();
+        var sats = pool.Where(x => x.Tx is not null).ToList();
+        var beyond = window is null ? [] : pool.Where(x => x.Tx is null).Select(x => (x.Sat, Tx: AutoTx(x.Sat.NoradId))).Where(x => x.Tx is not null).ToList();
         var (qth, min, top, shared, rate) = (_set.Qth, _set.MinElevationDeg, (double)_set.AutoMinElDeg, _set.AutoTurns || window is not null, AutoRate);
         var run = _autoRuns.Select(r => r.Item).ToList();
         if (_autoSky is not { } sky || sky.Qth != qth || sky.MinEl != min || t < sky.From || t - sky.From > TimeSpan.FromMinutes(30))
@@ -160,16 +165,18 @@ public partial class MainWindow
         Task.Run(() =>
         {
             // un core resta libero: l'SDR può essere già in ascolto
-            var all = sats.AsParallel().WithDegreeOfParallelism(Math.Max(1, Environment.ProcessorCount / 2)).SelectMany(x =>
+            List<AutoPass> Passes(List<(TrackedSatellite Sat, Transmitter? Tx)> of) => of.AsParallel().WithDegreeOfParallelism(Math.Max(1, Environment.ProcessorCount / 2)).SelectMany(x =>
                 sky.By.GetOrAdd(x.Sat, s => PassPredictor.Predict(s, qth, sky.From, TimeSpan.FromHours(24), min))
                     .Where(p => p.Los > t).Select(p => new AutoPass(p, x.Tx!))).ToList();
-            return shared ? AutoPlan.BuildShared(all, t, top, rate, run, window) : AutoPlan.Build(all, t, top, [.. run.Select(r => r.Pass)]);
+            var all = Passes(sats);
+            return (Queue: shared ? AutoPlan.BuildShared(all, t, top, rate, run, window) : AutoPlan.Build(all, t, top, [.. run.Select(r => r.Pass)]),
+                    Out: Passes(beyond).Where(p => p.Pass.Los - t >= AutoPlan.MinLeft && p.Pass.MaxElDeg >= top).OrderBy(p => p.Pass.Aos).ToList());
         })
             .ContinueWith(task =>
             {
                 _autoPlanning = false;
                 if (task.IsFaulted) { _autoNote = "calcolo dei passaggi non riuscito"; return; }
-                _autoQueue = task.Result;
+                (_autoQueue, _autoOut) = task.Result;
                 FillAutoRows();
             }, TaskScheduler.FromCurrentSynchronizationContext());
     }
@@ -223,7 +230,7 @@ public partial class MainWindow
         var others = AutoPool().Select(s => s.NoradId).Where(id => id != norad && !_set.AutoExcluded.Contains(id))
             .Select(id => (IReadOnlyList<double>)_tx.ForSatellite(id).Where(x => x.IsActive).Select(x => x.DownlinkHz ?? 0)
                 .Where(hz => mine.Count == 0 || mine.Any(b => hz >= b.LowHz && hz <= b.HighHz)).ToList()).ToList();
-        return FixedWindow.From(low, others, AutoRate);
+        return FixedWindow.From(low, others, AutoRate, MeasuredBand());
     }
 
     private void ShowWindowButton() => AutoWindowButton.Classes.Set("on", AutoWindow() is not null);
@@ -236,8 +243,17 @@ public partial class MainWindow
         var next = _autoQueue.Where(p => !AutoSkipped(p)).Take(MaxRows).ToList();
         var all = _autoRuns.Select(r => r.Item).Concat(next).ToList();
         bool window = AutoWindow() is not null;
-        foreach (var p in all)
+        var rows = all.Select(p => (Pass: p, Out: false)).ToList();
+        if (window) rows = [.. rows.Take(_autoRuns.Count), .. rows.Skip(_autoRuns.Count).Concat(_autoOut.Where(p => p.Pass.Los > Now).Select(p => (Pass: p, Out: true)))
+                                                              .OrderBy(x => x.Pass.Pass.Aos).Take(MaxRows)];
+        foreach (var (p, outside) in rows)
         {
+            if (outside)
+            {
+                _autoRows.Add(new AutoRow(p, _set.UseLocalTime, Palette.Dim, "", [], outside: true));
+                _autoRows[^1].Update(Now);
+                continue;
+            }
             var with = AutoPlan.Together(p, all);
             string how = with.Count == 0 ? "" : window || ListenWindow.Groups([.. with, p], AutoRate).Count == 1 ? "insieme" : "a turno";
             var run = _autoRuns.FirstOrDefault(r => r.Item == p);
@@ -263,6 +279,7 @@ public partial class MainWindow
         : _rec is not null ? "registrazione in corso"
         : _idOn ? "Identifica in corso"
         : _noise is not null ? "Noise Meter in corso"
+        : _bandTest ? "misura della banda in corso"
         : _dec is Ft4Decoder && _ftTx is not null ? "FT4 in trasmissione"
         : AutoTimeOff ? "tempo simulato: premi «Ora»" : null;
 
@@ -595,6 +612,15 @@ public partial class MainWindow
                 ? ($"{n.Pass.Satellite.Name} fra {Mmss(n.Pass.Aos - t)}", Palette.Green)
                 : (_autoPlanning ? "calcolo…" : "nessun passaggio nelle 24 ore", Palette.Dim);
         AutoStatus.Text = text;
+        // che cosa riceve l'SDR, e quanti passano adesso senza essere ricevuti
+        string range = "";
+        if (AutoWindow() is { } w)
+        {
+            int inside = Math.Max(_autoRuns.Count, _autoQueue.Count(p => p.Pass.Aos <= t && p.Pass.Los > t)), beyond = _autoOut.Count(p => p.Pass.Aos <= t && p.Pass.Los > t);
+            range = $"Ricevo {(w.LowHz / 1e6).ToString("0.000", It)}–{(w.HighHz / 1e6).ToString("0.000", It)} MHz · in vista adesso {inside} dentro, {beyond} fuori (in grigio)";
+        }
+        AutoRange.Text = range;
+        AutoBody.RowDefinitions[1].Height = new GridLength(range.Length > 0 ? 22 : 8);
         AutoStatus.Foreground = brush;
         ToolTip.SetTip(AutoStatus, text);
         // passaggi finiti, o iniziati e ormai troppo corti
@@ -705,6 +731,7 @@ public partial class MainWindow
             AddRow(id, name, skipped ? "escluso" : (tx.DownlinkHz!.Value / 1e6).ToString("0.000", It) + " " + tx.Mode, inside ? Palette.Green : Palette.Dim);
         }
         ShowRates();
+        ShowBand();
         AutoWindowText.Text = w is null ? "Un solo passaggio per volta."
             : $"{(w.LowHz / 1e6).ToString("0.000", It)}–{(w.HighHz / 1e6).ToString("0.000", It)} MHz, SDR a {(w.CentreHz / 1e6).ToString("0.000", It)}: "
               + $"{heard} satelliti su {pool.Count}" + (_set.AutoTurns ? ". Non in uso: A TURNO è acceso" : "");

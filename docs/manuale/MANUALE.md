@@ -8,7 +8,7 @@
 
 <p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e decodifica dei pacchetti in un'unica finestra</p>
 
-<p class="cop-ver">Versione 0.13.0 · dicembre 2026</p>
+<p class="cop-ver">Versione 0.14.0 · dicembre 2026</p>
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
@@ -780,7 +780,9 @@ satellite che trasmette di rado può restare muto proprio nei suoi turni: se int
 
 **Finestra fissa.** Con **A TURNO** spento l'SDR non si sposta mai: la finestra parte dal satellite scelto in **FINESTRA**, con il
 margine per il suo Doppler, e sale fin dove l'SDR riceve bene; con un SDR abbastanza veloce è tutto il segmento 435–438 MHz. Chi ci sta si riceve **per tutto il passaggio**, insieme agli altri,
-fino a 32 per volta; chi è fuori non entra in coda.
+fino a 32 per volta. Chi è fuori non si ascolta, ma compare nella coda in **grigio**, con «fuori» nella colonna SDR. Sopra la coda è
+scritto il tratto ricevuto, per esempio *Ricevo 435,585–436,880 MHz*, e quanti satelliti in vista in quel momento sono dentro e fuori.
+Vale qualunque sia lo Span della cascata.
 
 ![Scelta della finestra fissa](img/auto-finestra.png)
 
@@ -792,6 +794,12 @@ Un passaggio in corso si salva fino a quel punto e poi riprende. Con un Airspy R
 |---|---|---|
 | 2,5 MS/s | 1,8 MHz | verso i bordi il filtro del tuner attenua e la cascata si scurisce, ma si perde al più circa 1 dB di SNR |
 | 10 MS/s | 435–438 MHz | tutto il segmento, qualunque sia il satellite scelto (se è in un'altra banda: 3 MHz da lui in su). Su un i7-4770 circa 1,3 core con 13 satelliti insieme, programma compreso; la sola ricezione di 28 ne prende 1,7, senza campioni persi in una breve prova |
+
+**Misurare la banda.** Dell'Airspy R2 la banda utile è già nota. Per un RTL-SDR o un Airspy Mini si parte da una larghezza prudente, poco
+più di metà della velocità: 1,3 MHz a 2,4 MS/s. **MISURA BANDA**, sotto l'elenco di FINESTRA, la misura in una dozzina di secondi, con
+l'**antenna collegata** e RF al valore di lavoro: confronta il rumore dell'antenna con il fondo dell'SDR a guadagno minimo, e si ferma dove
+si perderebbe più di 1 dB. L'ascolto in corso si salva fino a lì e poi riprende. Il risultato vale per quella sorgente a quella velocità;
+cambiando molto RF conviene ripetere.
 
 La sintonia dell'SDR sta lontana dai preferiti, perché al centro c'è una riga fissa: a 10 MS/s cade a 438,115 MHz, fuori dalla
 finestra; a 2,5 MS/s, se serve, la finestra scende al più di 100 kHz. Con un Airspy Mini, non misurato, si usa solo la parte

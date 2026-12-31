@@ -215,6 +215,8 @@ public sealed class AppSettings
     public bool AutoTurns { get; set; } = true;
     /// <summary>Senza turni: il satellite al bordo inferiore della finestra fissa dell'SDR (NORAD, RS-44); 0 = nessuna finestra.</summary>
     public int AutoWindowId { get; set; } = 44909;
+    /// <summary>Banda utile misurata, sotto e sopra il centro in frazione della velocità, per «sorgente@velocità».</summary>
+    public Dictionary<string, double[]> SdrUsable { get; set; } = [];
     /// <summary>Bande per cui c'è l'antenna (codici di DownlinkBand); vuoto = tutte.</summary>
     public List<string> AutoBands { get; set; } = [];
     /// <summary>Solo i preferiti; false = tutti i satelliti del catalogo con un trasmettitore nelle bande scelte.</summary>

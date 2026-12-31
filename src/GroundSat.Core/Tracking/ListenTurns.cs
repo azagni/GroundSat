@@ -91,12 +91,15 @@ public sealed record FixedWindow(long CentreHz, double LowHz, double HighHz)
 
     /// <param name="lowHz">Frequenza del satellite al bordo inferiore.</param>
     /// <param name="others">Per ogni altro satellite, le frequenze su cui si può ascoltare.</param>
-    public static FixedWindow From(double lowHz, IReadOnlyCollection<IReadOnlyList<double>> others, double sampleRate) =>
-        Place(lowHz, others, sampleRate) with { StartHz = lowHz - Margin(lowHz) };
+    /// <param name="usable">Banda utile misurata su questo SDR; null: <see cref="Usable"/>.</param>
+    public static FixedWindow From(double lowHz, IReadOnlyCollection<IReadOnlyList<double>> others, double sampleRate,
+                                   (double Below, double Above)? usable = null) =>
+        Place(lowHz, others, sampleRate, usable ?? Usable(sampleRate)) with { StartHz = lowHz - Margin(lowHz) };
 
-    private static FixedWindow Place(double lowHz, IReadOnlyCollection<IReadOnlyList<double>> others, double sampleRate)
+    private static FixedWindow Place(double lowHz, IReadOnlyCollection<IReadOnlyList<double>> others, double sampleRate,
+                                     (double Below, double Above) usable)
     {
-        var (below, above) = Usable(sampleRate);
+        var (below, above) = usable;
         double low = Math.Floor((lowHz - Margin(lowHz)) / 10) * 10, reach = (below + above) * sampleRate;
         double wide = SegmentHighHz - SegmentLowHz + 2 * SegmentMarginHz;
         if (reach >= wide)
