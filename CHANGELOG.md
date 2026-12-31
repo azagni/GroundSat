@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.7 — 31/12/2026
+
+- Noise Meter: **GRANDE** avvia da solo la misura, per puntare o spostare l'illuminatore guardando lo schermo da lontano. Il tasto verde
+  **AZZERA IL MASSIMO** lo fa ripartire dal livello di adesso, e lo sfondo diventa verde anche se si parte già puntati sul Sole.
+
 ## 0.12.6 — 30/12/2026
 
 - Passaggi: tasto **EXT**, cascata alta almeno il doppio. La linea temporale sparisce e la tabella scende in fondo. Di nuovo EXT, o DRIFT, per

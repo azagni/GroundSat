@@ -290,7 +290,6 @@ public partial class MainWindow
         _noiseUpdating = false;
         TabMeasure.Classes.Set("rec", on);
         NoiseZeroButton.IsEnabled = NoiseMaxButton.IsEnabled = on && has;
-        NoiseBigButton.IsEnabled = on;
 
         double half = NoiseBand / 2;
         NoiseBandText.Text = $"{((_set.MeasureIfHz - half) / 1e6).ToString("0.00", It)}–{((_set.MeasureIfHz + half) / 1e6).ToString("0.00", It)} MHz";
@@ -315,7 +314,7 @@ public partial class MainWindow
     private (string Text, IBrush Color) NoiseNote(bool on, bool has)
     {
         if (!on)
-            return (has ? "Misura ferma." : "Collega la IF del transverter all'SDR e premi MISURA. Prima controlla che il transverter non possa trasmettere e che sul cavo non ci sia tensione.", Palette.Dim);
+            return (has ? "Misura ferma." : "Collega la IF del transverter all'SDR e premi MISURA, o GRANDE per la lettura a schermo intero. Prima controlla che il transverter non possa trasmettere e che sul cavo non ci sia tensione.", Palette.Dim);
         if ((DateTime.UtcNow - _noiseSeen).TotalSeconds > 4) return ("Dall'SDR non arrivano campioni.", Palette.Red);
         if (_level is not null) return ($"Regolo il livello dell'SDR (RF {_noiseGain}): non muovere la parabola…", Palette.Amber);
         if (!has) return ("Imparo la forma della banda, un paio di secondi: non muovere la parabola…", Palette.Amber);

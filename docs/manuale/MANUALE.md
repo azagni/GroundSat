@@ -8,7 +8,7 @@
 
 <p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e decodifica dei pacchetti in un'unica finestra</p>
 
-<p class="cop-ver">Versione 0.12.6 · dicembre 2026</p>
+<p class="cop-ver">Versione 0.12.7 · dicembre 2026</p>
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
@@ -855,8 +855,15 @@ parabola sul **Sole** e a trovare la posizione migliore dell'illuminatore: si mu
 | **Incertezza** | il solo rumore statistico della media. La deriva termica di transverter e SDR si aggiunge |
 | **Media** | *Rapida* (0,3 s) per muovere l'illuminatore, *Media* (1 s), *Lenta* (5 s) per le differenze piccole |
 
-**GRANDE** mostra la lettura a **schermo intero**, da vedere a qualche metro mentre si muove la parabola: numero, tendenza, quanto
+**GRANDE** avvia la misura, se è ferma, e mostra la lettura a **schermo intero**, da vedere a qualche metro mentre si muove la parabola: numero, tendenza, quanto
 manca al massimo e una barra che si riempie. Quando si è sul massimo il fondo diventa **verde**. Esc o CHIUDI per tornare.
+
+Per mettere l'**illuminatore nel fuoco**: puntare il Sole, premere GRANDE e cercare il massimo con la parabola. Poi **togliere la parabola
+dal Sole**, spostare l'illuminatore di pochi millimetri, ripuntare e cercare di nuovo il massimo: se la lettura supera quello di prima la
+posizione è migliore. **AZZERA IL MASSIMO**, il tasto verde, serve quando il massimo è falso, per esempio perché l'illuminatore ha visto le mani o
+il terreno, che danno quasi lo stesso rumore del Sole.
+
+> **Mai mettere mani o viso nel fuoco con la parabola puntata sul Sole**: un disco lucido vi concentra luce e calore.
 
 Si misura una banda larga fino a 1,5 MHz (0,58 con l'RTL-SDR a 0,96 MS/s), mediando le potenze e non i dB. I segnali che
 capitano nella banda si riconoscono e si scartano, e non spostano la lettura; se ne occupano troppa, una nota consiglia di cambiare

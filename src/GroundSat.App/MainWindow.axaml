@@ -665,7 +665,7 @@
                   <Button x:Name="NoiseMaxButton" Grid.Column="2" Classes="pill small" Content="MAX" MinWidth="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="OnNoiseMax"
                           ToolTip.Tip="Azzera il massimo: riparte dal livello di adesso" />
                   <Button x:Name="NoiseBigButton" Grid.Column="4" Classes="pill small" Content="GRANDE" MinWidth="0" Padding="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="OnBig"
-                          ToolTip.Tip="Lettura a schermo intero, da vedere a qualche metro. Esc per chiudere" />
+                          ToolTip.Tip="Avvia la misura e la mostra a schermo intero, da vedere a qualche metro: per puntare la parabola o spostare l'illuminatore. Esc per chiudere" />
                 </Grid>
                 <Border Grid.Row="10" Background="{StaticResource GsLine}" />
                 <TextBlock x:Name="NoiseNoteText" Grid.Row="12" FontSize="12" Foreground="{StaticResource GsDim}" FontFeatures="+tnum" TextWrapping="Wrap" />
