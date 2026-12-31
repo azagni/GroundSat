@@ -133,6 +133,7 @@ public partial class MainWindow
         AutoBody.IsVisible = i == 5;
         MeasureBody.IsVisible = i == 6;
         if (_ready) _set.BottomTab = i;
+        ExploreTab(i);
         ShowMulti(i == 4);
         if (i == 1) DecoderTick();
         if (i == 6 && _ready) ShowGuide();

@@ -8,7 +8,7 @@
 
 <p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e decodifica dei pacchetti in un'unica finestra</p>
 
-<p class="cop-ver">Versione 0.12.8 · dicembre 2026</p>
+<p class="cop-ver">Versione 0.13.0 · dicembre 2026</p>
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
@@ -623,7 +623,7 @@ decoder. **Rotore, CAT e trasmissione restano fermi.** Alla fine tornano satelli
 ![Cascata e scheda Candidati](img/pannello-candidati.png)
 
 La scheda **Candidati** mostra tutti i satelliti del catalogo, non solo i preferiti, in vista o in arrivo entro
-un'ora. Ognuno ha una linea verticale alla sua frequenza, sulla stessa colonna della cascata SDR che sta sopra: un
+un'ora. Serve a **esplorare la banda** e a dare un nome ai segnali. Ognuno ha una linea verticale alla sua frequenza, sulla stessa colonna della cascata SDR che sta sopra: un
 segnale nella cascata ha sotto il nome di chi può averlo prodotto.
 
 | Colore | Satellite |
@@ -636,19 +636,25 @@ segnale nella cascata ha sotto il nome di chi può averlo prodotto.
   la linea al centro e una fascia tenue larga quanto la banda passante.
 - **Triangoli verdi** sul bordo della cascata: i satelliti in vista, sulla stessa colonna delle linee verdi. Quello giallo resta la
   frequenza nominale del satellite selezionato, senza Doppler. Compaiono solo con la scheda Candidati aperta e l'SDR acceso.
-- **In UHF** la vista larga resta fra 435 e 438 MHz, dove stanno i satelliti: con RS-44 e l'RTL-SDR va da 435,0 a 437,4. Trascinando la
-  scala, o con TERRA, si può andare anche fuori.
+- **In UHF** la vista larga resta fra 435 e 438 MHz, dove stanno i satelliti: con RS-44 e l'RTL-SDR va da 435,0 a 437,4. Esplorando,
+  il resto si raggiunge trascinando la scala, fino a 438.
 - **A SDR fermo** si vede il tratto che l'SDR scelto riceverebbe in una volta, attorno al satellite selezionato; in UHF al massimo
   435–438 MHz. I numeri con la freccia ai bordi dicono quanti satelliti restano fuori, da una parte e dall'altra.
 - **FILTRA** sceglie le bande, le stesse del filtro dei Passaggi (§8). Contano i soli trasmettitori attivi.
 - **Nomi.** Se le linee sono fitte non ci stanno tutti: hanno la precedenza i satelliti in vista e poi i primi in arrivo. Con il mouse su
   una linea si leggono nome, orari, elevazione, frequenza e modo. Lo **Span** della cascata allarga il disegno.
-- **Clic** su una linea o su un nome: seleziona quel satellite e quel trasmettitore, e spegne TERRA.
+- **Banda ferma.** Aprendo la scheda l'SDR lascia il satellite selezionato e si ferma sulla banda scelta con FILTRA (UHF se non ce n'è),
+  con lo Span al massimo e il tasto **TERRA** acceso. Trascinando la scala delle frequenze si scorre la banda, e i nomi la seguono; con un
+  clic sulla cascata si ascolta quel segnale, senza correzione Doppler.
+- **Clic** su una linea o su un nome: seleziona quel satellite e quel trasmettitore, e l'SDR lo **segue** con il Doppler. **TERRA** torna a
+  esplorare. Accanto a FILTRA è scritto *banda ferma* o *segue il satellite*.
+- **Tornando ai Passaggi** l'SDR segue di nuovo il satellite selezionato, con lo Span di prima. Decoder, Registrazioni e Identifica
+  lasciano l'SDR dov'è, per lavorare sul segnale trovato.
+- **Eccezioni.** Durante una registrazione l'SDR non si sposta, e con AUTO acceso resta sulla finestra di AUTO. Mentre si esplora la
+  registrazione automatica del satellite selezionato non parte.
 - **Bordi.** I numeri con la freccia contano i satelliti fuori dalla finestra, sotto e sopra.
 
-Per tenere ferma la cascata su un tratto di banda conviene **TERRA** con la frequenza centrale e lo Span al massimo. A SDR
-fermo, o con la cascata chiusa, la scheda mostra per intero la prima banda scelta (UHF se non ce n'è). Sotto resta la linea
-temporale dei preferiti.
+Sotto resta la linea temporale dei preferiti.
 
 ### Identifica: che satellite è?
 
