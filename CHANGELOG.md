@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.14.0 — 31/12/2026
+
+- Auto, con la finestra fissa: sopra la coda c'è scritto **che tratto riceve l'SDR** e quanti satelliti in vista restano fuori. Quelli fuori
+  ora compaiono nella coda, in **grigio** e con «fuori» nella colonna SDR; prima non c'erano.
+- FINESTRA: **MISURA BANDA** misura fin dove l'SDR riceve bene, per l'RTL-SDR e l'Airspy Mini, e allarga la finestra di conseguenza. Finché
+  non si misura resta la larghezza prudente di prima.
+
 ## 0.13.0 — 31/12/2026
 
 - **Candidati serve a esplorare la banda**: aprendo la scheda l'SDR si ferma sulla banda del filtro, con lo Span al massimo, e cascata e

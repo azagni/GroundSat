@@ -835,6 +835,11 @@
                         <TextBlock Classes="label" Text="Campioni I/Q dell'SDR" VerticalAlignment="Center" />
                         <StackPanel x:Name="AutoRatePills" Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="0,0,14,0" />
                       </Grid>
+                      <Grid ColumnDefinitions="*,8,Auto">
+                        <TextBlock x:Name="AutoUsableText" Classes="label" TextWrapping="Wrap" VerticalAlignment="Center" />
+                        <Button x:Name="AutoBandTest" Grid.Column="2" Classes="pill small" Content="MISURA BANDA" VerticalAlignment="Center" Margin="0,0,14,0" Click="OnBandTest"
+                                ToolTip.Tip="Misura fin dove questo SDR riceve bene a questa velocità, con l'antenna collegata: circa 12 secondi. L'ascolto si interrompe e poi riprende" />
+                      </Grid>
                       <TextBlock x:Name="AutoWindowText" FontSize="12" FontFeatures="+tnum" Foreground="{StaticResource GsText}" TextWrapping="Wrap" />
                       <TextBlock Classes="label" TextWrapping="Wrap"
                                  Text="In verde chi si riceve, tutti insieme e senza risintonizzare. A 10 MS/s l'SDR copre tutti i 435–438 MHz, con più carico per il PC. Scegliendo un satellite A TURNO si spegne." />
@@ -851,6 +856,8 @@
               <TextBlock x:Name="AutoStatus" Grid.Column="16" FontSize="12" FontFeatures="+tnum" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
               <Button Grid.Column="18" Classes="pill small" Content="CARTELLA" MinWidth="80" HorizontalContentAlignment="Center" Click="OnAutoFolder" />
             </Grid>
+            <TextBlock x:Name="AutoRange" Grid.Row="1" Grid.ColumnSpan="3" Margin="6,0" FontSize="12" FontFeatures="+tnum" Foreground="{StaticResource GsText}"
+                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="Tratto che l'SDR riceve tutto insieme, qualunque sia lo Span della cascata. Si sposta con FINESTRA" />
             <Border Grid.Row="2" Padding="6,0" ClipToBounds="True">
               <DockPanel>
                 <TextBlock x:Name="AutoAosHead" Classes="label small a0" Width="52" Text="AOS loc." ToolTip.Tip="Ora locale o UTC: si sceglie in Impostazioni › Stazione" />
@@ -858,7 +865,7 @@
                 <TextBlock Classes="label small a2" Text="El." />
                 <TextBlock Classes="label small a3" Text="Durata" ToolTip.Tip="Durata del passaggio. Con il segno meno: è in corso, e questo è il tempo che manca al LOS" />
                 <TextBlock Classes="label small a4" Text="MHz" />
-                <TextBlock Classes="label small" Text="SDR" ToolTip.Tip="Passaggi che si sovrappongono. I: ricevuto insieme agli altri. T: a turno, un minuto a testa" />
+                <TextBlock Classes="label small" Text="SDR" ToolTip.Tip="Passaggi che si sovrappongono. I: ricevuto insieme agli altri. T: a turno, un minuto a testa. fuori: non sta nella finestra dell'SDR e non si ascolta" />
               </DockPanel>
             </Border>
             <ListBox x:Name="AutoQueue" Grid.Row="4" Classes="compact">
@@ -867,8 +874,8 @@
                   <DockPanel Background="Transparent" ToolTip.Tip="{Binding Tip}">
                     <TextBlock Classes="cell a0" Width="52" Text="{Binding Time}" FontFamily="{StaticResource GsMono}" Foreground="{Binding Brush}" />
                     <TextBlock Classes="cell a1" Text="{Binding Name}" Foreground="{Binding Brush}" TextTrimming="CharacterEllipsis" />
-                    <TextBlock Classes="cell a2" Text="{Binding Elevation}" />
-                    <TextBlock Classes="cell a3" Text="{Binding Length}" FontFamily="{StaticResource GsMono}" />
+                    <TextBlock Classes="cell a2" Text="{Binding Elevation}" Foreground="{Binding Plain}" />
+                    <TextBlock Classes="cell a3" Text="{Binding Length}" FontFamily="{StaticResource GsMono}" Foreground="{Binding Plain}" />
                     <TextBlock Classes="cell a4" Text="{Binding Frequency}" Foreground="{StaticResource GsDim}" />
                     <TextBlock Classes="cell" Text="{Binding Mark}" Foreground="{StaticResource GsDim}" />
                   </DockPanel>

@@ -625,7 +625,7 @@ public partial class MainWindow
     /// <summary>Ogni 50 ms: centro dell'SDR, NCO, ritaglio, scala e didascalia.</summary>
     private void SdrFollow()
     {
-        if (_sdr is not { } rx) return;
+        if (_sdr is not { } rx || _bandTest) return;
         var t = SdrTargetNow();
         double fs = rx.Source.SampleRate;
         double span = SpanNow();
