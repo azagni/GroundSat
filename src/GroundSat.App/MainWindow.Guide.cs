@@ -65,16 +65,16 @@ public partial class MainWindow
 
     private void SetMeasureMode(bool guide)
     {
-        if (!guide && _guide is not null) { StatusText.Text = "Misura guidata in corso: prima FINE o ANNULLA"; return; }
-        _set.MeasureGuided = guide;
-        ShowMeasureMode();
+        if (!guide && _guide is not null) StatusText.Text = "Misura guidata in corso: prima FINE o ANNULLA";
+        else _set.MeasureGuided = guide;
+        ShowMeasureMode();                                   // rifiutata, la linguetta torna indietro
     }
 
     private void ShowMeasureMode()
     {
         bool g = _set.MeasureGuided;
-        MeasureNoiseButton.Classes.Set("on", !g);
-        MeasureGuideButton.Classes.Set("on", g);
+        MeasureNoiseTab.IsChecked = !g;
+        MeasureGuideTab.IsChecked = g;
         NoisePanel.IsVisible = NoiseBody.IsVisible = !g;
         GuidePanel.IsVisible = GuideBody.IsVisible = g;
         ShowGuide();
