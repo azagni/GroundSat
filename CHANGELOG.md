@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.8 — 31/12/2026
+
+- Misure: **Noise Meter** e **Guidata** sono due linguette sottolineate, non più tasti verdi che sembravano accesi. Il verde resta a
+  MISURA, mentre misura davvero.
+
 ## 0.12.7 — 31/12/2026
 
 - Noise Meter: **GRANDE** avvia da solo la misura, per puntare o spostare l'illuminatore guardando lo schermo da lontano. Il tasto verde

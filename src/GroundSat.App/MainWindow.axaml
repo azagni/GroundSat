@@ -628,13 +628,14 @@
           <!-- Misure: Noise Meter sulla IF del transverter -->
           <Grid x:Name="MeasureBody" Grid.Row="2" IsVisible="False" ColumnDefinitions="236,12,*">
             <Border Classes="well" Padding="10,6,10,10">
-             <Grid RowDefinitions="Auto,10,*">
-              <Grid ColumnDefinitions="*,8,*">
-                <Button x:Name="MeasureNoiseButton" Classes="pill small" Content="NOISE METER" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="OnMeasureNoise"
+             <Grid RowDefinitions="24,8,*">
+              <!-- due pagine, non due interruttori: linguette come quelle in alto, il verde resta a MISURA -->
+              <StackPanel Orientation="Horizontal" Spacing="20">
+                <RadioButton x:Name="MeasureNoiseTab" Classes="tab" GroupName="measure" Content="Noise Meter" IsChecked="True" Click="OnMeasureNoise"
                         ToolTip.Tip="Rumore dal vivo, per muovere parabola e illuminatore" />
-                <Button x:Name="MeasureGuideButton" Grid.Column="2" Classes="pill small" Content="GUIDATA" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="OnMeasureGuide"
+                <RadioButton x:Name="MeasureGuideTab" Classes="tab" GroupName="measure" Content="Guidata" Click="OnMeasureGuide"
                         ToolTip.Tip="Cielo freddo, Sole o Luna, terra: il programma dice dove puntare e calcola i risultati" />
-              </Grid>
+              </StackPanel>
               <Grid x:Name="NoisePanel" Grid.Row="2" RowDefinitions="Auto,8,26,4,18,4,26,8,Auto,8,1,6,*">
                 <Grid ColumnDefinitions="*,8,*">
                   <ToggleButton x:Name="NoiseToggle" Classes="pill small" Content="MISURA" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"

@@ -8,7 +8,7 @@
 
 <p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e decodifica dei pacchetti in un'unica finestra</p>
 
-<p class="cop-ver">Versione 0.12.7 · dicembre 2026</p>
+<p class="cop-ver">Versione 0.12.8 · dicembre 2026</p>
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
@@ -833,7 +833,7 @@ corso una registrazione, un riascolto, Identifica o una trasmissione FT4. Con AU
 
 ### Misure: Noise Meter
 
-La scheda **Misure** ha due pagine: **NOISE METER**, descritta qui, e **GUIDATA**, più sotto. Il Noise Meter legge quanto **rumore** esce dalla IF di un transverter e ne mostra le variazioni in dB. Serve a puntare la
+La scheda **Misure** ha due pagine, che si scelgono con le linguette: **Noise Meter**, descritta qui, e **Guidata**, più sotto. Il Noise Meter legge quanto **rumore** esce dalla IF di un transverter e ne mostra le variazioni in dB. Serve a puntare la
 parabola sul **Sole** e a trovare la posizione migliore dell'illuminatore: si muove, e si guarda se il numero sale.
 
 > **Prima di collegare** controllare che il transverter **non possa andare in trasmissione** e che sul cavo della IF non ci sia
@@ -886,7 +886,7 @@ Confronta il rumore del **cielo freddo**, del **Sole** (o della **Luna**) e dell
 > Valgono le precauzioni del Noise Meter. Inoltre una parabola lucida concentra sull'illuminatore anche la luce e il calore del
 > Sole: non lasciarla puntata a lungo e **non mettere il viso o le mani nel fuoco**.
 
-1. In **GUIDATA** scegliere **SOLE** o **LUNA**, la durata di ogni lettura e quante volte leggere la sorgente. Per il Sole bastano 2
+1. In **Guidata** scegliere **SOLE** o **LUNA**, la durata di ogni lettura e quante volte leggere la sorgente. Per il Sole bastano 2
    volte; per la Luna, che con 80 cm dà pochi decimi di dB, almeno 10.
 2. Il livello dell'SDR si regola da solo alla partenza. Dalla prima lettura in poi **RF è bloccato**: cambiarlo renderebbe inutili le
    letture già fatte.
