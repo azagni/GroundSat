@@ -89,6 +89,16 @@ public static class DecoderCatalog
     public const string Cw = "CW";
     public const string Sstv = "SSTV";
     public const string Ft4 = "FT4";
+    /// <summary>Testo ASCII in AFSK 1200 (toni 1200 e 2400 Hz) senza protocollo: UO-11.</summary>
+    public const string AfskText = "AFSK Text";
+    /// <summary>Gli stessi modem dell'AX.25, ma con le trame HDLC così come arrivano, qualunque cosa contengano.</summary>
+    public const string KissAfsk1200 = "KISS AFSK 1200";
+    public const string KissG3ruh9600 = "KISS G3RUH 9600";
+    /// <summary>Trame trasmesse dal terminale APRS, nel registro su disco.</summary>
+    public const string AprsTx = "APRS TX";
+    public static bool IsRaw(string name) => name is KissAfsk1200 or KissG3ruh9600;
+    /// <summary>Satelliti che in AFSK 1200 trasmettono testo ASCII e non AX.25: UO-9 e UO-11.</summary>
+    public static readonly IReadOnlySet<int> TextSatellites = new HashSet<int> { 12888, 14781 };
     /// <summary>Nome usato nella 0.6.2 e 0.6.3, ancora valido nelle scelte salvate.</summary>
     private const string Bpsk1200Old = "AX.25 BPSK 1200";
 
@@ -96,7 +106,7 @@ public static class DecoderCatalog
     public static string Normalize(string name) => name == Bpsk1200Old ? Bpsk1200 : name;
 
     /// <summary>Decoder realizzati (in ordine di menu).</summary>
-    public static readonly string[] Available = [Ax25Afsk1200, Ax25G3ruh9600, Bpsk1200, Cw, Sstv, Ft4];
+    public static readonly string[] Available = [Ax25Afsk1200, Ax25G3ruh9600, Bpsk1200, AfskText, KissAfsk1200, KissG3ruh9600, Cw, Sstv, Ft4];
 
     /// <summary>Crea il decoder per il nome (null se non esiste).</summary>
     public static IAudioDecoder? Create(string name, double sampleRate) => Normalize(name) switch
@@ -107,6 +117,9 @@ public static class DecoderCatalog
         Cw => new CwDecoder(sampleRate),
         Sstv => new SstvDecoder(sampleRate),
         Ft4 => new Ft4Decoder(sampleRate),
+        KissAfsk1200 => new Afsk1200Decoder(sampleRate, KissAfsk1200),
+        KissG3ruh9600 => new G3ruh9600Decoder(sampleRate, name: KissG3ruh9600),
+        AfskText => new AfskTextDecoder(sampleRate),
         _ => null,
     };
 
@@ -115,19 +128,19 @@ public static class DecoderCatalog
     /// ~3 kHz, toni fino a 2,2 kHz), ±12 kHz per il 9600 (Carson: 2·(3 + 4,8) kHz più margine per l'errore
     /// di frequenza residuo).
     /// </summary>
-    public static double ChannelHalfBandHz(string name) => name == Ax25G3ruh9600 ? 12000 : 8000;
+    public static double ChannelHalfBandHz(string name) => name is Ax25G3ruh9600 or KissG3ruh9600 ? 12000 : 8000;
 
     /// <summary>
     /// Decoder adatto al modo SatNOGS (e alla velocità, se nota). Restituisce il nome e, se non c'è un
     /// decoder pronto, una spiegazione (nome vuoto).
     /// </summary>
-    public static (string Name, string Why) ForMode(string? mode, double? baud)
+    public static (string Name, string Why) ForMode(string? mode, double? baud, int? noradId = null)
     {
         string m = (mode ?? "").Trim().ToUpperInvariant();
         if (m.Length == 0) return ("", "modo del trasmettitore non noto");
         // APRS è sempre AX.25: a 9600 bit/s in G3RUH, altrimenti AFSK 1200 (la frequenza terrestre, la ISS)
         if (m.StartsWith("APRS")) return (baud is 9600 ? Ax25G3ruh9600 : Ax25Afsk1200, "");
-        if (m.StartsWith("AFSK") && (baud is null or 1200)) return (Ax25Afsk1200, "");
+        if (m.StartsWith("AFSK") && (baud is null or 1200)) return (noradId is int id && TextSatellites.Contains(id) ? AfskText : Ax25Afsk1200, "");
         if (m == "FM" && baud is 1200) return (Ax25Afsk1200, "");
         if ((m.Contains("GMSK") || m.Contains("FSK")) && baud is null or 9600) return (Ax25G3ruh9600, "");
         if (m.Contains("GMSK") || m.Contains("FSK")) return ("", $"{mode} {baud} bd: decoder in arrivo");

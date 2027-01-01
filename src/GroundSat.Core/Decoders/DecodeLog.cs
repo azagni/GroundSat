@@ -20,8 +20,10 @@ public static class DecodeLog
     /// </summary>
     public static string FileName(string decoder, string text) => DecoderCatalog.Normalize(decoder) switch
     {
-        DecoderCatalog.Ax25Afsk1200 or DecoderCatalog.Ax25G3ruh9600 => "AX25.txt",
+        DecoderCatalog.Ax25Afsk1200 or DecoderCatalog.Ax25G3ruh9600 or DecoderCatalog.AprsTx => "AX25.txt",
         DecoderCatalog.Bpsk1200 => text.StartsWith('[') ? "FUNcube.txt" : "AX25.txt",
+        DecoderCatalog.KissAfsk1200 or DecoderCatalog.KissG3ruh9600 => "KISS.txt",
+        DecoderCatalog.AfskText => "AFSK-Text.txt",
         DecoderCatalog.Cw => "CW.txt",
         DecoderCatalog.Sstv => "SSTV.txt",
         DecoderCatalog.Ft4 => "FT4.txt",

@@ -47,14 +47,17 @@ public sealed class Afsk1200Decoder : IAudioDecoder, IEyeSource
     private readonly float[] _eyeP = new float[4096];
     private int _eyePos;
 
-    public string Name => "AX.25 AFSK 1200";
+    private readonly bool _raw;
+    public string Name { get; }
     public double SampleRate => _fs;
     public double SamplesPerBit => _fs / Baud;
     public DecoderStats Stats { get; } = new();
     public event Action<DecodedFrame>? Frame;
 
-    public Afsk1200Decoder(double sampleRate)
+    public Afsk1200Decoder(double sampleRate, string name = DecoderCatalog.Ax25Afsk1200)
     {
+        Name = name;
+        _raw = DecoderCatalog.IsRaw(name);
         _fs = sampleRate;
         int nbp = ((int)(sampleRate / 1200 * 4)) | 1;                   // ~4 bit di risposta
         var lp = Decimator.LowPass(nbp, 1100 / sampleRate);             // ±1100 Hz attorno a 1700 Hz
@@ -139,13 +142,14 @@ public sealed class Afsk1200Decoder : IAudioDecoder, IEyeSource
             if (from == _slicers[_slicers.Length / 2] && from.Locked) Stats.PendingBad(now);
             return;
         }
+        if (_raw && frame.Length < Ax25.MinFrame && !from.Locked) return;      // cortissima: potrebbe uscire dal rumore
         string key = Convert.ToHexString(frame);
         foreach (var old in _recent.Where(kv => (now - kv.Value).TotalSeconds > 2).Select(kv => kv.Key).ToList())
             _recent.Remove(old);
         if (_recent.ContainsKey(key)) return;
         _recent[key] = now;
         Stats.Good(now);
-        Frame?.Invoke(new DecodedFrame(now, true, Name, frame, Ax25.ToText(frame), from.SnrDb));
+        Frame?.Invoke(new DecodedFrame(now, true, Name, frame, _raw ? Ax25.RawText(frame) : Ax25.ToText(frame), from.SnrDb));
     }
 
     /// <summary>Un decisore: soglia con peso del tono space, anello del clock, NRZI e HDLC.</summary>
@@ -153,7 +157,7 @@ public sealed class Afsk1200Decoder : IAudioDecoder, IEyeSource
     {
         private readonly Afsk1200Decoder _owner;
         private readonly double _step;
-        private readonly HdlcDeframer _hdlc = new();
+        private readonly HdlcDeframer _hdlc;
         private bool _last, _lastTone;
         private int _transitions, _goodTransitions;
         // medie di d e d² negli istanti di lettura, separate per mark (+) e space (−)
@@ -175,6 +179,7 @@ public sealed class Afsk1200Decoder : IAudioDecoder, IEyeSource
             _owner = owner;
             Gain = gain;
             _step = step;
+            _hdlc = new HdlcDeframer(owner._raw);
             _hdlc.Frame += (f, ok) =>
             {
                 double v = 0.5 * (Math.Max(0, _mp2 - _mp * _mp) + Math.Max(0, _mn2 - _mn * _mn));

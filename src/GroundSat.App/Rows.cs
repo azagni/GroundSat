@@ -64,16 +64,58 @@ public sealed class SatRow(TrackedSatellite sat, bool favorite, Action<SatRow> f
 public sealed class PacketRow(GroundSat.Core.Decoders.DecodedFrame f, bool localTime)
 {
     public string Time { get; } = (localTime ? f.Utc.ToLocalTime() : f.Utc).ToString("HH:mm:ss");
-    public string Check { get; } = f.Ok ? "OK" : "CRC";
+    public string Check { get; } = !f.Ok ? "CRC" : f.Decoder == GroundSat.Core.Decoders.DecoderCatalog.AfskText && f.Text.Contains(GroundSat.Core.Decoders.AsciiFramer.BadChar) ? "~" : "OK";
     public IBrush CheckBrush { get; } = f.Ok ? Palette.Green : Palette.Red;
     public string Snr { get; } = double.IsFinite(f.SnrDb) ? $"{Math.Round(f.SnrDb):0} dB" : "";
     public string Text { get; } = f.Text;
-    public string Tip { get; } = f.Decoder == GroundSat.Core.Decoders.DecoderCatalog.Sstv
+    public string Tip { get; } = f.Decoder == GroundSat.Core.Decoders.DecoderCatalog.AfskText
+        ? f.Text + "\nTesto senza controllo d'errore, solo la parità: · è un carattere sbagliato\ndB: SNR all'occhio del decisore"
+        : GroundSat.Core.Decoders.DecoderCatalog.IsRaw(f.Decoder)
+        ? f.Text + "\n" + GroundSat.Core.Decoders.Ax25.Hex(f.Bytes.AsSpan(0, Math.Max(0, f.Bytes.Length - 2)))
+          + $"\n{f.Bytes.Length - 2} byte di dati, FCS corretta · {f.Decoder}\ndB: SNR all'occhio del decisore"
+        : f.Decoder == GroundSat.Core.Decoders.DecoderCatalog.Sstv
         ? f.Text + $"\nimmagine PNG, {f.Bytes.Length / 1024} kB · clic: apri l'immagine"
           + "\ndB: SNR video, escursione nero-bianco (800 Hz) sul rumore di frequenza nei sincronismi"
         : (GroundSat.Core.Decoders.FuncubeTlm.Parse(f.Bytes)?.Details() ?? f.Text) + "\n" + GroundSat.Core.Decoders.Ax25.Hex(f.Bytes) + $"\n{f.Bytes.Length} byte{(f.Text.StartsWith('[') ? " di dati" : " con la FCS")} · {f.Decoder}"
           + "\ndB: SNR all'occhio del decisore (con segnale pulito: circa 20 dB in AFSK 1200 e BPSK 1200, 13–15 dB in G3RUH 9600)";
     public GroundSat.Core.Decoders.DecodedFrame Frame { get; } = f;
+}
+
+public enum ApKind { Other, Cq, ToMe, Tx, Digi }
+
+/// <summary>Riga del terminale APRS.</summary>
+public sealed class AprsRow
+{
+    public string Time { get; }
+    public string Tag { get; }
+    public string From { get; }
+    public string To { get; }
+    public string Text { get; }
+    public string Tip { get; }
+    public IBrush Brush { get; }
+    public ApKind Kind { get; }
+    public GroundSat.Core.Decoders.AprsMessage? Message { get; }
+
+    /// <param name="delayS">Per le proprie trame ripetute: secondi dalla fine della trasmissione.</param>
+    public AprsRow(GroundSat.Core.Decoders.DecodedFrame f, GroundSat.Core.Decoders.AprsMessage? m, ApKind kind, double delayS, bool localTime)
+    {
+        var it = System.Globalization.CultureInfo.GetCultureInfo("it-IT");
+        (Kind, Message) = (kind, m);
+        Time = (localTime ? f.Utc.ToLocalTime() : f.Utc).ToString("HH:mm:ss");
+        (Tag, Brush) = kind switch
+        {
+            ApKind.ToMe => ("A ME", Palette.Red),
+            ApKind.Cq => ("CQ", Palette.Green),
+            ApKind.Tx => ("TX", Palette.Amber),
+            ApKind.Digi => (double.IsNaN(delayS) ? "DIGI" : $"DIGI {delayS.ToString("0.0", it)}", Palette.Cyan),
+            _ => ("", Palette.Text),
+        };
+        From = m?.From ?? "";
+        To = m?.To ?? "";
+        Text = m?.Text ?? f.Text;
+        Tip = f.Text + (kind == ApKind.Digi ? "\nLa propria trama ripetuta dal satellite" + (double.IsNaN(delayS) ? "" : $", {delayS.ToString("0.0", it)} s dopo la fine della trasmissione") : "")
+              + (double.IsFinite(f.SnrDb) ? $"\nSNR {Math.Round(f.SnrDb):0} dB" : "") + (m is { Id.Length: > 0 } ? $"\nmessaggio n. {m.Id}" : "");
+    }
 }
 
 /// <summary>

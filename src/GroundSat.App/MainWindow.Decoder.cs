@@ -51,7 +51,7 @@ public partial class MainWindow
     private string? _lastSstvFile;
     private readonly Dictionary<DecodedFrame, string> _sstvFiles = [];
     private (int Id, bool InView)? _decView;
-    private float[]? _simAfsk, _simG3ruh, _simBpsk, _simCw, _simSstv;
+    private float[]? _simAfsk, _simG3ruh, _simBpsk, _simCw, _simSstv, _simText;
     private readonly ObservableCollection<PacketRow> _packets = [];         // il registro a video: solo il decoder in uso
     private readonly List<PacketRow> _allPackets = [];                     // tutti, di tutti i decoder di questa sessione
     private string _logDecoder = "";
@@ -70,6 +70,7 @@ public partial class MainWindow
         live.Tick += (_, _) =>
         {
             FtTxTick();
+            ApTick();
             if (!DecoderBody.IsVisible) return;
             ShowCwSignal();
             ShowCwText();
@@ -93,6 +94,7 @@ public partial class MainWindow
             FtNote($"fondo della cascata {(_set.FtFloorDb > 0 ? "+" : "")}{_set.FtFloorDb} dB");
         };
         InitFtTx();
+        InitAprs();
         InitRecord();
         InitIdentify();
         InitMeasure();
@@ -171,7 +173,7 @@ public partial class MainWindow
     private static (string Name, string Why) AutoDecoder(Transmitter? tx) =>
         tx is null ? ("", "nessun trasmettitore selezionato")
         : tx.Uuid == TerraUuid ? ("", "Con TERRA acceso il decoder si sceglie a mano")
-        : DecoderCatalog.ForMode(tx.Mode, tx.Baud);
+        : DecoderCatalog.ForMode(tx.Mode, tx.Baud, tx.NoradId);
 
     /// <summary>Scelta per il trasmettitore: "" automatico, il nome di un decoder, "ext:N" un programma esterno.</summary>
     private string DecoderTag(Transmitter? tx) =>
@@ -360,6 +362,7 @@ public partial class MainWindow
             DecoderLog.ScrollIntoView(row);
             if (f.Decoder == DecoderCatalog.Ft4) AddFtRow(f);
         }
+        ApHeard(f);
         _decGood++;
         _decLastSnr = f.SnrDb;
         _decLastFrame = f;
@@ -462,6 +465,7 @@ public partial class MainWindow
         foreach (var r in _allPackets.Where(r => r.Frame.Decoder == decoder).TakeLast(1000)) _packets.Add(r);
         if (_packets.Count > 0) DecoderLog.ScrollIntoView(_packets[^1]);
         FillFtRows();
+        FillApRows();
         _decLastFrame = _packets.Count > 0 ? _packets[^1].Frame : null;
         _decLastSnr = _decLastFrame?.SnrDb ?? double.NaN;
         _pkLive = false;
@@ -733,7 +737,7 @@ public partial class MainWindow
     }
 
     private static string PkTitleFor(string decoder) =>
-        decoder == DecoderCatalog.Sstv ? "ULTIMA IMMAGINE" : "ULTIMO PACCHETTO";
+        decoder == DecoderCatalog.Sstv ? "ULTIMA IMMAGINE" : decoder == DecoderCatalog.AfskText ? "ULTIMA RIGA" : "ULTIMO PACCHETTO";
 
     /// <summary>Riquadro senza ancora nulla di ricevuto dal decoder in uso.</summary>
     private void ShowNoPacket(string decoder)
@@ -772,6 +776,19 @@ public partial class MainWindow
             PkLen.Text = double.IsFinite(f.SnrDb) ? $"{f.SnrDb:0} dB" : "—";
             PkInfo.Text = e > 0 ? f.Text[(e + 1)..].Trim() : f.Text;
         }
+        else if (f.Decoder == DecoderCatalog.AfskText)
+        {
+            PkFrom.Text = "testo ASCII";
+            PkTo.Text = "—";
+            PkInfo.Text = f.Text;
+        }
+        else if (DecoderCatalog.IsRaw(f.Decoder))
+        {
+            PkFrom.Text = "trama grezza";
+            PkTo.Text = "—";
+            PkLen.Text = body.Length.ToString(It);
+            PkInfo.Text = f.Text;
+        }
         else if (Ax25.TryParse(body, out var src, out var dst, out var path, out _, out _, out _))
         {
             PkFrom.Text = src;
@@ -802,7 +819,7 @@ public partial class MainWindow
         {
             Directory.CreateDirectory(PacketFolder);
             string sat = _set.SdrTerra ? TerraName : Selected?.Name ?? "";
-            string data = Convert.ToHexString(f.Bytes);
+            string data = Convert.ToHexString(DecoderCatalog.IsRaw(f.Decoder) ? f.Bytes.AsSpan(0, f.Bytes.Length - 2) : f.Bytes);      // KISS: senza FCS
             if (f.Decoder == DecoderCatalog.Sstv)
             {
                 // l'immagine in un file PNG (cartella sstv); nel registro di testo il nome del file
@@ -891,6 +908,8 @@ public partial class MainWindow
         bool gallery = _logDecoder == DecoderCatalog.Sstv && name == DecoderCatalog.Sstv && ext < 0;
         if (gallery && _set.DecoderActive && _decError.Length == 0 && !(_set.DecoderInput == "SDR" && _sdr is null))
             msg = $"In ascolto: SSTV su {(_set.DecoderInput == "SDR" ? "SDR" : _set.DecoderInput)}.\nLe immagini ricevute compaiono qui in miniatura e si salvano in {_set.SstvFolderPath}.";
+        if (name == DecoderCatalog.AfskText && _dec is not null)
+            msg = $"In ascolto: testo ASCII in AFSK 1200 su {(_set.DecoderInput == "SDR" ? "SDR" : _set.DecoderInput)}, come UO-11.\nLe righe compaiono qui e si registrano in {PacketFolder}.";
         if (name == DecoderCatalog.Cw && _dec is not null)
             msg = _set.DecoderInput != "SDR"
                 ? $"In ascolto: CW su {_set.DecoderInput}, nota fra 400 e 1400 Hz.\nIl testo compare qui e si registra in {PacketFolder}."
@@ -909,7 +928,11 @@ public partial class MainWindow
         DecoderEmpty.Text = msg;
         FtPanel.IsVisible = ft4;
         CwPanel.IsVisible = name == DecoderCatalog.Cw && ext < 0;
-        SignalPanel.IsVisible = !ft4 && !CwPanel.IsVisible;
+        bool ap = ext < 0 && ApOn, apLog = ap && _logDecoder == DecoderCatalog.Ax25Afsk1200;
+        ApPanel.IsVisible = ap;
+        ApBox.IsVisible = apLog && _apRows.Count > 0;
+        ApViewButton.IsVisible = name == DecoderCatalog.Ax25Afsk1200 && ext < 0;
+        SignalPanel.IsVisible = !ft4 && !CwPanel.IsVisible && !ap;
         FtBox.IsVisible = ft4 && _ftRows.Count > 0;
         bool wasUpdating = _decUpdating;
         _decUpdating = true;
@@ -918,14 +941,15 @@ public partial class MainWindow
         bool cwLog = _logDecoder == DecoderCatalog.Cw && ext < 0;
         DecoderEmpty.IsVisible = gallery ? _galleryFiles.Count == 0
                                : ft4 ? _ftRows.Count == 0
+                               : apLog ? _apRows.Count == 0
                                : ext >= 0 || (_packets.Count == 0 && !(cwLog && _dec is CwDecoder { Pending.Length: > 0 }));
-        DecoderLog.IsVisible = !(ext >= 0) && !gallery && !cwLog && !ft4;
+        DecoderLog.IsVisible = !(ext >= 0) && !gallery && !cwLog && !ft4 && !apLog;
         CwScroll.IsVisible = cwLog;
         SstvGallery.IsVisible = gallery;
         int bad = _decBadBase + (_dec?.Stats.BadFrames ?? 0);
         int good = _logDecoder.Length > 0 ? _allPackets.Count(r => r.Frame.Decoder == _logDecoder) : _decGood;
         bool img = _logDecoder == DecoderCatalog.Sstv;
-        DecoderCount.Text = $"{good} {(img ? good == 1 ? "immagine" : "immagini" : _logDecoder == DecoderCatalog.Cw ? good == 1 ? "riga" : "righe" : good == 1 ? "pacchetto" : "pacchetti")} · {bad} {(_logDecoder is DecoderCatalog.Sstv or DecoderCatalog.Cw ? bad == 1 ? "scartata" : "scartate" : bad == 1 ? "scartato" : "scartati")}";
+        DecoderCount.Text = $"{good} {(img ? good == 1 ? "immagine" : "immagini" : _logDecoder is DecoderCatalog.Cw or DecoderCatalog.AfskText ? good == 1 ? "riga" : "righe" : good == 1 ? "pacchetto" : "pacchetti")} · {bad} {(_logDecoder is DecoderCatalog.Sstv or DecoderCatalog.Cw ? bad == 1 ? "scartata" : "scartate" : bad == 1 ? "scartato" : "scartati")}";
         if (ft4)
             DecoderCount.Text = $"{good} {(good == 1 ? "messaggio" : "messaggi")}" + (_ftLastCount >= 0 && _dec is not null ? $" · ultimo periodo {_ftLastCount}" : "");
         ToolTip.SetTip(DecoderToggle, $"Acceso: il decoder ascolta e registra i pacchetti (anche con la scheda chiusa)\n{DecoderCount.Text}");
@@ -987,8 +1011,9 @@ public partial class MainWindow
     /// </summary>
     private (float[]? Audio, bool Baseband) SimDecoderAudio()
     {
-        if (_decKey.StartsWith(DecoderCatalog.Ax25Afsk1200 + "|SDR", StringComparison.Ordinal)) return (_simAfsk ??= SimAfskAudio(), false);
-        if (_decKey.StartsWith(DecoderCatalog.Ax25G3ruh9600 + "|SDR", StringComparison.Ordinal)) return (_simG3ruh ??= SimG3ruhAudio(), false);
+        if (_decKey.StartsWith(DecoderCatalog.Ax25Afsk1200 + "|SDR", StringComparison.Ordinal) || _decKey.StartsWith(DecoderCatalog.KissAfsk1200 + "|SDR", StringComparison.Ordinal)) return (_simAfsk ??= SimAfskAudio(), false);
+        if (_decKey.StartsWith(DecoderCatalog.AfskText + "|SDR", StringComparison.Ordinal)) return (_simText ??= SimTextAudio(), false);
+        if (_decKey.StartsWith(DecoderCatalog.Ax25G3ruh9600 + "|SDR", StringComparison.Ordinal) || _decKey.StartsWith(DecoderCatalog.KissG3ruh9600 + "|SDR", StringComparison.Ordinal)) return (_simG3ruh ??= SimG3ruhAudio(), false);
         if (_decKey.StartsWith(DecoderCatalog.Bpsk1200 + "|SDR", StringComparison.Ordinal)) return (_simBpsk ??= SimBpskBaseband(), true);
         if (_decKey.StartsWith(DecoderCatalog.Cw + "|SDR", StringComparison.Ordinal)) return (_simCw ??= SimCwKeying(), true);
         if (_decKey.StartsWith(DecoderCatalog.Sstv + "|SDR", StringComparison.Ordinal)) return (_simSstv ??= SimSstvAudio(), false);
@@ -1040,6 +1065,16 @@ public partial class MainWindow
         var m = SstvModes.ByName("Robot 36")!;
         var y = SstvEncoder.Audio(m, SstvEncoder.TestCard(m.Width, m.Height), 48000, 1, 0, amplitude: 0.6);
         var all = new float[48000 * 45];
+        Array.Copy(y, all, Math.Min(y.Length, all.Length));
+        return all;
+    }
+
+    /// <summary>Per la sorgente simulata: qualche riga di testo ASCII in AFSK, come UO-11, in 15 s ripetuti.</summary>
+    private static float[] SimTextAudio()
+    {
+        var y = AfskTextModulator.Modulate("GROUNDSAT SIM  TESTO ASCII IN AFSK 1200\r\n00519D01413702676503661604046605034\r\n" +
+                                           "SENZA PROTOCOLLO, COME I BOLLETTINI DI UO-11\r\n73 DE GSSIM\r\n", 48000);
+        var all = new float[48000 * 15];
         Array.Copy(y, all, Math.Min(y.Length, all.Length));
         return all;
     }

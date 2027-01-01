@@ -8,7 +8,7 @@
 
 <p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e decodifica dei pacchetti in un'unica finestra</p>
 
-<p class="cop-ver">Versione 0.18.0 · gennaio 2027</p>
+<p class="cop-ver">Versione 0.21.0 · gennaio 2027</p>
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
@@ -962,7 +962,7 @@ satellite già in vista, nei passaggi radenti che oscillano attorno alla soglia,
 La scheda **Decoder** ricava i pacchetti dal segnale del satellite selezionato, senza programmi
 esterni. I decoder integrati sono **AX.25 AFSK 1200** (APRS, packet 1200 bit/s), **AX.25 G3RUH 9600**
 (packet 9600 bit/s in FSK/GMSK, il più usato dai CubeSat) e **BPSK 1200**, che riconosce insieme il
-packet AX.25 in BPSK e la telemetria FUNcube (AO-40 FEC), **CW** per i beacon in telegrafia e
+packet AX.25 in BPSK e la telemetria FUNcube (AO-40 FEC), **AFSK Text** per il testo ASCII senza protocollo (UO-11), **KISS AFSK 1200** e **KISS G3RUH 9600** per i dati grezzi, **CW** per i beacon in telegrafia e
 **SSTV** per le immagini (la ISS, i CubeSat con fotocamera),
 **FT4** per i QSO digitali sui transponder lineari, in ricezione e in trasmissione.
 
@@ -970,7 +970,7 @@ packet AX.25 in BPSK e la telemetria FUNcube (AO-40 FEC), **CW** per i beacon in
 
 | Comando | Funzione |
 |---|---|
-| **Decoder** | *Auto* sceglie il decoder dal modo SatNOGS del trasmettitore selezionato (AFSK, oppure FM a 1200 baud → AFSK 1200; FSK o GMSK a 9600 baud → G3RUH 9600; BPSK a 1200 baud → BPSK 1200; CW → CW; SSTV → SSTV; APRS → AFSK 1200, o G3RUH 9600 se il trasmettitore è a 9600 baud); *Auto · nessuno* se per quel modo non c'è ancora un decoder. Si può scegliere a mano un decoder: la scelta si ricorda per ogni trasmettitore. In fondo all'elenco i programmi esterni, come «Esterno · nome» |
+| **Decoder** | *Auto* sceglie il decoder dal modo SatNOGS del trasmettitore selezionato (AFSK, oppure FM a 1200 baud → AFSK 1200; FSK o GMSK a 9600 baud → G3RUH 9600; BPSK a 1200 baud → BPSK 1200; CW → CW; SSTV → SSTV; APRS → AFSK 1200, o G3RUH 9600 se il trasmettitore è a 9600 baud; per UO-11 AFSK → AFSK Text); *Auto · nessuno* se per quel modo non c'è ancora un decoder. Si può scegliere a mano un decoder: la scelta si ricorda per ogni trasmettitore. In fondo all'elenco i programmi esterni, come «Esterno · nome» |
 | **Ingresso** | **SDR**: il canale del ricevitore SDR, già centrato sul downlink corretto per il Doppler e demodulato in FM (per BPSK e CW il canale complesso, senza demodulazione), indipendente dal modo e dal volume dell'audio; oppure una **scheda audio** (48 kHz), per esempio l'uscita dati della radio, l'audio USB per il BPSK o l'audio CW della radio |
 | **ATTIVO** | accende e spegne il decoder; con un programma esterno diventa **APRI** |
 | contatore | pacchetti ricevuti e scartati; con poco spazio si nasconde e si legge passando su **ATTIVO** |
@@ -1000,9 +1000,11 @@ dopo il LOS torna ai Passaggi; si disattiva in *Impostazioni › App*.
 
 | File | Contenuto |
 |---|---|
-| `AX25.txt` | i pacchetti AX.25 con FCS corretta: AFSK 1200, G3RUH 9600 e BPSK 1200 |
+| `AX25.txt` | i pacchetti AX.25 con FCS corretta: AFSK 1200, G3RUH 9600 e BPSK 1200; anche quelli trasmessi dal terminale APRS |
 | `FUNcube.txt` | la telemetria FUNcube |
 | `CW.txt` | il testo in telegrafia, riga per riga, con la velocità |
+| `AFSK-Text.txt` | il testo ASCII in AFSK, riga per riga |
+| `KISS.txt` | le trame grezze dei decoder KISS; i byte sono senza la FCS |
 | `FT4.txt` | i messaggi FT4, con DT e frequenza |
 | `SSTV.txt` | l'elenco delle immagini ricevute, con il percorso del PNG |
 
@@ -1017,6 +1019,51 @@ space, così la preenfasi o la deenfasi della radio non fanno perdere pacchetti;
 anello di recupero del clock, la decodifica NRZI e il deframer HDLC (bit stuffing, controllo FCS
 CRC-16). Un pacchetto ricevuto da più decisori compare una volta sola. Sensibilità misurata: 48 trame
 su 50 con 8 dB di SNR in 3 kHz, tutte da 10 dB in su; nessuna trama falsa sul solo rumore.
+
+**Terminale APRS.** Con il decoder **AX.25 AFSK 1200** la scheda diventa un terminale per i messaggi via digipeater: la ISS, SONATE-2 e gli
+altri satelliti con APRS a 145,825 MHz. Non c'è un collegamento come nel packet «connected» né una sequenza automatica come nell'FT4: ogni
+trama parte da sola, il satellite la ripete, e chi la sente risponde. Per questo GroundSat trasmette **solo quando si preme un tasto**.
+
+| Comando | Effetto |
+|---|---|
+| **A** | destinatario: un nominativo, o CQ. Un clic su un messaggio dell'elenco lo scrive da solo |
+| **Via** | digipeater del satellite: `DP0SNX` per SONATE-2, `ARISS` per la ISS e come punto di partenza per gli altri. Si ricorda per ogni satellite |
+| **TESTO** | spento: messaggi in formato APRS, che i programmi APRS riconoscono. Acceso: testo semplice |
+| riga del messaggio e **INVIA** (o Invio) | testo libero, al più 67 caratteri, senza accenti |
+| sei tasti, o **F1–F6** | messaggi pronti: di serie CQ con il locatore, rapporto, R e rapporto, R73, 73, richiesta di ripetere |
+| **POSIZIONE** | trasmette la posizione del QTH, che compare sulle mappe APRS |
+| **LOG QSO** | scrive in `groundsat_aprs.adi` il QSO con la stazione in **A**: modo PKT, rapporti 599, locatore letto nei suoi messaggi |
+| **TASTI…** | cambia nome e testo dei sei messaggi; `<LOC>` è il proprio locatore, `<MIO>` il proprio nominativo, `<A>` il destinatario |
+| **HALT TX** | ferma subito |
+| **Livello TX** | audio verso la radio: se è troppo alto il segnale distorce e il satellite non lo ripete |
+| **SOLO QSO** | nell'elenco restano i CQ, i messaggi per sé e i propri |
+| **SEGNALE** | torna al diagramma a occhio; **TERMINALE** riapre il terminale |
+
+Nell'elenco, **A ME** in rosso è un messaggio per il proprio nominativo, **CQ** in verde una chiamata, **TX** in ambra quello che si è trasmesso,
+**DIGI** in azzurro la propria trama riascoltata dal satellite, con i secondi dalla fine della trasmissione: è la conferma che è passata. Senza
+DIGI, di solito, non l'ha sentita nessuno: si ripete a mano, senza insistere, perché il canale è di tutti. Prima di trasmettere GroundSat aspetta
+che il canale sia libero, al più 3 secondi.
+
+Un QSO tipico: `CQ JN45` · l'altro risponde `JN72 599` · `R JN45 599` · `R73` · `73 TU`.
+
+PTT e uscita audio si scelgono in *Impostazioni › Radio*, gli stessi dell'FT4; la radio va in FM. A 145,825 MHz salita e discesa sono sulla
+stessa frequenza, e una radio in **modo satellite** (TS-2000, IC-9700, Hamlib Main/Sub) non può tenerle insieme: in quel caso GroundSat non
+trasmette finché CAT è acceso. Si spegne CAT, si mette la radio a mano su 145,825 MHz in FM e si usa RTS, DTR o VOX. In VHF il Doppler è al più
+di 3,5 kHz. Con la sorgente **SIM** tutto è simulato: il satellite ripete e PA9XYZ risponde, senza PTT né audio.
+
+**I decoder KISS.** Usano gli stessi modem dell'AX.25 (AFSK 1200 e G3RUH 9600) e le stesse trame HDLC con la FCS, ma non guardano che cosa
+c'è dentro: come un TNC in modo KISS, danno i dati come sono arrivati. Servono per i satelliti che usano il modem del packet con un formato
+proprio. Una trama quasi tutta stampabile si legge come testo; le altre come byte in esadecimale e, dopo una barra, gli stessi byte come
+caratteri (un punto per quelli non stampabili). Si ricevono trame da 4 a 2048 byte, contro i 338 dei decoder AX.25. Anche i pacchetti AX.25
+compaiono, con gli indirizzi non decodificati. Si scelgono a mano: *Auto* non li usa mai. Un satellite che non usa le trame HDLC resta fuori.
+
+**Come funziona il decoder AFSK Text.** È il modo dei primi satelliti dell'Università del Surrey, UO-9 e UO-11: caratteri ASCII uno dopo
+l'altro a 1200 bit/s, senza pacchetti né nominativi. Ogni carattere ha un bit di start, 7 bit di dati, la parità pari e due bit di stop (uno
+solo va bene lo stesso); i toni sono 1200 e 2400 Hz, ma vanno bene anche quelli del packet (1200 e 2200 Hz). Due correlatori lunghi un bit misurano i toni; quale dei due sia l'«1» il decoder lo
+trova da solo, provando entrambi i versi. Il testo comincia dopo sei caratteri validi di fila, così sul rumore e sul packet non esce nulla.
+Ogni riga ricevuta è una riga del registro. Non c'è un controllo d'errore come la FCS, solo la parità: un carattere sbagliato compare come `·`
+e la riga è segnata **~** invece di **OK**; due errori nello stesso carattere passano inosservati. Sensibilità misurata su segnali simulati, non
+ancora su UO-11: tutte le righe giuste da 10 dB di SNR in 3 kHz, il 96 % a 8 dB, metà a 6 dB. I blocchi di dati binari non si decodificano.
 
 **Come funziona il decoder AX.25 G3RUH 9600.** Il G3RUH è una FSK diretta: la banda base filtrata
 modula in frequenza la portante (deviazione circa ±3 kHz), con i dati in NRZI e mescolati dallo
@@ -1089,7 +1136,7 @@ sempre tutta la banda). Dall'SDR mettere il modo **USB** e il cursore sulla freq
 il cursore; in **LSB** quello sotto. L'**orologio del PC** deve essere giusto entro mezzo secondo: se tutte le stazioni
 hanno lo stesso DT, è l'orologio a essere sbagliato.
 
-**Trasmettere in FT4.** Prima, in *Impostazioni › Radio › Trasmissione FT4*, si scelgono il PTT e l'uscita audio verso la
+**Trasmettere in FT4.** Prima, in *Impostazioni › Radio › Trasmissione FT4 e APRS*, si scelgono il PTT e l'uscita audio verso la
 radio (di solito il suo codec USB); servono anche il nominativo e il QTH. I comandi stanno sotto la cascata:
 
 | Comando | Funzione |
@@ -1331,8 +1378,8 @@ convenire toglierne. Essere nell'elenco non garantisce che un satellite trasmett
 | Manopola | la manopola dell'RX sceglie il punto del transponder |
 | Modi | imposta USB/LSB/FM/CW al cambio di trasmettitore |
 | Passo TX IC-7000 | passo più largo per il VFO B dell'IC-7000 |
-| PTT (trasmissione FT4) | CAT, RTS o DTR di una porta seriale, oppure VOX (§14) |
-| Audio verso la radio | uscita audio per l'FT4; con «Nessuna» non si trasmette. Se la scheda scelta manca GroundSat non ne usa un'altra |
+| PTT (trasmissione FT4 e APRS) | CAT, RTS o DTR di una porta seriale, oppure VOX (§14) |
+| Audio verso la radio | uscita audio per FT4 e APRS; con «Nessuna» non si trasmette. Se la scheda scelta manca GroundSat non ne usa un'altra |
 
 La scheda scorre: le ultime righe e il testo d'aiuto si vedono con la rotella.
 
@@ -1374,6 +1421,7 @@ Versione, autore, licenza e crediti dei dati e delle librerie usate.
 | `%APPDATA%\GroundSat\tle.txt`, `transmitters.json` | copie locali di TLE e trasmettitori SatNOGS, usate anche senza rete |
 | `Documenti\GroundSat Decodifiche\*.txt` | testo decodificato, un file per tipo di decoder (§14); la cartella si cambia con `DecodeFolder` in `settings.json`, a programma chiuso |
 | `%APPDATA%\GroundSat\groundsat_ft4.adi` | log ADIF dei QSO in FT4, da importare nel proprio programma di log. Satellite e frequenze ci sono solo se il satellite scelto era in vista |
+| `%APPDATA%\GroundSat\groundsat_aprs.adi` | log ADIF dei QSO fatti con il terminale APRS |
 | `Immagini\GroundSat Passaggi\*_auto.png`, `*_auto.json`, `*_auto_audio.wav` | passaggi dell'ascolto automatico (§13); la cartella si cambia con `AutoFolder` in `settings.json`, a programma chiuso |
 | `Documenti\GroundSat Registrazioni\*.wav`, `*.json` | registrazioni del canale SDR (§13); la cartella si cambia con `RecordFolder` in `settings.json`, a programma chiuso |
 | `%APPDATA%\GroundSat\save-error.txt` | compare solo se le impostazioni non si sono potute salvare |

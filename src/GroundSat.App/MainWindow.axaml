@@ -443,6 +443,30 @@
                     </ListBox.ItemTemplate>
                   </ListBox>
                 </Grid>
+                <!-- terminale APRS: chi, a chi, che cosa -->
+                <Grid x:Name="ApBox" IsVisible="False" RowDefinitions="20,*">
+                  <Grid Margin="8,0" ColumnDefinitions="60,58,72,72,*">
+                    <TextBlock Classes="label small" Text="Ora" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1" Classes="label small" Text="Tipo" VerticalAlignment="Center" Background="Transparent"
+                               ToolTip.Tip="A ME: per il proprio nominativo. TX: trasmesso. DIGI: la propria trama ripetuta dal satellite, con i secondi trascorsi dalla fine della trasmissione" />
+                    <TextBlock Grid.Column="2" Classes="label small" Text="Da" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="3" Classes="label small" Text="A" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="4" Classes="label small" Text="Messaggio" VerticalAlignment="Center" />
+                  </Grid>
+                  <ListBox x:Name="ApLog" Grid.Row="1" Classes="log" SelectionChanged="OnApRow">
+                    <ListBox.ItemTemplate>
+                      <DataTemplate x:DataType="app:AprsRow">
+                        <Grid ColumnDefinitions="60,58,72,72,*" Background="Transparent" ToolTip.Tip="{Binding Tip}">
+                          <TextBlock Classes="mono" Text="{Binding Time}" Foreground="{StaticResource GsDim}" />
+                          <TextBlock Grid.Column="1" Classes="mono" Text="{Binding Tag}" Foreground="{Binding Brush}" />
+                          <TextBlock Grid.Column="2" Classes="mono" Text="{Binding From}" Foreground="{Binding Brush}" TextTrimming="CharacterEllipsis" />
+                          <TextBlock Grid.Column="3" Classes="mono" Text="{Binding To}" TextTrimming="CharacterEllipsis" />
+                          <TextBlock Grid.Column="4" Classes="mono" Text="{Binding Text}" Foreground="{Binding Brush}" TextTrimming="CharacterEllipsis" />
+                        </Grid>
+                      </DataTemplate>
+                    </ListBox.ItemTemplate>
+                  </ListBox>
+                </Grid>
                 <ListBox x:Name="DecoderLog" Classes="log">
                   <ListBox.ItemTemplate>
                     <DataTemplate x:DataType="app:PacketRow">
@@ -537,8 +561,67 @@
                   </StackPanel>
                 </StackPanel>
               </Grid>
+              <!-- APRS via digipeater: messaggi pronti, testo libero -->
+              <Grid x:Name="ApPanel" IsVisible="False" RowDefinitions="22,6,26,6,26,8,Auto,8,Auto,8,Auto,*">
+                <Grid ColumnDefinitions="Auto,10,*,8,Auto">
+                  <TextBlock x:Name="ApTitle" Classes="title" Text="TERMINALE APRS" VerticalAlignment="Center" />
+                  <TextBlock x:Name="ApState" Grid.Column="2" FontSize="11" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Background="Transparent" />
+                  <Button Grid.Column="4" Classes="pill small" Content="SEGNALE" Click="OnApView"
+                          ToolTip.Tip="Torna al diagramma a occhio e all'ultimo pacchetto" />
+                </Grid>
+                <Grid Grid.Row="2" ColumnDefinitions="18,96,14,26,*,8,Auto">
+                  <TextBlock Classes="label" Text="A" VerticalAlignment="Center" />
+                  <TextBox x:Name="ApTo" Grid.Column="1" Height="26" MinHeight="26" Padding="8,3" FontSize="12" MaxLength="9" Text="CQ"
+                           ToolTip.Tip="Destinatario: un nominativo, o CQ. Un clic su un messaggio ricevuto lo scrive da solo" />
+                  <TextBlock Grid.Column="3" Classes="label" Text="Via" VerticalAlignment="Center" />
+                  <TextBox x:Name="ApVia" Grid.Column="4" Height="26" MinHeight="26" Padding="8,3" FontSize="12" MaxLength="40" LostFocus="OnApVia"
+                           ToolTip.Tip="Digipeater del satellite: ARISS per la ISS, DP0SNX per SONATE-2. Si ricorda per ogni satellite; vuoto: nessuna ripetizione" />
+                  <ToggleButton x:Name="ApPlain" Grid.Column="6" Classes="pill small" Content="TESTO" IsCheckedChanged="OnApPlain" VerticalAlignment="Center"
+                                ToolTip.Tip="Spento: messaggi in formato APRS. Acceso: testo semplice, con il destinatario nell'indirizzo AX.25" />
+                </Grid>
+                <Grid Grid.Row="4" ColumnDefinitions="*,8,Auto">
+                  <TextBox x:Name="ApText" Height="26" MinHeight="26" Padding="8,3" FontSize="12" MaxLength="67" KeyDown="OnApTextKey"
+                           ToolTip.Tip="Messaggio libero, al più 67 caratteri. Invio lo trasmette" />
+                  <Button Grid.Column="2" Classes="pill small" Content="INVIA" Click="OnApSend" VerticalAlignment="Center" />
+                </Grid>
+                <UniformGrid x:Name="ApMacroGrid" Grid.Row="6" Columns="3" ColumnSpacing="8" RowSpacing="6" />
+                <UniformGrid Grid.Row="8" Rows="1" ColumnSpacing="8">
+                  <Button Classes="pill small" Content="POSIZIONE" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="4,0" Click="OnApPosition"
+                          ToolTip.Tip="Trasmette la posizione del QTH: compare sulle mappe APRS" />
+                  <Button Classes="pill small" Content="LOG QSO" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="4,0" Click="OnApLogQso"
+                          ToolTip.Tip="Scrive nel file ADIF il QSO con la stazione in «A»: rapporti 599, locatore letto nei suoi messaggi" />
+                  <Button x:Name="ApMacroButton" Classes="pill small" Content="TASTI…" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="4,0"
+                          ToolTip.Tip="Cambia i sei messaggi pronti">
+                    <Button.Flyout>
+                      <Flyout Placement="TopEdgeAlignedRight" FlyoutPresenterClasses="bands" Opened="OnApMacrosOpened" Closed="OnApMacrosClosed">
+                        <StackPanel Width="340" Spacing="8">
+                          <TextBlock Classes="title" Text="MESSAGGI PRONTI (F1–F6)" />
+                          <StackPanel x:Name="ApMacroRows" Spacing="6" />
+                          <TextBlock Classes="label" TextWrapping="Wrap"
+                                     Text="&lt;LOC&gt; il proprio locatore, &lt;MIO&gt; il proprio nominativo, &lt;A&gt; il destinatario. Un testo che comincia con CQ va a tutti." />
+                          <Grid ColumnDefinitions="*,8,*">
+                            <Button Classes="pill small" Content="PREDEFINITI" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="OnApMacrosReset" />
+                            <Button Grid.Column="2" Classes="pill small" Content="CHIUDI" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="OnApMacrosDone" />
+                          </Grid>
+                        </StackPanel>
+                      </Flyout>
+                    </Button.Flyout>
+                  </Button>
+                  <Button Classes="pill small stop" Content="HALT TX" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="4,0" Click="OnApHalt"
+                          ToolTip.Tip="Ferma subito la trasmissione" />
+                </UniformGrid>
+                <Grid Grid.Row="10" ColumnDefinitions="Auto,8,*,12,Auto">
+                  <TextBlock Classes="label small" Text="Livello TX" VerticalAlignment="Center" />
+                  <Slider x:Name="ApLevel" Grid.Column="2" Minimum="-40" Maximum="0" Height="16" VerticalAlignment="Center"
+                          Theme="{StaticResource GsSlider}" ValueChanged="OnApLevel" />
+                  <ToggleButton x:Name="ApMineOnly" Grid.Column="4" Classes="pill small" Content="SOLO QSO" IsCheckedChanged="OnApMineOnly"
+                                ToolTip.Tip="Nell'elenco solo i CQ, i messaggi per me e i miei" />
+                </Grid>
+              </Grid>
               <Grid x:Name="SignalPanel" RowDefinitions="Auto,6,92,10,1,8,Auto,6,*">
                 <TextBlock Classes="title" Text="SEGNALE" />
+                <Button x:Name="ApViewButton" Classes="pill small" Content="TERMINALE" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-3,0,-3" IsVisible="False"
+                        Click="OnApView" ToolTip.Tip="Terminale APRS: messaggi via satellite" />
                 <Grid Grid.Row="2" ColumnDefinitions="*,12,124">
                   <c:EyeView x:Name="Eye" ToolTip.Tip="Diagramma a occhio: l'uscita del decisore sovrapposta bit per bit; al centro l'istante di lettura. Occhio aperto = bit leggibili" />
                   <StackPanel Grid.Column="2" Spacing="1" VerticalAlignment="Center">

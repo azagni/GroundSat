@@ -262,7 +262,7 @@
         </Border>
         <Border Classes="panel">
           <StackPanel Spacing="4">
-            <TextBlock Classes="title" Text="TRASMISSIONE FT4" Margin="0,0,0,6" />
+            <TextBlock Classes="title" Text="TRASMISSIONE FT4 E APRS" Margin="0,0,0,6" />
             <Grid ColumnDefinitions="170,*" RowDefinitions="36,36">
               <TextBlock Classes="label" Text="PTT" />
               <DockPanel Grid.Column="1">

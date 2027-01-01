@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.21.0 — 1/1/2027
+
+- **Terminale APRS** con il decoder AX.25 AFSK 1200: sei messaggi pronti (F1–F6, modificabili), testo libero, posizione, log ADIF. Riconosce i
+  messaggi per il proprio nominativo, i CQ e la propria trama ripetuta dal satellite. PTT e uscita audio sono quelli dell'FT4.
+
+## 0.20.0 — 1/1/2027
+
+- Decoder **KISS AFSK 1200** e **KISS G3RUH 9600**: gli stessi modem dell'AX.25, ma mostrano i dati di ogni trama HDLC come arrivano, senza
+  cercarvi nominativi e protocollo. Trame da 4 a 2048 byte; i dati vanno in `KISS.txt`.
+
+## 0.19.0 — 1/1/2027
+
+- Decoder **AFSK Text**: testo ASCII in AFSK 1200 senza protocollo (toni 1200 e 2400 Hz, 7 bit con parità pari), come i messaggi di UO-11.
+  Per UO-11 lo sceglie da solo *Auto*; il testo va in `AFSK-Text.txt`.
+
 ## 0.18.0 — 1/1/2027
 
 - Decoder: il testo decodificato va in `Documenti\GroundSat Decodifiche`, un file per tipo: `AX25.txt`, `FUNcube.txt`, `CW.txt`, `SSTV.txt`,

@@ -170,6 +170,13 @@ public sealed class AppSettings
     public bool DecoderActive { get; set; }
     /// <summary>Ingresso: "SDR" o il nome di un ingresso audio WinMM.</summary>
     public string DecoderInput { get; set; } = "SDR";
+    // terminale APRS (PTT e uscita audio sono quelli dell'FT4)
+    public bool ApTerminal { get; set; } = true;
+    public bool ApPlainText { get; set; }
+    public double ApTxLevelDb { get; set; } = -12;
+    /// <summary>Digipeater per satellite (NORAD, o "terra"); assente = predefinito.</summary>
+    public Dictionary<string, string> ApVia { get; set; } = [];
+    public List<ApMacro> ApMacros { get; set; } = ApMacro.Defaults();
     /// <summary>Decoder scelto a mano per trasmettitore (uuid → nome, o "ext:N" per un programma esterno); assente = automatico.</summary>
     public Dictionary<string, string> DecoderByTx { get; set; } = [];
     /// <summary>All'AOS, con il decoder acceso, passa alla scheda Decoder e dopo il LOS torna ai Passaggi.</summary>
@@ -328,4 +335,17 @@ public sealed class AppButton
     }
 
     private static string Quote(string? path) => path is null ? "" : path.Contains(' ') ? $"\"{path}\"" : path;
+}
+
+/// <summary>Messaggio pronto del terminale APRS: &lt;LOC&gt; il proprio locatore, &lt;MIO&gt; il proprio nominativo, &lt;A&gt; il destinatario.</summary>
+public sealed class ApMacro
+{
+    public string Label { get; set; } = "";
+    public string Text { get; set; } = "";
+
+    public static List<ApMacro> Defaults() =>
+    [
+        new() { Label = "CQ", Text = "CQ <LOC>" }, new() { Label = "RAPPORTO", Text = "<LOC> 599" }, new() { Label = "R RAPPORTO", Text = "R <LOC> 599" },
+        new() { Label = "R73", Text = "R73" }, new() { Label = "73", Text = "73 TU" }, new() { Label = "RIPETI", Text = "AGN PSE" },
+    ];
 }

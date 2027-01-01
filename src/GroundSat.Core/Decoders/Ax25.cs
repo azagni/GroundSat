@@ -184,6 +184,24 @@ public static class Ax25
         return true;
     }
 
+    /// <summary>
+    /// Trama grezza (modo KISS), senza la FCS e senza interpretarla: testo se è quasi tutta stampabile, altrimenti i byte in
+    /// esadecimale e, dopo una barra, gli stessi come caratteri.
+    /// </summary>
+    public static string RawText(ReadOnlySpan<byte> frame)
+    {
+        var body = frame.Length >= 2 ? frame[..^2] : frame;
+        var sb = new StringBuilder();
+        if (MostlyText(body))
+        {
+            AppendInfo(sb, body);
+            return sb.ToString();
+        }
+        sb.Append(Hex(body)).Append(" │ ");
+        foreach (byte b in body) sb.Append(b is >= 0x20 and < 0x7F ? (char)b : '.');
+        return sb.ToString();
+    }
+
     private static void AppendInfo(StringBuilder sb, ReadOnlySpan<byte> info)
     {
         foreach (byte b in info)
@@ -244,6 +262,7 @@ public static class Ax25
 public sealed class HdlcDeframer
 {
     private readonly List<byte> _bytes = new(Ax25.MaxFrame + 8);
+    private readonly int _min, _max;
     private int _ones;
     private int _cur, _nbits;
     private bool _inFrame;
@@ -252,6 +271,9 @@ public sealed class HdlcDeframer
 
     /// <summary>Trama completa (con la FCS), già verificata o no: <c>ok</c> dice se la FCS torna.</summary>
     public event Action<byte[], bool>? Frame;
+
+    /// <param name="raw">Trame di qualunque contenuto: da 4 a 2048 byte di dati, oltre alla FCS.</param>
+    public HdlcDeframer(bool raw = false) => (_min, _max) = raw ? (6, 2050) : (Ax25.MinFrame, Ax25.MaxFrame);
 
     public void Bit(int bit)
     {
@@ -296,7 +318,7 @@ public sealed class HdlcDeframer
         _cur |= b << _nbits;                       // LSB per primo
         if (++_nbits == 8)
         {
-            if (_bytes.Count >= Ax25.MaxFrame) { Abort(); return; }
+            if (_bytes.Count >= _max) { Abort(); return; }
             _bytes.Add((byte)_cur);
             _cur = 0;
             _nbits = 0;
@@ -308,7 +330,7 @@ public sealed class HdlcDeframer
         // lo 0 iniziale del flag è già stato scritto come dato: si toglie l'ultimo bit
         if (!_inFrame) return;
         int bits = _bytes.Count * 8 + _nbits - 1;
-        if (bits < Ax25.MinFrame * 8 || bits % 8 != 0) return;
+        if (bits < _min * 8 || bits % 8 != 0) return;
         var frame = _bytes.Take(bits / 8).ToArray();
         Frame?.Invoke(frame, Ax25.CheckFcs(frame));
     }
