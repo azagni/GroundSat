@@ -8,7 +8,7 @@
 
 <p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e decodifica dei pacchetti in un'unica finestra</p>
 
-<p class="cop-ver">Versione 0.17.1 · gennaio 2027</p>
+<p class="cop-ver">Versione 0.18.0 · gennaio 2027</p>
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
@@ -973,7 +973,8 @@ packet AX.25 in BPSK e la telemetria FUNcube (AO-40 FEC), **CW** per i beacon in
 | **Decoder** | *Auto* sceglie il decoder dal modo SatNOGS del trasmettitore selezionato (AFSK, oppure FM a 1200 baud → AFSK 1200; FSK o GMSK a 9600 baud → G3RUH 9600; BPSK a 1200 baud → BPSK 1200; CW → CW; SSTV → SSTV; APRS → AFSK 1200, o G3RUH 9600 se il trasmettitore è a 9600 baud); *Auto · nessuno* se per quel modo non c'è ancora un decoder. Si può scegliere a mano un decoder: la scelta si ricorda per ogni trasmettitore. In fondo all'elenco i programmi esterni, come «Esterno · nome» |
 | **Ingresso** | **SDR**: il canale del ricevitore SDR, già centrato sul downlink corretto per il Doppler e demodulato in FM (per BPSK e CW il canale complesso, senza demodulazione), indipendente dal modo e dal volume dell'audio; oppure una **scheda audio** (48 kHz), per esempio l'uscita dati della radio, l'audio USB per il BPSK o l'audio CW della radio |
 | **ATTIVO** | accende e spegne il decoder; con un programma esterno diventa **APRI** |
-| contatore | pacchetti ricevuti e scartati; doppio clic apre la cartella dei pacchetti salvati |
+| contatore | pacchetti ricevuti e scartati; con poco spazio si nasconde e si legge passando su **ATTIVO** |
+| **CARTELLA** | apre la cartella del testo decodificato; con poco spazio si chiama **FILE** |
 
 **Registro.** Ogni pacchetto è una riga: ora (locale o UTC come i passaggi), **OK** (controllo FCS corretto: le trame
 con FCS errata non compaiono, sono solo contate fra le scartate), SNR in dB, testo in formato TNC2 (`SORGENTE>DESTINAZIONE,VIA:informazioni`).
@@ -995,9 +996,19 @@ l'**ultimo pacchetto**: sorgente, destinazione e percorso, ora, lunghezza e test
 **Passaggio automatico.** All'AOS del satellite seguito la finestra passa da sola alla scheda Decoder,
 dopo il LOS torna ai Passaggi; si disattiva in *Impostazioni › App*.
 
-**Pacchetti salvati.** Ogni pacchetto con FCS corretta si aggiunge a
-`%APPDATA%\GroundSat\pacchetti\AAAA-MM-GG.txt` (una riga per pacchetto, campi separati da
-tabulazioni: ora UTC, satellite, decoder, SNR, testo, byte in esadecimale).
+**Testo salvato.** Tutto quello che si decodifica si aggiunge ai file di `Documenti\GroundSat Decodifiche` (**CARTELLA**), uno per tipo:
+
+| File | Contenuto |
+|---|---|
+| `AX25.txt` | i pacchetti AX.25 con FCS corretta: AFSK 1200, G3RUH 9600 e BPSK 1200 |
+| `FUNcube.txt` | la telemetria FUNcube |
+| `CW.txt` | il testo in telegrafia, riga per riga, con la velocità |
+| `FT4.txt` | i messaggi FT4, con DT e frequenza |
+| `SSTV.txt` | l'elenco delle immagini ricevute, con il percorso del PNG |
+
+Una riga per trama, con campi separati da tabulazioni: ora UTC, satellite, decoder, SNR, testo, byte in esadecimale. Si aprono con il Blocco
+note o con Excel; finché Excel tiene aperto un file le righe nuove aspettano, e si scrivono quando lo si chiude. Un file cancellato o spostato ricomincia da capo alla prossima trama. Fino alla 0.17.1 c'era un file al giorno per tutti i
+decoder in `%APPDATA%\GroundSat\pacchetti`: al primo avvio si copia nei file nuovi, e i vecchi restano.
 
 **Come funziona il decoder AX.25 AFSK 1200.** Il segnale passa in un filtro passa-banda attorno a
 1700 Hz, poi in due correlatori lunghi un bit per i toni mark (1200 Hz) e space (2200 Hz), ciascuno
@@ -1361,7 +1372,7 @@ Versione, autore, licenza e crediti dei dati e delle librerie usate.
 | `%APPDATA%\GroundSat\settings.json` | tutte le impostazioni, compresa la vista della mappa e le scelte per trasmettitore |
 | `%APPDATA%\GroundSat\transmitters-user.json` | trasmettitori dell'utente: aggiunte e correzioni al database SatNOGS, nello stesso formato; si apre con *Impostazioni › Satelliti › Trasmettitori* e si rilegge con *Aggiorna TLE* o al riavvio |
 | `%APPDATA%\GroundSat\tle.txt`, `transmitters.json` | copie locali di TLE e trasmettitori SatNOGS, usate anche senza rete |
-| `%APPDATA%\GroundSat\pacchetti\AAAA-MM-GG.txt` | pacchetti ricevuti dai decoder, un file al giorno (§14) |
+| `Documenti\GroundSat Decodifiche\*.txt` | testo decodificato, un file per tipo di decoder (§14); la cartella si cambia con `DecodeFolder` in `settings.json`, a programma chiuso |
 | `%APPDATA%\GroundSat\groundsat_ft4.adi` | log ADIF dei QSO in FT4, da importare nel proprio programma di log. Satellite e frequenze ci sono solo se il satellite scelto era in vista |
 | `Immagini\GroundSat Passaggi\*_auto.png`, `*_auto.json`, `*_auto_audio.wav` | passaggi dell'ascolto automatico (§13); la cartella si cambia con `AutoFolder` in `settings.json`, a programma chiuso |
 | `Documenti\GroundSat Registrazioni\*.wav`, `*.json` | registrazioni del canale SDR (§13); la cartella si cambia con `RecordFolder` in `settings.json`, a programma chiuso |

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.18.0 — 1/1/2027
+
+- Decoder: il testo decodificato va in `Documenti\GroundSat Decodifiche`, un file per tipo: `AX25.txt`, `FUNcube.txt`, `CW.txt`, `SSTV.txt`,
+  `FT4.txt`. Il registro precedente, un file al giorno per tutti, si copia da solo nei file nuovi; i vecchi restano dove sono.
+- Tasto **CARTELLA** nella scheda Decoder (**FILE** se lo spazio è poco).
+
 ## 0.17.1 — 1/1/2027
 
 - Mappa: con il tasto **◯** spento si vedono i footprint del selezionato e di tutti i satelliti in vista, non più del solo selezionato.

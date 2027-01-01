@@ -186,6 +186,10 @@ public sealed class AppSettings
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "GroundSat SSTV");
     /// <summary>SSTV: correzione automatica dell'inclinazione.</summary>
     public bool SstvSlant { get; set; } = true;
+    /// <summary>Testo decodificato, un file per tipo di decoder: cartella ("" = Documenti\GroundSat Decodifiche).</summary>
+    public string DecodeFolder { get; set; } = "";
+    public string DecodeFolderPath => DecodeFolder.Trim().Length > 0 ? DecodeFolder.Trim()
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "GroundSat Decodifiche");
     /// <summary>Registrazioni del canale SDR: cartella ("" = Documenti\GroundSat Registrazioni).</summary>
     public string RecordFolder { get; set; } = "";
     public string RecordFolderPath => RecordFolder.Trim().Length > 0 ? RecordFolder.Trim()
