@@ -204,6 +204,7 @@ public partial class SettingsWindow : Window
     private void OnRecommendedRemove(object? sender, RoutedEventArgs e)
     {
         foreach (var r in Recommended().Where(r => r.IsFavorite && _recAdded.Contains(r.Sat.NoradId))) r.IsFavorite = false;
+        _favorites.ExceptWith(_recAdded);                    // anche quelli che nel catalogo ancora non ci sono
         _recAdded.Clear();
         UpdateTitle();
     }

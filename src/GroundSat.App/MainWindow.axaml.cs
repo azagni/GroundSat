@@ -103,6 +103,7 @@ public partial class MainWindow : Window
 
         _catalog.LoadCache();
         AddTestSatellite();
+        AddRecommended();
         // primo avvio senza copia propria: se c'è SkyRoof, la sua copia dello stesso database
         _tx.Builtin.Add(TestSatellite.AprsTransmitter());
         _tx.Load(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
@@ -146,6 +147,16 @@ public partial class MainWindow : Window
             _set.TestSatelliteOffered = true;
             if (!_set.Favorites.Contains(TestSatellite.NoradId)) _set.Favorites.Add(TestSatellite.NoradId);
         }
+    }
+
+    /// <summary>La prima volta i satelliti consigliati entrano fra i preferiti, in coda a quelli dell'operatore.</summary>
+    private void AddRecommended()
+    {
+        if (_set.RecommendedOffered) return;
+        _set.RecommendedOffered = true;
+        var added = RecommendedSatellites.All.Keys.Except(_set.Favorites).ToList();
+        _set.Favorites.AddRange(added);
+        _set.RecommendedAdded = _set.RecommendedAdded.Union(added).ToList();
     }
 
     private string QthLabel() =>

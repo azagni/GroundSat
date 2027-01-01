@@ -33,6 +33,8 @@ public sealed class AppSettings
     public int SelectedId { get; set; } = 25544;
     /// <summary>Il satellite di prova APRS 144.800 è già stato messo fra i preferiti (una volta sola: poi decide l'utente).</summary>
     public bool TestSatelliteOffered { get; set; }
+    /// <summary>I consigliati sono già entrati fra i preferiti, una volta sola: quelli tolti non tornano.</summary>
+    public bool RecommendedOffered { get; set; }
     /// <summary>Trasmettitore scelto (uuid SatNOGS) per ogni satellite, numero NORAD → uuid.</summary>
     public Dictionary<int, string> SelectedTransmitter { get; set; } = [];
     /// <summary>Strategia Doppler scelta dall'operatore (Full, RxFixed, TxFixed, Iso).</summary>

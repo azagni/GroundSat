@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.15.1 — 1/1/2027
+
+- I satelliti consigliati entrano da soli fra i **preferiti** al primo avvio di questa versione, una volta sola e in coda ai propri. Quelli
+  che si tolgono non tornano; in *Impostazioni › Satelliti › Consigliati* **Togli gli aggiunti** li toglie tutti.
+
 ## 0.15.0 — 1/1/2027
 
 - Impostazioni › Satelliti: **Consigliati**, 64 satelliti che vale la pena seguire, dall'elenco di OscarWatch di Peter Goodhall MM9SQL. Si
