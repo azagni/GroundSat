@@ -9,9 +9,13 @@ namespace GroundSat.Core.Log;
 
 /// <summary>Un QSO per il file ADIF.</summary>
 public sealed record QsoRecord(string Call, string Grid, string RstSent, string RstRcvd, DateTime StartUtc, DateTime EndUtc,
-                               string MyCall, string MyGrid, double TxHz = 0, double RxHz = 0, string SatName = "");
+                               string MyCall, string MyGrid, double TxHz = 0, double RxHz = 0, string SatName = "")
+{
+    public string Mode { get; init; } = "MFSK";
+    public string Submode { get; init; } = "FT4";
+}
 
-/// <summary>Scrittura di QSO FT4 in ADIF 3 (MODE MFSK, SUBMODE FT4).</summary>
+/// <summary>Scrittura dei QSO in ADIF 3: FT4 (MODE MFSK, SUBMODE FT4) e packet (MODE PKT).</summary>
 public static class Adif
 {
     private static readonly (string Name, double Lo, double Hi)[] Bands =
@@ -40,7 +44,7 @@ public static class Adif
         void F(string tag, string v) { if (v.Length > 0) s.Append('<').Append(tag).Append(':').Append(v.Length).Append('>').Append(v).Append(' '); }
         string D(DateTime t, string f) => t.ToString(f, CultureInfo.InvariantCulture);
         string M(double hz) => hz > 0 ? (hz / 1e6).ToString("0.000000", CultureInfo.InvariantCulture) : "";
-        F("CALL", q.Call); F("GRIDSQUARE", q.Grid); F("MODE", "MFSK"); F("SUBMODE", "FT4");
+        F("CALL", q.Call); F("GRIDSQUARE", q.Grid); F("MODE", q.Mode); F("SUBMODE", q.Submode);
         F("RST_SENT", q.RstSent); F("RST_RCVD", q.RstRcvd);
         F("QSO_DATE", D(q.StartUtc, "yyyyMMdd")); F("TIME_ON", D(q.StartUtc, "HHmmss"));
         F("QSO_DATE_OFF", D(q.EndUtc, "yyyyMMdd")); F("TIME_OFF", D(q.EndUtc, "HHmmss"));
@@ -54,7 +58,7 @@ public static class Adif
     public static void Append(string path, QsoRecord q)
     {
         if (Path.GetDirectoryName(path) is { Length: > 0 } dir) Directory.CreateDirectory(dir);
-        string head = File.Exists(path) ? "" : "GroundSat, log FT4\n<ADIF_VER:5>3.1.4 <PROGRAMID:9>GroundSat <EOH>\n";
+        string head = File.Exists(path) ? "" : $"GroundSat, log {(q.Submode.Length > 0 ? q.Submode : q.Mode)}\n<ADIF_VER:5>3.1.4 <PROGRAMID:9>GroundSat <EOH>\n";
         File.AppendAllText(path, head + Record(q) + "\n");
     }
 }

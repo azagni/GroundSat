@@ -283,6 +283,7 @@ public partial class MainWindow
         : _noise is not null ? "Noise Meter in corso"
         : _bandTest ? "misura della banda in corso"
         : _dec is Ft4Decoder && _ftTx is not null ? "FT4 in trasmissione"
+        : _apTx is not null && (_apTx.Active || _apSent.Count > 0 && DateTime.UtcNow - _apSent[^1].End < TimeSpan.FromMinutes(5)) ? "terminale APRS in uso"
         : AutoTimeOff ? "tempo simulato: premi «Ora»" : null;
 
     /// <summary>Ogni mezzo secondo.</summary>

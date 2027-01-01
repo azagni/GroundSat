@@ -83,6 +83,22 @@ public partial class MainWindow
         string key = FtSim ? "sim" : $"{_set.FtPtt}|{_set.FtPttPort}|{_set.FtTxAudio}|{_catKey}";
         if (_ftTx is { } old && key == _ftTxKey) return old;
         FtClose();
+        var (ptt, audio) = OpenTx();
+        var tx = new Ft4Transmitter(ptt, audio, () => _ftSeq?.Current);
+        tx.Started += (text, utc, hz) => Dispatcher.UIThread.Post(() => FtSentRow(text, utc, hz));
+        tx.Completed += text =>
+        {
+            _ftSeq?.Sent(text);
+            Dispatcher.UIThread.Post(() => FtSimReply(text));
+        };
+        tx.Failed += why => Dispatcher.UIThread.Post(() => FtNote("TX fermato: " + why));
+        _ftTxKey = key;
+        return _ftTx = tx;
+    }
+
+    /// <summary>PTT e uscita audio secondo le impostazioni, per FT4 e APRS; con la sorgente SIM finti.</summary>
+    private (IPtt, ITxAudio) OpenTx()
+    {
         IPtt ptt = new NoPtt();
         ITxAudio audio = new SilentTxAudio();
         if (!FtSim)
@@ -101,16 +117,7 @@ public partial class MainWindow
             catch (UnauthorizedAccessException) { audio.Dispose(); throw new InvalidOperationException($"{_set.FtPttPort} è occupata da un altro programma o dal CAT"); }
             catch (Exception) { audio.Dispose(); throw; }
         }
-        var tx = new Ft4Transmitter(ptt, audio, () => _ftSeq?.Current);
-        tx.Started += (text, utc, hz) => Dispatcher.UIThread.Post(() => FtSentRow(text, utc, hz));
-        tx.Completed += text =>
-        {
-            _ftSeq?.Sent(text);
-            Dispatcher.UIThread.Post(() => FtSimReply(text));
-        };
-        tx.Failed += why => Dispatcher.UIThread.Post(() => FtNote("TX fermato: " + why));
-        _ftTxKey = key;
-        return _ftTx = tx;
+        return (ptt, audio);
     }
 
     private void FtHalt() => _ftTx?.Halt();
@@ -120,6 +127,7 @@ public partial class MainWindow
         _ftTx?.Dispose();
         _ftTx = null;
         _ftTxKey = "";
+        ApClose();
     }
 
     private void FtNote(string text)

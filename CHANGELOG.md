@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.21.0 — 1/1/2027
+
+- **Terminale APRS** con il decoder AX.25 AFSK 1200: sei messaggi pronti (F1–F6, modificabili), testo libero, posizione, log ADIF. Riconosce i
+  messaggi per il proprio nominativo, i CQ e la propria trama ripetuta dal satellite. PTT e uscita audio sono quelli dell'FT4.
+
 ## 0.20.0 — 1/1/2027
 
 - Decoder **KISS AFSK 1200** e **KISS G3RUH 9600**: gli stessi modem dell'AX.25, ma mostrano i dati di ogni trama HDLC come arrivano, senza

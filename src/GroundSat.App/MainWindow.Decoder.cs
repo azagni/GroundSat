@@ -70,6 +70,7 @@ public partial class MainWindow
         live.Tick += (_, _) =>
         {
             FtTxTick();
+            ApTick();
             if (!DecoderBody.IsVisible) return;
             ShowCwSignal();
             ShowCwText();
@@ -93,6 +94,7 @@ public partial class MainWindow
             FtNote($"fondo della cascata {(_set.FtFloorDb > 0 ? "+" : "")}{_set.FtFloorDb} dB");
         };
         InitFtTx();
+        InitAprs();
         InitRecord();
         InitIdentify();
         InitMeasure();
@@ -360,6 +362,7 @@ public partial class MainWindow
             DecoderLog.ScrollIntoView(row);
             if (f.Decoder == DecoderCatalog.Ft4) AddFtRow(f);
         }
+        ApHeard(f);
         _decGood++;
         _decLastSnr = f.SnrDb;
         _decLastFrame = f;
@@ -462,6 +465,7 @@ public partial class MainWindow
         foreach (var r in _allPackets.Where(r => r.Frame.Decoder == decoder).TakeLast(1000)) _packets.Add(r);
         if (_packets.Count > 0) DecoderLog.ScrollIntoView(_packets[^1]);
         FillFtRows();
+        FillApRows();
         _decLastFrame = _packets.Count > 0 ? _packets[^1].Frame : null;
         _decLastSnr = _decLastFrame?.SnrDb ?? double.NaN;
         _pkLive = false;
@@ -924,7 +928,11 @@ public partial class MainWindow
         DecoderEmpty.Text = msg;
         FtPanel.IsVisible = ft4;
         CwPanel.IsVisible = name == DecoderCatalog.Cw && ext < 0;
-        SignalPanel.IsVisible = !ft4 && !CwPanel.IsVisible;
+        bool ap = ext < 0 && ApOn, apLog = ap && _logDecoder == DecoderCatalog.Ax25Afsk1200;
+        ApPanel.IsVisible = ap;
+        ApBox.IsVisible = apLog && _apRows.Count > 0;
+        ApViewButton.IsVisible = name == DecoderCatalog.Ax25Afsk1200 && ext < 0;
+        SignalPanel.IsVisible = !ft4 && !CwPanel.IsVisible && !ap;
         FtBox.IsVisible = ft4 && _ftRows.Count > 0;
         bool wasUpdating = _decUpdating;
         _decUpdating = true;
@@ -933,8 +941,9 @@ public partial class MainWindow
         bool cwLog = _logDecoder == DecoderCatalog.Cw && ext < 0;
         DecoderEmpty.IsVisible = gallery ? _galleryFiles.Count == 0
                                : ft4 ? _ftRows.Count == 0
+                               : apLog ? _apRows.Count == 0
                                : ext >= 0 || (_packets.Count == 0 && !(cwLog && _dec is CwDecoder { Pending.Length: > 0 }));
-        DecoderLog.IsVisible = !(ext >= 0) && !gallery && !cwLog && !ft4;
+        DecoderLog.IsVisible = !(ext >= 0) && !gallery && !cwLog && !ft4 && !apLog;
         CwScroll.IsVisible = cwLog;
         SstvGallery.IsVisible = gallery;
         int bad = _decBadBase + (_dec?.Stats.BadFrames ?? 0);

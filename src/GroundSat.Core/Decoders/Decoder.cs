@@ -94,6 +94,8 @@ public static class DecoderCatalog
     /// <summary>Gli stessi modem dell'AX.25, ma con le trame HDLC così come arrivano, qualunque cosa contengano.</summary>
     public const string KissAfsk1200 = "KISS AFSK 1200";
     public const string KissG3ruh9600 = "KISS G3RUH 9600";
+    /// <summary>Trame trasmesse dal terminale APRS, nel registro su disco.</summary>
+    public const string AprsTx = "APRS TX";
     public static bool IsRaw(string name) => name is KissAfsk1200 or KissG3ruh9600;
     /// <summary>Satelliti che in AFSK 1200 trasmettono testo ASCII e non AX.25: UO-9 e UO-11.</summary>
     public static readonly IReadOnlySet<int> TextSatellites = new HashSet<int> { 12888, 14781 };

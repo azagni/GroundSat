@@ -81,6 +81,43 @@ public sealed class PacketRow(GroundSat.Core.Decoders.DecodedFrame f, bool local
     public GroundSat.Core.Decoders.DecodedFrame Frame { get; } = f;
 }
 
+public enum ApKind { Other, Cq, ToMe, Tx, Digi }
+
+/// <summary>Riga del terminale APRS.</summary>
+public sealed class AprsRow
+{
+    public string Time { get; }
+    public string Tag { get; }
+    public string From { get; }
+    public string To { get; }
+    public string Text { get; }
+    public string Tip { get; }
+    public IBrush Brush { get; }
+    public ApKind Kind { get; }
+    public GroundSat.Core.Decoders.AprsMessage? Message { get; }
+
+    /// <param name="delayS">Per le proprie trame ripetute: secondi dalla fine della trasmissione.</param>
+    public AprsRow(GroundSat.Core.Decoders.DecodedFrame f, GroundSat.Core.Decoders.AprsMessage? m, ApKind kind, double delayS, bool localTime)
+    {
+        var it = System.Globalization.CultureInfo.GetCultureInfo("it-IT");
+        (Kind, Message) = (kind, m);
+        Time = (localTime ? f.Utc.ToLocalTime() : f.Utc).ToString("HH:mm:ss");
+        (Tag, Brush) = kind switch
+        {
+            ApKind.ToMe => ("A ME", Palette.Red),
+            ApKind.Cq => ("CQ", Palette.Green),
+            ApKind.Tx => ("TX", Palette.Amber),
+            ApKind.Digi => (double.IsNaN(delayS) ? "DIGI" : $"DIGI {delayS.ToString("0.0", it)}", Palette.Cyan),
+            _ => ("", Palette.Text),
+        };
+        From = m?.From ?? "";
+        To = m?.To ?? "";
+        Text = m?.Text ?? f.Text;
+        Tip = f.Text + (kind == ApKind.Digi ? "\nLa propria trama ripetuta dal satellite" + (double.IsNaN(delayS) ? "" : $", {delayS.ToString("0.0", it)} s dopo la fine della trasmissione") : "")
+              + (double.IsFinite(f.SnrDb) ? $"\nSNR {Math.Round(f.SnrDb):0} dB" : "") + (m is { Id.Length: > 0 } ? $"\nmessaggio n. {m.Id}" : "");
+    }
+}
+
 /// <summary>
 /// Riga dell'FT4 come in WSJT-X: ora del periodo, dB, DT, frequenza audio, messaggio. CQ in verde, le chiamate al
 /// proprio nominativo in rosso. Senza messaggio è la riga di separazione fra un periodo e l'altro.
