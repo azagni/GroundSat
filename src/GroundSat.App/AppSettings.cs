@@ -194,6 +194,8 @@ public sealed class AppSettings
     public bool RecordAuto { get; set; }
     /// <summary>Filtro dei passaggi: bande di downlink (HF, VHF, UHF, SHF, X); vuoto = tutti i satelliti.</summary>
     public List<string> PassBands { get; set; } = [];
+    /// <summary>La tabella dei passaggi mostra solo il satellite selezionato.</summary>
+    public bool PassOnlySelected { get; set; }
     /// <summary>Scheda della fascia bassa alla chiusura: 0 Passaggi, 1 Decoder, 2 Registrazioni, 3 Identifica, 4 Candidati, 5 Auto, 6 Misure.</summary>
     public int BottomTab { get; set; }
 

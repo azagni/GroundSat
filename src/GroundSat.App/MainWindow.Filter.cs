@@ -20,8 +20,38 @@ public partial class MainWindow
 
     private bool PassFiltered => DownlinkBand.All.Any(b => _set.PassBands.Contains(b.Code));
 
+    private readonly List<PassRow> _allPasses = [];            // tutti quelli calcolati; in tabella ci va _passRows
+    private HashSet<int> _passIds = [];
+    private int _passShownId = -1;
+
+    /// <summary>SOLO SEL.: la tabella segue il satellite selezionato, la linea temporale resta con tutti.</summary>
+    private void OnPassOnly(object? sender, RoutedEventArgs e)
+    {
+        _set.PassOnlySelected = PassOnlyToggle.IsChecked == true;
+        _passShownId = -1;
+        if (!_set.PassOnlySelected) FillPassRows();
+        UpdatePasses(Now);
+    }
+
+    private void FillPassRows()
+    {
+        int id = _passShownId = _set.SelectedId;
+        _updatingLists = true;
+        _passRows.Clear();
+        foreach (var r in _allPasses)
+            if (_set.PassOnlySelected ? r.Pass.Satellite.NoradId == id : !r.Extra) _passRows.Add(r);
+        _updatingLists = false;
+        _passCount = _passRows.Count;
+        FitPassesCaption();
+        PassesEmpty.Text = _set.PassOnlySelected ? $"Nessun passaggio di {Selected?.Name} nelle 24 ore."
+            : "Nessun passaggio nelle 24 ore dei preferiti che trasmettono nelle bande scelte.";
+        PassesEmpty.IsVisible = _passCount == 0 && (PassFiltered || _set.PassOnlySelected);
+        foreach (var r in _passRows) r.Update(Now, id, PassesTight);
+    }
+
     private void InitPassFilter()
     {
+        PassOnlyToggle.IsChecked = _set.PassOnlySelected;
         foreach (var b in DownlinkBand.All)
         {
             var toggle = new ToggleButton { Content = b.Code, Width = 72, HorizontalContentAlignment = HorizontalAlignment.Center };
@@ -97,7 +127,7 @@ public partial class MainWindow
         PassStateHead.IsVisible = !PassesBody.Classes.Contains("narrow") && (DriftBox.IsVisible || free >= 0);     // se no finirebbe sotto i tasti
         string n = _passCount == 1 ? "1 passaggio" : $"{_passCount} passaggi";
         string bands = string.Join(" ", DownlinkBand.All.Where(b => _set.PassBands.Contains(b.Code)).Select(b => b.Code));
-        string full = bands.Length > 0 ? $"{n} · {bands}" : $"{n} · orari {(_set.UseLocalTime ? "locali" : "UTC")}";
+        string full = bands.Length > 0 && !_set.PassOnlySelected ? $"{n} · {bands}" : $"{n} · orari {(_set.UseLocalTime ? "locali" : "UTC")}";
         PassesCaption.IsVisible = true;
         foreach (string text in new[] { full, n })
         {

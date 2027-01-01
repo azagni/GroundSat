@@ -117,6 +117,8 @@ public sealed class FtRow
 public sealed class PassRow : Notifier
 {
     public SatPass Pass { get; }
+    /// <summary>Del satellite selezionato ma fuori dai preferiti filtrati: si vede solo con SOLO SEL.</summary>
+    public bool Extra { get; init; }
     public string Name => Pass.Satellite.Name;
     public string Date { get; }
     public string Aos { get; }

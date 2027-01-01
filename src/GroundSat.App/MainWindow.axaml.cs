@@ -929,7 +929,11 @@ public partial class MainWindow : Window
     {
         // la tabella copre 24 ore da _passesFrom: si ricalcola se è cambiato qualcosa, se il tempo
         // (anche simulato) torna indietro, dopo 6 ore, o se la tabella è vuota da più di 15 minuti
-        bool stale = t < _passesFrom || _passRows.Count == 0 && t - _passesFrom > TimeSpan.FromMinutes(15);
+        if (_set.PassOnlySelected && _passShownId != _set.SelectedId)
+        {
+            if (_passIds.Contains(_set.SelectedId)) FillPassRows(); else _passesDirty = true;     // non è fra i preferiti calcolati
+        }
+        bool stale = t < _passesFrom || _allPasses.Count == 0 && t - _passesFrom > TimeSpan.FromMinutes(15);
         if (_passesDirty || stale || (t - _passesFrom) > TimeSpan.FromHours(6))
         {
             _passesDirty = false;
@@ -937,6 +941,10 @@ public partial class MainWindow : Window
             int version = ++_passesVersion;
             var sats = _set.Favorites.Select(id => _catalog.Find(id)).OfType<TrackedSatellite>()
                 .Where(s => DownlinkBand.Passes(_set.PassBands, _tx.ForSatellite(s.NoradId))).ToList();
+            int extra = _set.PassOnlySelected && Selected is { } only && sats.All(s => s.NoradId != only.NoradId) ? only.NoradId : -1;
+            if (extra >= 0) sats.Add(Selected!);
+            _passIds = sats.Select(s => s.NoradId).ToHashSet();
+            _passShownId = _set.SelectedId;
             var qth = _set.Qth;
             double minEl = _set.MinElevationDeg;
             if (!_multi) PassesCaption.Text = "calcolo…";
@@ -956,26 +964,23 @@ public partial class MainWindow : Window
                     for (var u = p.Aos; u < p.Los; u += step) pts.Add((u, Math.Max(0, p.Satellite.Elevation(u, qth))));
                     pts.Add((p.Los, 0));
                     return new TimelinePass(p.Satellite.NoradId, p.Satellite.Name, p.Aos, p.Los, p.Tca, p.MaxElDeg, pts.ToArray(), lights[i].Shadow);
-                }).ToList();
+                }).Where(h => h.Id != extra).ToList();
                 return (all, hills, lights);
             }).ContinueWith(task =>
             {
                 if (version != _passesVersion || task.IsFaulted) return;
-                _updatingLists = true;
-                _passRows.Clear();
+                _allPasses.Clear();
                 var (passes, hills, lights) = task.Result;
-                foreach (var (p, light) in passes.Zip(lights)) _passRows.Add(new PassRow(p, _set.UseLocalTime, light, _set.SunOnly.Contains(p.Satellite.NoradId)));
+                foreach (var (p, light) in passes.Zip(lights))
+                    _allPasses.Add(new PassRow(p, _set.UseLocalTime, light, _set.SunOnly.Contains(p.Satellite.NoradId)) { Extra = p.Satellite.NoradId == extra });
                 _timeline = hills;
-                _updatingLists = false;
-                _passCount = passes.Count;
-                FitPassesCaption();
-                PassesEmpty.IsVisible = passes.Count == 0 && PassFiltered;
-                foreach (var r in _passRows) r.Update(Now, _set.SelectedId, PassesTight);
+                FillPassRows();
             }, TaskScheduler.FromCurrentSynchronizationContext());
             return;
         }
 
         // passaggi conclusi fuori dalla tabella
+        _allPasses.RemoveAll(r => r.Pass.Los < t);
         _updatingLists = true;
         for (int i = _passRows.Count - 1; i >= 0; i--)
             if (_passRows[i].Pass.Los < t) _passRows.RemoveAt(i);
