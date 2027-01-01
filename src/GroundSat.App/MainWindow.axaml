@@ -67,7 +67,7 @@
             <ToggleButton x:Name="FollowToggle" Classes="map" Content="◎" IsCheckedChanged="OnFollow"
                           ToolTip.Tip="Segui il satellite selezionato" />
             <ToggleButton x:Name="FootprintToggle" Classes="map" Content="◯" IsCheckedChanged="OnFootprints"
-                          ToolTip.Tip="Footprint di tutti i satelliti / solo del selezionato" />
+                          ToolTip.Tip="Footprint di tutti i satelliti / solo del selezionato e di quelli in vista" />
           </WrapPanel>
 
           <!-- suggerimento d'uso; al suo posto, per 10 s, l'ultimo messaggio del programma -->

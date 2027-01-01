@@ -8,7 +8,7 @@
 
 <p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e decodifica dei pacchetti in un'unica finestra</p>
 
-<p class="cop-ver">Versione 0.17.0 · gennaio 2027</p>
+<p class="cop-ver">Versione 0.17.1 · gennaio 2027</p>
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
@@ -198,7 +198,7 @@ per il crepuscolo. Sono disegnati:
 | Doppio clic, tasto **⊕** | tutto il mondo, centrato sul QTH |
 | Tasto **★** | centra sul QTH |
 | Tasto **◎** | segue il satellite selezionato (si spegne da solo se si trascina la mappa) |
-| Tasto **◯** | footprint di tutti i satelliti o del solo selezionato |
+| Tasto **◯** | acceso: footprint di tutti i satelliti; spento: del selezionato e di quelli in vista |
 | Clic su un satellite | lo seleziona |
 
 La vista (centro, zoom, inseguimento) si ricorda alla chiusura.

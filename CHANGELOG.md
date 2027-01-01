@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.17.1 — 1/1/2027
+
+- Mappa: con il tasto **◯** spento si vedono i footprint del selezionato e di tutti i satelliti in vista, non più del solo selezionato.
+
 ## 0.17.0 — 1/1/2027
 
 - Passaggi: tasto **SOLO SEL.** accanto a "Satellite". La tabella mostra solo i passaggi del satellite selezionato e lo segue quando si

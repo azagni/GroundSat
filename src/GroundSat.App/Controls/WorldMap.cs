@@ -348,7 +348,7 @@ public sealed class WorldMap : Control
         foreach (var sat in _sats)
         {
             if (sat.FootprintKm <= 0) continue;
-            if (!sat.Selected && !ShowAllFootprints) continue;
+            if (!sat.Selected && !sat.InView && !ShowAllFootprints) continue;
             var outline = GreatCircle.FootprintOutline(sat.SubPoint, sat.FootprintKm, 144);
             // se il footprint contiene un polo la linea srotolata copre 360°: si chiude lungo il bordo
             double span = outline.Max(p => p.LonDeg) - outline.Min(p => p.LonDeg);
@@ -364,7 +364,7 @@ public sealed class WorldMap : Control
                     var list = outline.ToList();
                     list.Add(new GeoPoint(edge, outline[^1].LonDeg));
                     list.Add(new GeoPoint(edge, outline[0].LonDeg));
-                    DrawPolyline(ctx, list.ToArray(), null, FootFill, closed: true);
+                    DrawPolyline(ctx, list.ToArray(), null, sat.InView ? FootInViewFill : FootFill, closed: true);
                 }
                 DrawPolyline(ctx, outline, pen);
                 continue;
@@ -373,6 +373,7 @@ public sealed class WorldMap : Control
         }
     }
 
+    /// <summary>false: solo il selezionato e quelli in vista.</summary>
     public bool ShowAllFootprints { get; set; } = true;
 
     private void DrawSunMoon(DrawingContext ctx)
