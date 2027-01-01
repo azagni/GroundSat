@@ -368,7 +368,8 @@ public partial class MainWindow
         ApTitle.Foreground = air ? Palette.Red : Palette.Dim;
         ApState.Text = DateTime.UtcNow < _apNoteUntil && _apNote.Length > 0 ? _apNote
             : wait ? "canale occupato: aspetto…"
-            : _dec is null ? "decoder spento" : _dec.Stats.Locked ? "segnale in arrivo" : "in ascolto";
+            : _dec is null ? "decoder spento" : _dec.Stats.Locked ? "segnale in arrivo"
+            : DecoderDeaf() is { } deaf ? deaf[0] : "in ascolto";
         ApState.Foreground = DateTime.UtcNow < _apNoteUntil && _apNote.Length > 0 ? Palette.Amber : Palette.Dim;
         ToolTip.SetTip(ApState, ApState.Text);
     }

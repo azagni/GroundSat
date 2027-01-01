@@ -8,7 +8,7 @@
 
 <p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e decodifica dei pacchetti in un'unica finestra</p>
 
-<p class="cop-ver">Versione 0.21.0 · gennaio 2027</p>
+<p class="cop-ver">Versione 0.21.1 · gennaio 2027</p>
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
@@ -995,6 +995,9 @@ l'**ultimo pacchetto**: sorgente, destinazione e percorso, ora, lunghezza e test
 
 **Passaggio automatico.** All'AOS del satellite seguito la finestra passa da sola alla scheda Decoder,
 dopo il LOS torna ai Passaggi; si disattiva in *Impostazioni › App*.
+
+**Se non arriva nulla.** Al posto del registro vuoto c'è scritto il motivo: l'SDR sta seguendo un altro satellite per AUTO, oppure il satellite
+scelto è sotto l'orizzonte. Il decoder ascolta quello che riceve l'SDR, non tutti i satelliti in vista.
 
 **Testo salvato.** Tutto quello che si decodifica si aggiunge ai file di `Documenti\GroundSat Decodifiche` (**CARTELLA**), uno per tipo:
 

@@ -878,6 +878,20 @@ public partial class MainWindow
 
     // ---- stato a video
 
+    /// <summary>Perché dal satellite scelto adesso non può arrivare nulla; null se si sta davvero ascoltando.</summary>
+    private List<string>? DecoderDeaf()
+    {
+        var why = new List<string>();
+        var t = ChosenTargetNow();
+        if (_set.DecoderInput == "SDR")
+        {
+            if (_autoRun is { } a) why.Add($"l'SDR sta seguendo {a.Sat.Name} per AUTO. Spegni AUTO nella scheda Auto");
+            else if (HeldWindow() is { } w && t is not null && !w.Hears(t.RxHz)) why.Add("l'SDR è fermo sulla finestra di AUTO. Spegni AUTO nella scheda Auto");
+        }
+        if (!_set.SdrTerra && !FtSim && _replay is null && t is { InView: false }) why.Add("il satellite è sotto l'orizzonte");
+        return why.Count > 0 ? why : null;
+    }
+
     /// <summary>Tasto ATTIVO o APRI, messaggio del registro vuoto, contatore.</summary>
     private void ShowDecoderState()
     {
@@ -925,6 +939,8 @@ public partial class MainWindow
             msg = $"In ascolto: FT4 su {_set.DecoderInput}, audio da 100 a 2900 Hz"
                   + (_set.DecoderInput == "SDR" ? " dal cursore (sopra in USB, sotto in LSB)" : "")
                   + $".\nPeriodi di 7,5 s: l'orologio del PC deve essere giusto entro mezzo secondo.\nI messaggi compaiono qui e si registrano in {PacketFolder}.";
+        if (ext < 0 && _dec is not null && DecoderDeaf() is { } deaf)
+            msg = $"{name} è acceso, ma adesso non può ricevere {(_set.SdrTerra ? "niente" : Selected?.Name)}:\n{string.Join(".\n", deaf)}.";
         DecoderEmpty.Text = msg;
         FtPanel.IsVisible = ft4;
         CwPanel.IsVisible = name == DecoderCatalog.Cw && ext < 0;

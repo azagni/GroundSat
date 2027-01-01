@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.21.1 — 1/1/2027
+
+- Decoder: quando non può arrivare nulla dice il motivo (l'SDR impegnato da AUTO, il satellite sotto l'orizzonte) invece di "in ascolto".
+
 ## 0.21.0 — 1/1/2027
 
 - **Terminale APRS** con il decoder AX.25 AFSK 1200: sei messaggi pronti (F1–F6, modificabili), testo libero, posizione, log ADIF. Riconosce i
