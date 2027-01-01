@@ -19,6 +19,7 @@ public static class RecommendedSatellites
     public static IReadOnlyDictionary<int, string> All { get; } = new Dictionary<int, string>
     {
         [7530] = "AO-07",
+        [Itamsat] = "ITAMSAT",                               // aggiunto da GroundSat
         [22825] = "AO-27",
         [24278] = "FO-29",
         [25544] = "ISS",
@@ -83,6 +84,22 @@ public static class RecommendedSatellites
         [101101] = "SO-131",
         [101102] = "SO-132",
     };
+
+    /// <summary>ITAMSAT (IO-26), il satellite dei radioamatori italiani: nell'elenco di OscarWatch non c'è, qui sempre.</summary>
+    public const int Itamsat = 22826;
+
+    /// <summary>
+    /// Nell'elenco ma non fra i preferiti di partenza: i nove TEVEL2, tutti sulla stessa frequenza, quelli con le sole immagini SSDV
+    /// a 9k6 (Geoscan, InnoSat, 239Alferov) e QO-100, che è geostazionario e non ha passaggi.
+    /// </summary>
+    public static IReadOnlySet<int> NotByDefault { get; } = new HashSet<int>
+    {
+        63217, 63219, 63218, 63213, 63214, 63215, 63238, 63239, 63237,
+        64880, 64890, 64893, 64892, 64891, 64879, 64894, 64878, 64881, 43700,
+    };
+
+    /// <summary>I preferiti di partenza.</summary>
+    public static IEnumerable<int> Default => All.Keys.Where(id => !NotByDefault.Contains(id));
 
     /// <summary>Il nome d'uso, se quello del catalogo non lo contiene già; altrimenti vuoto.</summary>
     public static string Alias(int norad, string catalogName) =>

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.15.2 — 1/1/2027
+
+- Fra i preferiti entrano **46** consigliati: restano fuori i nove TEVEL2, quelli con le sole immagini SSDV a 9k6 (Geoscan, InnoSat,
+  239Alferov) e QO-100, geostazionario. Si possono sempre aggiungere da *Consigliati*.
+- **ITAMSAT (IO-26)** è sempre fra i consigliati e fra i preferiti di partenza.
+
 ## 0.15.1 — 1/1/2027
 
 - I satelliti consigliati entrano da soli fra i **preferiti** al primo avvio di questa versione, una volta sola e in coda ai propri. Quelli

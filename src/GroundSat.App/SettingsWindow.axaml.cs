@@ -180,7 +180,7 @@ public partial class SettingsWindow : Window
         var rows = Recommended();
         int missing = rows.Count(r => !r.IsFavorite), added = rows.Count(r => r.IsFavorite && _recAdded.Contains(r.Sat.NoradId));
         SatHint.Text = !rec ? "Spunta: preferito. Selezione nell'elenco: satellite seguito nella finestra principale."
-            : $"Dall'elenco di OscarWatch, di Peter Goodhall MM9SQL ({RecommendedSatellites.ListDate}): {RecommendedSatellites.All.Count} satelliti, "
+            : $"Dall'elenco di OscarWatch, di Peter Goodhall MM9SQL ({RecommendedSatellites.ListDate}): {RecommendedSatellites.All.Count - 1} satelliti, più ITAMSAT; "
               + $"{rows.Count} nel catalogo, {rows.Count - missing} già preferiti.";
         RecommendedButtons.IsVisible = rec && missing + added > 0;
         RecommendedAdd.IsVisible = missing > 0;

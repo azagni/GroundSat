@@ -149,12 +149,12 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>La prima volta i satelliti consigliati entrano fra i preferiti, in coda a quelli dell'operatore.</summary>
+    /// <summary>La prima volta i satelliti consigliati, sfoltiti, entrano fra i preferiti, in coda a quelli dell'operatore.</summary>
     private void AddRecommended()
     {
         if (_set.RecommendedOffered) return;
         _set.RecommendedOffered = true;
-        var added = RecommendedSatellites.All.Keys.Except(_set.Favorites).ToList();
+        var added = RecommendedSatellites.Default.Except(_set.Favorites).ToList();
         _set.Favorites.AddRange(added);
         _set.RecommendedAdded = _set.RecommendedAdded.Union(added).ToList();
     }

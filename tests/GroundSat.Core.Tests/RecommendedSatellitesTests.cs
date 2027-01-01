@@ -11,7 +11,10 @@ public class RecommendedSatellitesTests
     [Fact]
     public void TheListIsComplete()
     {
-        Assert.Equal(64, RecommendedSatellites.All.Count);
+        Assert.Equal(64 + 1, RecommendedSatellites.All.Count);
+        Assert.True(RecommendedSatellites.NotByDefault.IsSubsetOf(RecommendedSatellites.All.Keys));
+        Assert.Equal(46, RecommendedSatellites.Default.Count());
+        Assert.Contains(RecommendedSatellites.Itamsat, RecommendedSatellites.Default);
         foreach (int id in new[] { 7530, 25544, 27607, 43017, 44909, 101102 }) Assert.True(RecommendedSatellites.All.ContainsKey(id));
     }
 
