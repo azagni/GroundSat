@@ -46,13 +46,15 @@ public sealed class WorldMap : Control
     private static readonly IPen GridPen = new Pen(new SolidColorBrush(Color.Parse("#40ffffff")), 0.8);
     private static readonly IPen EquatorPen = new Pen(new SolidColorBrush(Color.Parse("#60ffffff")), 0.8,
                                                       new DashStyle([6, 4], 0));
-    private static readonly IPen FootSelPen = new Pen(Green, 1.8);
+    private static readonly IPen FootSelPen = new Pen(Cyan, 1.8);
+    private static readonly IPen FootSelInViewPen = new Pen(Green, 1.8);
     private static readonly IPen FootInViewPen = new Pen(new SolidColorBrush(Color.Parse("#c039ff14")), 1.2);
     private static readonly IPen FootPen = new Pen(new SolidColorBrush(Color.Parse("#9000d9ff")), 1.0);
     private static readonly IPen TrackPen = new Pen(Yellow, 2.0);
     private static readonly IPen TrackPastPen = new Pen(new SolidColorBrush(Color.Parse("#a0ffffff")), 1.4,
                                                         new DashStyle([3, 3], 0));
-    private static readonly IBrush FootFill = new SolidColorBrush(Color.Parse("#1439ff14"));
+    private static readonly IBrush FootFill = new SolidColorBrush(Color.Parse("#1400d9ff"));
+    private static readonly IBrush FootInViewFill = new SolidColorBrush(Color.Parse("#1439ff14"));
     private static readonly Typeface Face = new("Bahnschrift, Segoe UI");
 
     // stato della vista
@@ -351,7 +353,7 @@ public sealed class WorldMap : Control
             // se il footprint contiene un polo la linea srotolata copre 360°: si chiude lungo il bordo
             double span = outline.Max(p => p.LonDeg) - outline.Min(p => p.LonDeg);
             bool polar = span > 359;
-            var pen = sat.Selected ? FootSelPen : sat.InView ? FootInViewPen : FootPen;
+            var pen = sat.Selected ? sat.InView ? FootSelInViewPen : FootSelPen : sat.InView ? FootInViewPen : FootPen;
             if (polar)
             {
                 // la chiusura lungo il bordo (salita e discesa alla stessa longitudine) serve solo al
@@ -367,7 +369,7 @@ public sealed class WorldMap : Control
                 DrawPolyline(ctx, outline, pen);
                 continue;
             }
-            DrawPolyline(ctx, outline, pen, sat.Selected ? FootFill : null, closed: true);
+            DrawPolyline(ctx, outline, pen, !sat.Selected ? null : sat.InView ? FootInViewFill : FootFill, closed: true);
         }
     }
 
@@ -428,13 +430,14 @@ public sealed class WorldMap : Control
             ForEachCopy(sat.SubPoint.LonDeg, sat.SubPoint.LonDeg, off =>
             {
                 var c = P(sat.SubPoint) + new Point(off, 0);
-                IBrush color = sat.Selected ? Green : sat.InView ? Green : Cyan;
+                // il colore dice solo se è in vista; il selezionato si riconosce dall'anello, giallo come la sua traccia
+                IBrush color = sat.InView ? Green : Cyan;
                 double r = sat.Selected ? 6 : 4.5;
                 if (sat.Selected)
-                    ctx.DrawEllipse(null, new Pen(Green, 1.5), c, r + 5, r + 5);
+                    ctx.DrawEllipse(null, new Pen(Yellow, 1.8), c, r + 5, r + 5);
                 ctx.DrawEllipse(sat.Eclipsed ? Bg : color, new Pen(color, 1.8), c, r, r);
                 DrawLabel(ctx, sat.Name, c + new Point(r + 6, -9), sat.Selected ? 13 : 11,
-                          sat.Selected ? Green : sat.InView ? Green : White);
+                          sat.InView ? Green : sat.Selected ? Yellow : White);
             });
         }
     }

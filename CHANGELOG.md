@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.16.2 — 1/1/2027
+
+- Mappa: il verde vuol dire solo **in vista**, anche per il satellite selezionato. Il selezionato si riconosce dall'anello giallo, come la
+  sua traccia; sotto l'orizzonte pallino e footprint sono azzurri e il nome è giallo.
+
 ## 0.16.1 — 1/1/2027
 
 - Passaggi: la colonna **Sole** resta anche con DRIFT aperto e la tabella stretta; via l'intestazione "Stato" quando la colonna non c'è.
