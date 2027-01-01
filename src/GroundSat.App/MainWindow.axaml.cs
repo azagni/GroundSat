@@ -1153,6 +1153,7 @@ public partial class MainWindow : Window
     {
         FtClose();
         StopDecoder();
+        FlushDecodeLog();
         StopSdr();
         _timer.Stop();
         _rot?.Dispose();

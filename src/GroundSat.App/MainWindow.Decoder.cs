@@ -57,11 +57,13 @@ public partial class MainWindow
     private string _logDecoder = "";
     private List<string> _galleryFiles = [];
 
-    private static string PacketFolder => Path.Combine(AppSettings.Folder, "pacchetti");
+    private string PacketFolder => _set.DecodeFolderPath;
 
     private void InitDecoder()
     {
         DecoderLog.ItemsSource = _packets;
+        try { DecodeLog.Import(Path.Combine(AppSettings.Folder, "pacchetti"), PacketFolder); }      // il registro fino alla 0.17.1
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { StatusText.Text = "Registro dei pacchetti: " + ex.Message; }
         // il testo CW in arrivo si aggiorna ogni 100 ms: a 20 wpm una lettera dura circa mezzo secondo
         var live = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
         // (e l'immagine SSTV riga per riga)
@@ -112,8 +114,8 @@ public partial class MainWindow
         FillDecoderInputs();
         _decUpdating = false;
         DecoderHead.SizeChanged += (_, e) => CompactDecoderHead(e.NewSize.Width);
-        DecoderCount.DoubleTapped += (_, _) => OpenPacketFolder();
-        ToolTip.SetTip(DecoderCount, $"Registro: {PacketFolder}\nDoppio clic: apre la cartella");
+        DecoderFolderButton.Click += (_, _) => OpenPacketFolder();
+        ToolTip.SetTip(DecoderFolderButton, $"Apre {PacketFolder}: il testo decodificato, un file per tipo di decoder");
         (_set.BottomTab switch { 1 => TabDecoder, 2 => TabOther, 3 => TabIdentify, 4 => TabMulti, 5 => TabAuto, 6 => TabMeasure, _ => TabPasses }).IsChecked = true;
         SyncDecoderChoices(force: true);
         DecoderSync();
@@ -144,15 +146,19 @@ public partial class MainWindow
     private void CompactDecoderHead(double width)
     {
         DecLabel.IsVisible = DecInLabel.IsVisible = width >= 700;
-        DecoderCount.IsVisible = width >= 560;
+        DecoderCount.IsVisible = width >= 640;
+        DecoderFolderButton.IsVisible = width >= 394;
+        DecoderFolderButton.Content = width >= 560 ? "CARTELLA" : "FILE";
+        DecoderFolderButton.MinWidth = width >= 560 ? 80 : 44;
         // al minimo della finestra anche i due selettori si stringono
         bool tight = width < 460;
         var c = DecoderHead.ColumnDefinitions;
         c[1].Width = c[5].Width = new GridLength(width >= 700 ? 8 : 0);         // spazio delle etichette, se ci sono
-        bool min = width < 385;
+        bool min = width < 426;
         c[3].Width = new GridLength(min ? 8 : 14);
         c[7].Width = new GridLength(min ? 8 : 12);
-        c[9].Width = new GridLength(min ? 0 : 12);
+        c[9].Width = new GridLength(min ? 8 : 12);
+        c[11].Width = new GridLength(DecoderCount.IsVisible ? 12 : 0);
         c[2].Width = new GridLength(min ? 150 : tight ? 160 : 190);
         c[6].Width = new GridLength(min ? 104 : tight ? 110 : 130);
     }
@@ -812,15 +818,35 @@ public partial class MainWindow
                 ShowLastPacket(f);
                 RefreshGallery();
             }
-            string line = string.Join('\t', f.Utc.ToString("yyyy-MM-dd HH:mm:ss'Z'", CultureInfo.InvariantCulture), sat, f.Decoder,
-                                      double.IsFinite(f.SnrDb) ? f.SnrDb.ToString("0.0", CultureInfo.InvariantCulture) : "",
-                                      f.Decoder == DecoderCatalog.Ft4 ? string.Create(CultureInfo.InvariantCulture, $"DT {f.Dt:0.0} {f.FreqHz:0} Hz {f.Text}") : f.Text, data);
-            File.AppendAllText(Path.Combine(PacketFolder, f.Utc.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + ".txt"), line + "\n");
+            string text = f.Decoder == DecoderCatalog.Ft4 ? string.Create(CultureInfo.InvariantCulture, $"DT {f.Dt:0.0} {f.FreqHz:0} Hz {f.Text}") : f.Text;
+            string file = DecodeLog.FileName(f.Decoder, f.Text);
+            if (!_logPending.TryGetValue(file, out var lines)) _logPending[file] = lines = [];
+            lines.Add(DecodeLog.Line(f.Utc, sat, f.Decoder, f.SnrDb, text, data));
+            FlushDecodeLog();
         }
         catch (Exception ex)
         {
             StatusText.Text = "Registro dei pacchetti: " + ex.Message;
         }
+    }
+
+    private readonly Dictionary<string, List<string>> _logPending = [];
+    private DateTime _logRetry;
+
+    /// <summary>Scrive le righe in attesa. Un file aperto in Excel è bloccato: le righe restano qui e si riprova ogni 10 s.</summary>
+    private void FlushDecodeLog()
+    {
+        foreach (var (file, lines) in _logPending.ToList())
+            try
+            {
+                DecodeLog.Append(PacketFolder, file, lines);
+                _logPending.Remove(file);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                StatusText.Text = $"{file} è aperto in un altro programma: {lines.Count} righe in attesa di essere scritte";
+            }
+        _logRetry = DateTime.UtcNow.AddSeconds(10);
     }
 
     private void OpenPacketFolder()
@@ -909,6 +935,7 @@ public partial class MainWindow
     private void DecoderTick()
     {
         if (!_ready) return;
+        if (_logPending.Count > 0 && DateTime.UtcNow >= _logRetry) FlushDecodeLog();
         SyncDecoderChoices();
         DecoderSync();
         if (_dec is null)

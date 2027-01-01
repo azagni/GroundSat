@@ -348,7 +348,7 @@
           <!-- Decoder: comandi e registro dei pacchetti a sinistra, segnale e ultimo pacchetto a destra (a tutta altezza) -->
           <Grid x:Name="DecoderBody" Grid.Row="2" ColumnDefinitions="*,12,372" RowDefinitions="Auto,8,*" IsVisible="False">
             <Grid x:Name="DecoderHead" VerticalAlignment="Center"
-                  ColumnDefinitions="Auto,8,190,14,Auto,8,130,12,Auto,12,*">
+                  ColumnDefinitions="Auto,8,190,14,Auto,8,130,12,Auto,12,*,12,Auto">
               <TextBlock x:Name="DecLabel" Classes="label" Text="Decoder" />
               <ComboBox x:Name="DecoderBox" Grid.Column="2" Height="26" MinHeight="26" FontSize="12" Padding="8,0"
                         HorizontalAlignment="Stretch" VerticalAlignment="Center" SelectionChanged="OnDecoderChoice"
@@ -367,6 +367,8 @@
               </Panel>
               <TextBlock x:Name="DecoderCount" Grid.Column="10" FontSize="12" Foreground="{StaticResource GsDim}"
                          HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              <Button x:Name="DecoderFolderButton" Grid.Column="12" Classes="pill small" Content="CARTELLA" MinWidth="80"
+                      HorizontalContentAlignment="Center" VerticalAlignment="Center" />
             </Grid>
             <Border Grid.Row="2" Classes="well" Padding="2,4">
               <Grid RowDefinitions="Auto,*">
