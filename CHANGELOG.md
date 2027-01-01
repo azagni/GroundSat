@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.19.0 — 1/1/2027
+
+- Decoder **AFSK Text**: testo ASCII in AFSK 1200 senza protocollo (toni 1200 e 2400 Hz, 7 bit con parità pari), come i messaggi di UO-11.
+  Per UO-11 lo sceglie da solo *Auto*; il testo va in `AFSK-Text.txt`.
+
 ## 0.18.0 — 1/1/2027
 
 - Decoder: il testo decodificato va in `Documenti\GroundSat Decodifiche`, un file per tipo: `AX25.txt`, `FUNcube.txt`, `CW.txt`, `SSTV.txt`,

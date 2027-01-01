@@ -8,7 +8,7 @@
 
 <p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e decodifica dei pacchetti in un'unica finestra</p>
 
-<p class="cop-ver">Versione 0.18.0 · gennaio 2027</p>
+<p class="cop-ver">Versione 0.19.0 · gennaio 2027</p>
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
@@ -962,7 +962,7 @@ satellite già in vista, nei passaggi radenti che oscillano attorno alla soglia,
 La scheda **Decoder** ricava i pacchetti dal segnale del satellite selezionato, senza programmi
 esterni. I decoder integrati sono **AX.25 AFSK 1200** (APRS, packet 1200 bit/s), **AX.25 G3RUH 9600**
 (packet 9600 bit/s in FSK/GMSK, il più usato dai CubeSat) e **BPSK 1200**, che riconosce insieme il
-packet AX.25 in BPSK e la telemetria FUNcube (AO-40 FEC), **CW** per i beacon in telegrafia e
+packet AX.25 in BPSK e la telemetria FUNcube (AO-40 FEC), **AFSK Text** per il testo ASCII senza protocollo (UO-11), **CW** per i beacon in telegrafia e
 **SSTV** per le immagini (la ISS, i CubeSat con fotocamera),
 **FT4** per i QSO digitali sui transponder lineari, in ricezione e in trasmissione.
 
@@ -970,7 +970,7 @@ packet AX.25 in BPSK e la telemetria FUNcube (AO-40 FEC), **CW** per i beacon in
 
 | Comando | Funzione |
 |---|---|
-| **Decoder** | *Auto* sceglie il decoder dal modo SatNOGS del trasmettitore selezionato (AFSK, oppure FM a 1200 baud → AFSK 1200; FSK o GMSK a 9600 baud → G3RUH 9600; BPSK a 1200 baud → BPSK 1200; CW → CW; SSTV → SSTV; APRS → AFSK 1200, o G3RUH 9600 se il trasmettitore è a 9600 baud); *Auto · nessuno* se per quel modo non c'è ancora un decoder. Si può scegliere a mano un decoder: la scelta si ricorda per ogni trasmettitore. In fondo all'elenco i programmi esterni, come «Esterno · nome» |
+| **Decoder** | *Auto* sceglie il decoder dal modo SatNOGS del trasmettitore selezionato (AFSK, oppure FM a 1200 baud → AFSK 1200; FSK o GMSK a 9600 baud → G3RUH 9600; BPSK a 1200 baud → BPSK 1200; CW → CW; SSTV → SSTV; APRS → AFSK 1200, o G3RUH 9600 se il trasmettitore è a 9600 baud; per UO-11 AFSK → AFSK Text); *Auto · nessuno* se per quel modo non c'è ancora un decoder. Si può scegliere a mano un decoder: la scelta si ricorda per ogni trasmettitore. In fondo all'elenco i programmi esterni, come «Esterno · nome» |
 | **Ingresso** | **SDR**: il canale del ricevitore SDR, già centrato sul downlink corretto per il Doppler e demodulato in FM (per BPSK e CW il canale complesso, senza demodulazione), indipendente dal modo e dal volume dell'audio; oppure una **scheda audio** (48 kHz), per esempio l'uscita dati della radio, l'audio USB per il BPSK o l'audio CW della radio |
 | **ATTIVO** | accende e spegne il decoder; con un programma esterno diventa **APRI** |
 | contatore | pacchetti ricevuti e scartati; con poco spazio si nasconde e si legge passando su **ATTIVO** |
@@ -1003,6 +1003,7 @@ dopo il LOS torna ai Passaggi; si disattiva in *Impostazioni › App*.
 | `AX25.txt` | i pacchetti AX.25 con FCS corretta: AFSK 1200, G3RUH 9600 e BPSK 1200 |
 | `FUNcube.txt` | la telemetria FUNcube |
 | `CW.txt` | il testo in telegrafia, riga per riga, con la velocità |
+| `AFSK-Text.txt` | il testo ASCII in AFSK, riga per riga |
 | `FT4.txt` | i messaggi FT4, con DT e frequenza |
 | `SSTV.txt` | l'elenco delle immagini ricevute, con il percorso del PNG |
 
@@ -1017,6 +1018,14 @@ space, così la preenfasi o la deenfasi della radio non fanno perdere pacchetti;
 anello di recupero del clock, la decodifica NRZI e il deframer HDLC (bit stuffing, controllo FCS
 CRC-16). Un pacchetto ricevuto da più decisori compare una volta sola. Sensibilità misurata: 48 trame
 su 50 con 8 dB di SNR in 3 kHz, tutte da 10 dB in su; nessuna trama falsa sul solo rumore.
+
+**Come funziona il decoder AFSK Text.** È il modo dei primi satelliti dell'Università del Surrey, UO-9 e UO-11: caratteri ASCII uno dopo
+l'altro a 1200 bit/s, senza pacchetti né nominativi. Ogni carattere ha un bit di start, 7 bit di dati, la parità pari e due bit di stop (uno
+solo va bene lo stesso); i toni sono 1200 e 2400 Hz. Due correlatori lunghi un bit misurano i toni; quale dei due sia l'«1» il decoder lo
+trova da solo, provando entrambi i versi. Il testo comincia dopo sei caratteri validi di fila, così sul rumore e sul packet non esce nulla.
+Ogni riga ricevuta è una riga del registro. Non c'è un controllo d'errore come la FCS, solo la parità: un carattere sbagliato compare come `·`
+e la riga è segnata **~** invece di **OK**; due errori nello stesso carattere passano inosservati. Sensibilità misurata su segnali simulati, non
+ancora su UO-11: tutte le righe giuste da 10 dB di SNR in 3 kHz, il 96 % a 8 dB, metà a 6 dB. I blocchi di dati binari non si decodificano.
 
 **Come funziona il decoder AX.25 G3RUH 9600.** Il G3RUH è una FSK diretta: la banda base filtrata
 modula in frequenza la portante (deviazione circa ±3 kHz), con i dati in NRZI e mescolati dallo

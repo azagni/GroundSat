@@ -22,6 +22,7 @@ public static class DecodeLog
     {
         DecoderCatalog.Ax25Afsk1200 or DecoderCatalog.Ax25G3ruh9600 => "AX25.txt",
         DecoderCatalog.Bpsk1200 => text.StartsWith('[') ? "FUNcube.txt" : "AX25.txt",
+        DecoderCatalog.AfskText => "AFSK-Text.txt",
         DecoderCatalog.Cw => "CW.txt",
         DecoderCatalog.Sstv => "SSTV.txt",
         DecoderCatalog.Ft4 => "FT4.txt",

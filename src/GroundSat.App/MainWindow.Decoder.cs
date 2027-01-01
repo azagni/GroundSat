@@ -51,7 +51,7 @@ public partial class MainWindow
     private string? _lastSstvFile;
     private readonly Dictionary<DecodedFrame, string> _sstvFiles = [];
     private (int Id, bool InView)? _decView;
-    private float[]? _simAfsk, _simG3ruh, _simBpsk, _simCw, _simSstv;
+    private float[]? _simAfsk, _simG3ruh, _simBpsk, _simCw, _simSstv, _simText;
     private readonly ObservableCollection<PacketRow> _packets = [];         // il registro a video: solo il decoder in uso
     private readonly List<PacketRow> _allPackets = [];                     // tutti, di tutti i decoder di questa sessione
     private string _logDecoder = "";
@@ -171,7 +171,7 @@ public partial class MainWindow
     private static (string Name, string Why) AutoDecoder(Transmitter? tx) =>
         tx is null ? ("", "nessun trasmettitore selezionato")
         : tx.Uuid == TerraUuid ? ("", "Con TERRA acceso il decoder si sceglie a mano")
-        : DecoderCatalog.ForMode(tx.Mode, tx.Baud);
+        : DecoderCatalog.ForMode(tx.Mode, tx.Baud, tx.NoradId);
 
     /// <summary>Scelta per il trasmettitore: "" automatico, il nome di un decoder, "ext:N" un programma esterno.</summary>
     private string DecoderTag(Transmitter? tx) =>
@@ -733,7 +733,7 @@ public partial class MainWindow
     }
 
     private static string PkTitleFor(string decoder) =>
-        decoder == DecoderCatalog.Sstv ? "ULTIMA IMMAGINE" : "ULTIMO PACCHETTO";
+        decoder == DecoderCatalog.Sstv ? "ULTIMA IMMAGINE" : decoder == DecoderCatalog.AfskText ? "ULTIMA RIGA" : "ULTIMO PACCHETTO";
 
     /// <summary>Riquadro senza ancora nulla di ricevuto dal decoder in uso.</summary>
     private void ShowNoPacket(string decoder)
@@ -771,6 +771,12 @@ public partial class MainWindow
                       : size.Success ? $"{size.Groups[1].Value} su {size.Groups[1].Value}" : "—";
             PkLen.Text = double.IsFinite(f.SnrDb) ? $"{f.SnrDb:0} dB" : "—";
             PkInfo.Text = e > 0 ? f.Text[(e + 1)..].Trim() : f.Text;
+        }
+        else if (f.Decoder == DecoderCatalog.AfskText)
+        {
+            PkFrom.Text = "testo ASCII";
+            PkTo.Text = "—";
+            PkInfo.Text = f.Text;
         }
         else if (Ax25.TryParse(body, out var src, out var dst, out var path, out _, out _, out _))
         {
@@ -891,6 +897,8 @@ public partial class MainWindow
         bool gallery = _logDecoder == DecoderCatalog.Sstv && name == DecoderCatalog.Sstv && ext < 0;
         if (gallery && _set.DecoderActive && _decError.Length == 0 && !(_set.DecoderInput == "SDR" && _sdr is null))
             msg = $"In ascolto: SSTV su {(_set.DecoderInput == "SDR" ? "SDR" : _set.DecoderInput)}.\nLe immagini ricevute compaiono qui in miniatura e si salvano in {_set.SstvFolderPath}.";
+        if (name == DecoderCatalog.AfskText && _dec is not null)
+            msg = $"In ascolto: testo ASCII in AFSK 1200 su {(_set.DecoderInput == "SDR" ? "SDR" : _set.DecoderInput)}, come UO-11.\nLe righe compaiono qui e si registrano in {PacketFolder}.";
         if (name == DecoderCatalog.Cw && _dec is not null)
             msg = _set.DecoderInput != "SDR"
                 ? $"In ascolto: CW su {_set.DecoderInput}, nota fra 400 e 1400 Hz.\nIl testo compare qui e si registra in {PacketFolder}."
@@ -925,7 +933,7 @@ public partial class MainWindow
         int bad = _decBadBase + (_dec?.Stats.BadFrames ?? 0);
         int good = _logDecoder.Length > 0 ? _allPackets.Count(r => r.Frame.Decoder == _logDecoder) : _decGood;
         bool img = _logDecoder == DecoderCatalog.Sstv;
-        DecoderCount.Text = $"{good} {(img ? good == 1 ? "immagine" : "immagini" : _logDecoder == DecoderCatalog.Cw ? good == 1 ? "riga" : "righe" : good == 1 ? "pacchetto" : "pacchetti")} · {bad} {(_logDecoder is DecoderCatalog.Sstv or DecoderCatalog.Cw ? bad == 1 ? "scartata" : "scartate" : bad == 1 ? "scartato" : "scartati")}";
+        DecoderCount.Text = $"{good} {(img ? good == 1 ? "immagine" : "immagini" : _logDecoder is DecoderCatalog.Cw or DecoderCatalog.AfskText ? good == 1 ? "riga" : "righe" : good == 1 ? "pacchetto" : "pacchetti")} · {bad} {(_logDecoder is DecoderCatalog.Sstv or DecoderCatalog.Cw ? bad == 1 ? "scartata" : "scartate" : bad == 1 ? "scartato" : "scartati")}";
         if (ft4)
             DecoderCount.Text = $"{good} {(good == 1 ? "messaggio" : "messaggi")}" + (_ftLastCount >= 0 && _dec is not null ? $" · ultimo periodo {_ftLastCount}" : "");
         ToolTip.SetTip(DecoderToggle, $"Acceso: il decoder ascolta e registra i pacchetti (anche con la scheda chiusa)\n{DecoderCount.Text}");
@@ -988,6 +996,7 @@ public partial class MainWindow
     private (float[]? Audio, bool Baseband) SimDecoderAudio()
     {
         if (_decKey.StartsWith(DecoderCatalog.Ax25Afsk1200 + "|SDR", StringComparison.Ordinal)) return (_simAfsk ??= SimAfskAudio(), false);
+        if (_decKey.StartsWith(DecoderCatalog.AfskText + "|SDR", StringComparison.Ordinal)) return (_simText ??= SimTextAudio(), false);
         if (_decKey.StartsWith(DecoderCatalog.Ax25G3ruh9600 + "|SDR", StringComparison.Ordinal)) return (_simG3ruh ??= SimG3ruhAudio(), false);
         if (_decKey.StartsWith(DecoderCatalog.Bpsk1200 + "|SDR", StringComparison.Ordinal)) return (_simBpsk ??= SimBpskBaseband(), true);
         if (_decKey.StartsWith(DecoderCatalog.Cw + "|SDR", StringComparison.Ordinal)) return (_simCw ??= SimCwKeying(), true);
@@ -1040,6 +1049,16 @@ public partial class MainWindow
         var m = SstvModes.ByName("Robot 36")!;
         var y = SstvEncoder.Audio(m, SstvEncoder.TestCard(m.Width, m.Height), 48000, 1, 0, amplitude: 0.6);
         var all = new float[48000 * 45];
+        Array.Copy(y, all, Math.Min(y.Length, all.Length));
+        return all;
+    }
+
+    /// <summary>Per la sorgente simulata: qualche riga di testo ASCII in AFSK, come UO-11, in 15 s ripetuti.</summary>
+    private static float[] SimTextAudio()
+    {
+        var y = AfskTextModulator.Modulate("GROUNDSAT SIM  TESTO ASCII IN AFSK 1200\r\n00519D01413702676503661604046605034\r\n" +
+                                           "SENZA PROTOCOLLO, COME I BOLLETTINI DI UO-11\r\n73 DE GSSIM\r\n", 48000);
+        var all = new float[48000 * 15];
         Array.Copy(y, all, Math.Min(y.Length, all.Length));
         return all;
     }

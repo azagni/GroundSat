@@ -64,11 +64,13 @@ public sealed class SatRow(TrackedSatellite sat, bool favorite, Action<SatRow> f
 public sealed class PacketRow(GroundSat.Core.Decoders.DecodedFrame f, bool localTime)
 {
     public string Time { get; } = (localTime ? f.Utc.ToLocalTime() : f.Utc).ToString("HH:mm:ss");
-    public string Check { get; } = f.Ok ? "OK" : "CRC";
+    public string Check { get; } = !f.Ok ? "CRC" : f.Decoder == GroundSat.Core.Decoders.DecoderCatalog.AfskText && f.Text.Contains(GroundSat.Core.Decoders.AsciiFramer.BadChar) ? "~" : "OK";
     public IBrush CheckBrush { get; } = f.Ok ? Palette.Green : Palette.Red;
     public string Snr { get; } = double.IsFinite(f.SnrDb) ? $"{Math.Round(f.SnrDb):0} dB" : "";
     public string Text { get; } = f.Text;
-    public string Tip { get; } = f.Decoder == GroundSat.Core.Decoders.DecoderCatalog.Sstv
+    public string Tip { get; } = f.Decoder == GroundSat.Core.Decoders.DecoderCatalog.AfskText
+        ? f.Text + "\nTesto senza controllo d'errore, solo la parità: · è un carattere sbagliato\ndB: SNR all'occhio del decisore"
+        : f.Decoder == GroundSat.Core.Decoders.DecoderCatalog.Sstv
         ? f.Text + $"\nimmagine PNG, {f.Bytes.Length / 1024} kB · clic: apri l'immagine"
           + "\ndB: SNR video, escursione nero-bianco (800 Hz) sul rumore di frequenza nei sincronismi"
         : (GroundSat.Core.Decoders.FuncubeTlm.Parse(f.Bytes)?.Details() ?? f.Text) + "\n" + GroundSat.Core.Decoders.Ax25.Hex(f.Bytes) + $"\n{f.Bytes.Length} byte{(f.Text.StartsWith('[') ? " di dati" : " con la FCS")} · {f.Decoder}"
