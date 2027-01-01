@@ -38,6 +38,8 @@ public sealed class SatRow(TrackedSatellite sat, bool favorite, Action<SatRow> f
     public TrackedSatellite Sat { get; } = sat;
     public string Name => Sat.Name;
     public string Norad => Sat.NoradId.ToString();
+    /// <summary>Con il nome d'uso fra i radioamatori, se quello del catalogo non lo dice: RADFXSAT (FOX-1B) · AO-91.</summary>
+    public string Label { get; } = RecommendedSatellites.Alias(sat.NoradId, sat.Name) is { Length: > 0 } a ? $"{sat.Name} · {a}" : sat.Name;
 
     private bool _isFavorite = favorite;
     public bool IsFavorite

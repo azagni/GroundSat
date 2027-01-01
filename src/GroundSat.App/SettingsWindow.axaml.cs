@@ -22,6 +22,7 @@ public partial class SettingsWindow : Window
     private readonly TleCatalog? _catalog;
     private readonly Func<Task>? _updateTle;
     private readonly HashSet<int> _favorites;
+    private readonly HashSet<int> _recAdded;                  // preferiti aggiunti in blocco dai consigliati
     private readonly List<SatRow> _allRows = [];
     private readonly ObservableCollection<SatRow> _shownRows = [];
     private int _selectedId;
@@ -44,6 +45,7 @@ public partial class SettingsWindow : Window
         _catalog = catalog;
         _updateTle = updateTle;
         _favorites = settings.Favorites.ToHashSet();
+        _recAdded = settings.RecommendedAdded.ToHashSet();
         _selectedId = settings.SelectedId;
         SatList.ItemsSource = _shownRows;
         SatList.SelectionChanged += (_, _) => { if (_ready && SatList.SelectedItem is SatRow r) _selectedId = r.Sat.NoradId; };
@@ -155,14 +157,15 @@ public partial class SettingsWindow : Window
     private void FilterRows()
     {
         string q = SearchBox.Text?.Trim() ?? "";
+        bool rec = RecommendedToggle.IsChecked == true && q.Length == 0;
         bool onlyFav = OnlyFavToggle.IsChecked == true && q.Length == 0;
         bool was = _ready;
         _ready = false;
         _shownRows.Clear();
         foreach (var r in _allRows)
         {
-            if (onlyFav && !r.IsFavorite) continue;
-            if (q.Length > 0 && !r.Name.Contains(q, StringComparison.OrdinalIgnoreCase) && !r.Norad.StartsWith(q)) continue;
+            if (onlyFav && !r.IsFavorite || rec && !RecommendedSatellites.All.ContainsKey(r.Sat.NoradId)) continue;
+            if (q.Length > 0 && !r.Label.Contains(q, StringComparison.OrdinalIgnoreCase) && !r.Norad.StartsWith(q)) continue;
             _shownRows.Add(r);
         }
         SatList.SelectedItem = _shownRows.FirstOrDefault(r => r.Sat.NoradId == _selectedId);
@@ -170,7 +173,40 @@ public partial class SettingsWindow : Window
         UpdateTitle();
     }
 
-    private void UpdateTitle() => SatListTitle.Text = $"SATELLITI · ★ {_favorites.Count} · {_allRows.Count}";
+    private void UpdateTitle()
+    {
+        SatListTitle.Text = $"SATELLITI · ★ {_favorites.Count} · {_allRows.Count}";
+        bool rec = RecommendedToggle.IsChecked == true;
+        var rows = Recommended();
+        int missing = rows.Count(r => !r.IsFavorite), added = rows.Count(r => r.IsFavorite && _recAdded.Contains(r.Sat.NoradId));
+        SatHint.Text = !rec ? "Spunta: preferito. Selezione nell'elenco: satellite seguito nella finestra principale."
+            : $"Dall'elenco di OscarWatch, di Peter Goodhall MM9SQL ({RecommendedSatellites.ListDate}): {RecommendedSatellites.All.Count} satelliti, "
+              + $"{rows.Count} nel catalogo, {rows.Count - missing} già preferiti.";
+        RecommendedButtons.IsVisible = rec && missing + added > 0;
+        RecommendedAdd.IsVisible = missing > 0;
+        RecommendedAdd.Content = $"★ Aggiungi ai preferiti ({missing})";
+        RecommendedRemove.IsVisible = added > 0;
+        RecommendedRemove.Content = $"Togli gli aggiunti ({added})";
+    }
+
+    private List<SatRow> Recommended() => _allRows.Where(r => RecommendedSatellites.All.ContainsKey(r.Sat.NoradId)).ToList();
+
+    private void OnRecommendedAdd(object? sender, RoutedEventArgs e)
+    {
+        foreach (var r in Recommended().Where(r => !r.IsFavorite))
+        {
+            _recAdded.Add(r.Sat.NoradId);
+            r.IsFavorite = true;
+        }
+        UpdateTitle();
+    }
+
+    private void OnRecommendedRemove(object? sender, RoutedEventArgs e)
+    {
+        foreach (var r in Recommended().Where(r => r.IsFavorite && _recAdded.Contains(r.Sat.NoradId))) r.IsFavorite = false;
+        _recAdded.Clear();
+        UpdateTitle();
+    }
 
     private void OnFavoriteChanged(SatRow row)
     {
@@ -180,7 +216,18 @@ public partial class SettingsWindow : Window
     }
 
     private void OnSearchChanged(object? sender, TextChangedEventArgs e) { if (_ready) FilterRows(); }
-    private void OnOnlyFavorites(object? sender, RoutedEventArgs e) { if (_ready) FilterRows(); }
+    // le due viste si escludono
+    private void OnOnlyFavorites(object? sender, RoutedEventArgs e) => ShowOnly(OnlyFavToggle, RecommendedToggle);
+    private void OnRecommended(object? sender, RoutedEventArgs e) => ShowOnly(RecommendedToggle, OnlyFavToggle);
+
+    private void ShowOnly(Avalonia.Controls.Primitives.ToggleButton on, Avalonia.Controls.Primitives.ToggleButton other)
+    {
+        if (!_ready) return;
+        _ready = false;
+        if (on.IsChecked == true) other.IsChecked = false;
+        _ready = true;
+        FilterRows();
+    }
 
     private async void OnUpdateTle(object? sender, RoutedEventArgs e)
     {
@@ -383,6 +430,7 @@ public partial class SettingsWindow : Window
             _set.AosChime = AosChimeBox.IsChecked == true;
             // preferiti nell'ordine di prima, i nuovi in coda
             _set.Favorites = _set.Favorites.Where(_favorites.Contains).Concat(_favorites.Except(_set.Favorites)).ToList();
+            _set.RecommendedAdded = _recAdded.Where(_favorites.Contains).ToList();
             _set.SelectedId = _selectedId;
             _set.RotatorEnabled = RotEnabledBox.IsChecked == true;
             _set.RotatorPort = RotPortBox.SelectedItem as string ?? _set.RotatorPort;

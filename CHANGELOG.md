@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.15.0 — 1/1/2027
+
+- Impostazioni › Satelliti: **Consigliati**, 64 satelliti che vale la pena seguire, dall'elenco di OscarWatch di Peter Goodhall MM9SQL. Si
+  aggiungono ai preferiti uno per uno o tutti insieme, e quelli aggiunti insieme si tolgono con un tasto.
+- Nello stesso elenco accanto al nome del catalogo c'è quello d'uso, per esempio «RADFXSAT (FOX-1B) · AO-91», e si cerca anche con quello.
+
 ## 0.14.0 — 31/12/2026
 
 - Auto, con la finestra fissa: sopra la coda c'è scritto **che tratto riceve l'SDR** e quanti satelliti in vista restano fuori. Quelli fuori
