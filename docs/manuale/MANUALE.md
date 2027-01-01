@@ -8,7 +8,7 @@
 
 <p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e decodifica dei pacchetti in un'unica finestra</p>
 
-<p class="cop-ver">Versione 0.16.1 · gennaio 2027</p>
+<p class="cop-ver">Versione 0.16.2 · gennaio 2027</p>
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
@@ -150,7 +150,7 @@ Con la cascata SDR chiusa la mappa occupa tutta la colonna sinistra:
 Il **satellite selezionato** è uno solo in ogni momento: è quello seguito da dati, radar, rotore,
 CAT e cascata. Si sceglie con un clic sul satellite nella mappa, su una riga della tabella dei
 passaggi, su un passaggio della linea temporale, oppure nella scheda *Impostazioni › Satelliti*.
-Nella mappa, nella tabella e nel grafico il selezionato è in **verde**.
+Nella tabella e nel grafico il selezionato è in **verde**; sulla mappa ha un **anello giallo**.
 
 I **messaggi** del programma (errori, conferme) compaiono per 10 secondi in basso a sinistra sulla
 mappa, al posto del suggerimento d'uso.
@@ -184,9 +184,9 @@ per il crepuscolo. Sono disegnati:
 
 - il **QTH** (stella rossa) con nominativo e locatore;
 - i **satelliti preferiti**: pallino azzurro se non in vista, verde se in vista, vuoto (solo il
-  bordo) se il satellite è in eclisse; il selezionato ha un anello in più e l'etichetta verde;
-- i **footprint** (zona da cui il satellite è sopra l'orizzonte): verde pieno per il selezionato,
-  verde per quelli in vista, azzurro per gli altri;
+  bordo) se il satellite è in eclisse; il selezionato ha un anello giallo in più, e il nome giallo finché non è in vista;
+- i **footprint** (zona da cui il satellite è sopra l'orizzonte): verde per chi è in vista, azzurro per gli
+  altri; quello del selezionato è più marcato e colorato dentro;
 - la **traccia al suolo** del selezionato: mezza orbita passata tratteggiata, un'orbita futura gialla;
 - **Sole** (giallo) e **Luna** (grigia) nel loro punto subsolare e sublunare.
 
