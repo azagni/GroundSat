@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.16.0 — 1/1/2027
+
+- Passaggi: colonna **Sole**. ● al Sole, ○ in ombra, come sulla mappa, con l'ora se cambia durante il passaggio. Sulla linea temporale la
+  parte in ombra è più scura.
+- **Solo al Sole**, in *Impostazioni › Satelliti*: i satelliti con le batterie guaste, di partenza AO-7 e ITAMSAT. Auto salta i loro
+  passaggi in ombra e non conta come silenzio il tempo in cui sono spenti.
+
 ## 0.15.2 — 1/1/2027
 
 - Fra i preferiti entrano **46** consigliati: restano fuori i nove TEVEL2, quelli con le sole immagini SSDV a 9k6 (Geoscan, InnoSat,

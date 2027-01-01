@@ -413,7 +413,9 @@
     <Style Selector="Grid.tight TextBlock.c5"><Setter Property="Width" Value="50" /></Style>
     <Style Selector="TextBlock.c6"><Setter Property="Width" Value="120" /></Style>
     <Style Selector="Grid.tight TextBlock.c6"><Setter Property="Width" Value="96" /></Style>
-    <Style Selector="Grid.narrow TextBlock.c1, Grid.narrow TextBlock.c6, Grid.narrow TextBlock.c7"><Setter Property="IsVisible" Value="False" /></Style>
+    <Style Selector="TextBlock.c8"><Setter Property="Width" Value="60" /></Style>
+    <Style Selector="Grid.tight TextBlock.c8"><Setter Property="Width" Value="52" /></Style>
+    <Style Selector="Grid.narrow TextBlock.c1, Grid.narrow TextBlock.c8, Grid.narrow TextBlock.c6, Grid.narrow TextBlock.c7"><Setter Property="IsVisible" Value="False" /></Style>
     <!-- colonne dei candidati (Identifica) -->
     <Style Selector="TextBlock.i0"><Setter Property="Width" Value="138" /></Style>
     <Style Selector="TextBlock.i1"><Setter Property="Width" Value="72" /></Style>

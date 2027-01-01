@@ -229,6 +229,8 @@ public sealed class AppSettings
     public bool AutoSaveAll { get; set; }
     /// <summary>Satelliti da non ascoltare (numeri NORAD).</summary>
     public List<int> AutoExcluded { get; set; } = [];
+    /// <summary>Batterie guaste: trasmettono solo illuminati dal Sole. Di partenza AO-7 e ITAMSAT.</summary>
+    public List<int> SunOnly { get; set; } = [7530, 22826];
     /// <summary>Oltre all'immagine: canale I/Q fra le registrazioni, audio demodulato.</summary>
     public bool AutoIq { get; set; }
     public bool AutoAudio { get; set; }

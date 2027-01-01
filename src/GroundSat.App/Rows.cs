@@ -125,6 +125,10 @@ public sealed class PassRow : Notifier
     public string MaxEl { get; }
     public string Azimuths { get; }
     public IBrush ElBrush { get; }
+    /// <summary>Pieno al Sole, vuoto in ombra, come sulla mappa; con l'ora in cui cambia, se cambia.</summary>
+    public string Light { get; }
+    public string LightTip { get; }
+    public IBrush LightBrush { get; }
 
     private string _status = "";
     public string Status { get => _status; set => Set(ref _status, value); }
@@ -139,7 +143,7 @@ public sealed class PassRow : Notifier
     private FontWeight _nameWeight = FontWeight.Normal;
     public FontWeight NameWeight { get => _nameWeight; set => Set(ref _nameWeight, value); }
 
-    public PassRow(SatPass p, bool localTime)
+    public PassRow(SatPass p, bool localTime, PassLight light, bool sunOnly)
     {
         Pass = p;
         DateTime aos = localTime ? p.Aos.ToLocalTime() : p.Aos;
@@ -150,6 +154,14 @@ public sealed class PassRow : Notifier
         Duration = $"{(int)p.Duration.TotalMinutes:0}:{p.Duration.Seconds:00}";
         MaxEl = $"{p.MaxElDeg:0}°";
         Azimuths = $"{p.AosAzDeg,3:0}° → {p.LosAzDeg,3:0}°";
+        var change = light.Change(p);
+        string at = change is { } c ? (localTime ? c.ToLocalTime() : c).ToString("HH:mm") : "";
+        Light = (light.DarkAtAos ? "○" : "●") + (at.Length > 0 ? " " + at : "");
+        LightTip = (light.DarkAtAos ? at.Length > 0 ? $"In ombra fino alle {at}, poi al Sole" : "Tutto il passaggio in ombra"
+                                    : at.Length > 0 ? $"Al Sole fino alle {at}, poi in ombra" : "Tutto il passaggio al Sole")
+                   + (sunOnly ? "\nQuesto satellite ha le batterie guaste: trasmette solo al Sole" : "");
+        bool dead = sunOnly && light.DarkAtAos && at.Length == 0;
+        LightBrush = dead ? Palette.Red : light.DarkAtAos && at.Length == 0 ? Palette.Dim : Palette.Amber;
         ElBrush = p.MaxElDeg >= 45 ? Palette.Green : p.MaxElDeg >= 20 ? Palette.Text : Palette.Dim;
     }
 

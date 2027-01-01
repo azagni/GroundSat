@@ -94,7 +94,11 @@
             </ListBox.ItemTemplate>
           </ListBox>
           <StackPanel Grid.Row="6" Spacing="6">
-            <TextBlock x:Name="SatHint" FontSize="11" Foreground="{StaticResource GsDim}" TextWrapping="Wrap" />
+            <Grid ColumnDefinitions="*,12,Auto">
+              <TextBlock x:Name="SatHint" FontSize="11" Foreground="{StaticResource GsDim}" TextWrapping="Wrap" VerticalAlignment="Center" />
+              <ToggleButton x:Name="SunOnlyToggle" Grid.Column="2" Classes="pill" Content="Solo al Sole" IsEnabled="False" Click="OnSunOnly"
+                            ToolTip.Tip="Per il satellite selezionato nell'elenco: batterie guaste, trasmette solo illuminato. Auto salta i passaggi in ombra e non li conta fra i muti" />
+            </Grid>
             <StackPanel x:Name="RecommendedButtons" Orientation="Horizontal" Spacing="8" IsVisible="False">
               <Button x:Name="RecommendedAdd" Classes="pill" Click="OnRecommendedAdd"
                       ToolTip.Tip="Diventano preferiti: sulla mappa, nei passaggi e fra quelli che Auto salva sempre. Vale con «Salva»" />

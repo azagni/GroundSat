@@ -22,6 +22,7 @@ public partial class SettingsWindow : Window
     private readonly TleCatalog? _catalog;
     private readonly Func<Task>? _updateTle;
     private readonly HashSet<int> _favorites;
+    private readonly HashSet<int> _sunOnly;
     private readonly HashSet<int> _recAdded;                  // preferiti aggiunti in blocco dai consigliati
     private readonly List<SatRow> _allRows = [];
     private readonly ObservableCollection<SatRow> _shownRows = [];
@@ -46,9 +47,10 @@ public partial class SettingsWindow : Window
         _updateTle = updateTle;
         _favorites = settings.Favorites.ToHashSet();
         _recAdded = settings.RecommendedAdded.ToHashSet();
+        _sunOnly = settings.SunOnly.ToHashSet();
         _selectedId = settings.SelectedId;
         SatList.ItemsSource = _shownRows;
-        SatList.SelectionChanged += (_, _) => { if (_ready && SatList.SelectedItem is SatRow r) _selectedId = r.Sat.NoradId; };
+        SatList.SelectionChanged += (_, _) => { if (_ready && SatList.SelectedItem is SatRow r) _selectedId = r.Sat.NoradId; ShowSunOnly(); };
         TleButton.IsEnabled = updateTle is not null;
         RebuildRows();
         if (openSatellites) Tabs.SelectedIndex = 1;
@@ -187,6 +189,18 @@ public partial class SettingsWindow : Window
         RecommendedAdd.Content = $"★ Aggiungi ai preferiti ({missing})";
         RecommendedRemove.IsVisible = added > 0;
         RecommendedRemove.Content = $"Togli gli aggiunti ({added})";
+    }
+
+    private void ShowSunOnly()
+    {
+        SunOnlyToggle.IsEnabled = SatList.SelectedItem is SatRow;
+        SunOnlyToggle.IsChecked = SatList.SelectedItem is SatRow r && _sunOnly.Contains(r.Sat.NoradId);
+    }
+
+    private void OnSunOnly(object? sender, RoutedEventArgs e)
+    {
+        if (SatList.SelectedItem is not SatRow r) return;
+        if (SunOnlyToggle.IsChecked == true) _sunOnly.Add(r.Sat.NoradId); else _sunOnly.Remove(r.Sat.NoradId);
     }
 
     private List<SatRow> Recommended() => _allRows.Where(r => RecommendedSatellites.All.ContainsKey(r.Sat.NoradId)).ToList();
@@ -432,6 +446,7 @@ public partial class SettingsWindow : Window
             // preferiti nell'ordine di prima, i nuovi in coda
             _set.Favorites = _set.Favorites.Where(_favorites.Contains).Concat(_favorites.Except(_set.Favorites)).ToList();
             _set.RecommendedAdded = _recAdded.Where(_favorites.Contains).ToList();
+            _set.SunOnly = _sunOnly.ToList();
             _set.SelectedId = _selectedId;
             _set.RotatorEnabled = RotEnabledBox.IsChecked == true;
             _set.RotatorPort = RotPortBox.SelectedItem as string ?? _set.RotatorPort;

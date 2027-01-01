@@ -8,7 +8,7 @@
 
 <p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e decodifica dei pacchetti in un'unica finestra</p>
 
-<p class="cop-ver">Versione 0.15.2 · gennaio 2027</p>
+<p class="cop-ver">Versione 0.16.0 · gennaio 2027</p>
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
@@ -228,15 +228,22 @@ orizzonte, cerchi a 30° e 60° di elevazione, Nord in alto.
 È la scheda **Passaggi** del riquadro in basso a sinistra.
 
 **Tabella.** I prossimi passaggi dei satelliti preferiti nelle 24 ore, in ordine di AOS: data, AOS,
-LOS, durata, elevazione massima (verde da 45° in su, bianca da 20°, grigia sotto), azimut di levata
+LOS, durata, elevazione massima (verde da 45° in su, bianca da 20°, grigia sotto), Sole, azimut di levata
 e di tramonto, stato.
+La colonna **Sole** dice se il satellite è illuminato: **●** al Sole, **○** nell'ombra della Terra, come sulla mappa. Se durante il
+passaggio cambia c'è anche l'ora: *● 19:42* vuol dire al Sole fino alle 19:42, poi in ombra. È in rosso se il satellite funziona solo al
+Sole (sotto) e il passaggio è tutto in ombra.
 Lo stato è `IN CORSO · LOS fra mm:ss` (verde), `fra mm:ss` (ambra, ultimi minuti), oppure
 `fra x h yy min`. Un clic su una riga seleziona il satellite. Gli orari sono locali o UTC secondo
 *Impostazioni › Stazione*. In alto a destra il numero dei passaggi, con le bande del filtro se è attivo; con la
 finestra stretta si accorcia o si nasconde.
 
 **Linea temporale.** Ogni passaggio è una «campana» la cui altezza è l'elevazione (scala 0–90° a
-sinistra); la linea verticale verde è l'istante attuale (o simulato).
+sinistra); la linea verticale verde è l'istante attuale (o simulato). La parte in cui il satellite è in ombra è più scura.
+
+**Satelliti che funzionano solo al Sole.** Con le batterie guaste un satellite si spegne in ombra e si riaccende tornando al Sole. Di
+partenza sono segnati **AO-7** e **ITAMSAT**; altri si aggiungono in *Impostazioni › Satelliti*, scegliendoli nell'elenco e premendo **Solo al
+Sole**. Auto salta i loro passaggi tutti in ombra, e non conta quel tempo per decidere se sono muti.
 
 | Comando | Effetto |
 |---|---|
@@ -757,6 +764,7 @@ cinque. Contano i passaggi sopra 10° ascoltati almeno due minuti. Chi in cinque
 - **ESCLUSI** elenca chi è stato tolto, e **RIAMMETTI TUTTI** lo rimette.
 
 Un muto può essere spento, ma anche debole, attivo solo su comando o su un'altra frequenza: ogni tanto conviene riammetterli.
+Dei satelliti che funzionano solo al Sole conta solo il tempo in cui erano illuminati.
 Di ogni satellite si ascolta **una** frequenza: quella scelta nel suo pannello, o la prima adatta.
 
 **Cosa si salva.** L'immagine dei passaggi ascoltati almeno due minuti in cui si vede un segnale: una **traccia** ferma al centro, o almeno quattro **pacchetti** simili fra loro e alla stessa frequenza. I

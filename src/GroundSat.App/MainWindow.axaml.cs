@@ -947,23 +947,24 @@ public partial class MainWindow : Window
                 foreach (var s in sats)
                     all.AddRange(PassPredictor.Predict(s, qth, t, TimeSpan.FromHours(24), minEl));
                 all.Sort((a, b) => a.Aos.CompareTo(b.Aos));
+                var lights = all.Select(PassLight.Of).ToList();
                 // curve d'elevazione per la linea temporale: ~80 campioni a passaggio
-                var hills = all.Select(p =>
+                var hills = all.Select((p, i) =>
                 {
                     var step = TimeSpan.FromSeconds(Math.Clamp(p.Duration.TotalSeconds / 80, 5, 60));
                     var pts = new List<(DateTime, double)>();
                     for (var u = p.Aos; u < p.Los; u += step) pts.Add((u, Math.Max(0, p.Satellite.Elevation(u, qth))));
                     pts.Add((p.Los, 0));
-                    return new TimelinePass(p.Satellite.NoradId, p.Satellite.Name, p.Aos, p.Los, p.Tca, p.MaxElDeg, pts.ToArray());
+                    return new TimelinePass(p.Satellite.NoradId, p.Satellite.Name, p.Aos, p.Los, p.Tca, p.MaxElDeg, pts.ToArray(), lights[i].Shadow);
                 }).ToList();
-                return (all, hills);
+                return (all, hills, lights);
             }).ContinueWith(task =>
             {
                 if (version != _passesVersion || task.IsFaulted) return;
                 _updatingLists = true;
                 _passRows.Clear();
-                var (passes, hills) = task.Result;
-                foreach (var p in passes) _passRows.Add(new PassRow(p, _set.UseLocalTime));
+                var (passes, hills, lights) = task.Result;
+                foreach (var (p, light) in passes.Zip(lights)) _passRows.Add(new PassRow(p, _set.UseLocalTime, light, _set.SunOnly.Contains(p.Satellite.NoradId)));
                 _timeline = hills;
                 _updatingLists = false;
                 _passCount = passes.Count;
