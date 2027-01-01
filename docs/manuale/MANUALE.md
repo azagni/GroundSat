@@ -8,7 +8,7 @@
 
 <p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e decodifica dei pacchetti in un'unica finestra</p>
 
-<p class="cop-ver">Versione 0.16.0 · gennaio 2027</p>
+<p class="cop-ver">Versione 0.16.1 · gennaio 2027</p>
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
