@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.16.1 — 1/1/2027
+
+- Passaggi: la colonna **Sole** resta anche con DRIFT aperto e la tabella stretta; via l'intestazione "Stato" quando la colonna non c'è.
+
 ## 0.16.0 — 1/1/2027
 
 - Passaggi: colonna **Sole**. ● al Sole, ○ in ombra, come sulla mappa, con l'ora se cambia durante il passaggio. Sulla linea temporale la

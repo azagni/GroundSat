@@ -44,7 +44,7 @@ public partial class MainWindow
         double w = DriftBox.IsVisible ? _driftWidth + 12 : 0;
         PassesBody.ColumnDefinitions[1].Width = new GridLength(w);
         PassesBody.Classes.Set("tight", PassesTight = PassesBody.Bounds.Width - w < (w > 0 ? PassTableW : PassTableW + 30));   // senza DRIFT i tasti stanno sull'intestazione
-        PassesBody.Classes.Set("narrow", PassesBody.Bounds.Width - w < 600);      // restano nome, AOS, LOS, durata, elevazione
+        PassesBody.Classes.Set("narrow", PassesBody.Bounds.Width - w < 600);      // restano nome, AOS, LOS, durata, elevazione, Sole
         FitPassesCaption();
     }
 
