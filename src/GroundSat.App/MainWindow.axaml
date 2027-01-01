@@ -297,6 +297,7 @@
             </Grid>
             <!-- intestazione: stesse colonne delle righe (6 px come le righe; con un margine la griglia chiederebbe 12 px in più) -->
             <Border x:Name="PassHeader" Padding="6,0" ClipToBounds="True">
+              <Panel>
               <DockPanel>
                 <TextBlock Classes="label small c0" Text="Satellite" />
                 <TextBlock Classes="label small c1" Text="Data" />
@@ -308,6 +309,11 @@
                 <TextBlock Classes="label small c6" Text="Az AOS → LOS" />
                 <TextBlock x:Name="PassStateHead" Classes="label small c7" Text="Stato" />
               </DockPanel>
+              <!-- dentro la colonna del nome, che ha posto anche con la tabella stretta -->
+              <ToggleButton x:Name="PassOnlyToggle" Classes="pill small" Content="SOLO SEL." Margin="54,0,0,0"
+                            HorizontalAlignment="Left" VerticalAlignment="Center" Click="OnPassOnly"
+                            ToolTip.Tip="Nella tabella solo i passaggi del satellite selezionato. La linea temporale resta con tutti: un clic lì, o sulla mappa, cambia satellite" />
+              </Panel>
             </Border>
             <!-- Candidati: al posto della tabella, con lo stesso asse di frequenza della cascata qui sopra -->
             <TextBlock x:Name="MultiLegend" FontSize="12" VerticalAlignment="Center" IsVisible="False" />

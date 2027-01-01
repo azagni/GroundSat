@@ -8,7 +8,7 @@
 
 <p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e decodifica dei pacchetti in un'unica finestra</p>
 
-<p class="cop-ver">Versione 0.16.2 · gennaio 2027</p>
+<p class="cop-ver">Versione 0.17.0 · gennaio 2027</p>
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
@@ -237,6 +237,10 @@ Lo stato è `IN CORSO · LOS fra mm:ss` (verde), `fra mm:ss` (ambra, ultimi minu
 `fra x h yy min`. Un clic su una riga seleziona il satellite. Gli orari sono locali o UTC secondo
 *Impostazioni › Stazione*. In alto a destra il numero dei passaggi, con le bande del filtro se è attivo; con la
 finestra stretta si accorcia o si nasconde.
+
+**SOLO SEL.**, accanto a *Satellite*, lascia nella tabella solo i passaggi del satellite selezionato, anche se non è fra i preferiti o nelle
+bande del filtro. La linea temporale resta con tutti: con un clic lì o sulla mappa si cambia satellite e la tabella lo segue. Premendolo di
+nuovo tornano tutti. La scelta si ricorda alla riapertura.
 
 **Linea temporale.** Ogni passaggio è una «campana» la cui altezza è l'elevazione (scala 0–90° a
 sinistra); la linea verticale verde è l'istante attuale (o simulato). La parte in cui il satellite è in ombra è più scura.

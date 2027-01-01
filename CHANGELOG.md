@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.17.0 — 1/1/2027
+
+- Passaggi: tasto **SOLO SEL.** accanto a "Satellite". La tabella mostra solo i passaggi del satellite selezionato e lo segue quando si
+  cambia; la linea temporale resta con tutti i preferiti.
+
 ## 0.16.2 — 1/1/2027
 
 - Mappa: il verde vuol dire solo **in vista**, anche per il satellite selezionato. Il selezionato si riconosce dall'anello giallo, come la

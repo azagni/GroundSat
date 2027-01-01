@@ -59,7 +59,7 @@ public partial class MainWindow
     }
 
     private SatPass? FindPass(int id, DateTime aos) =>
-        _passRows.Select(r => r.Pass).FirstOrDefault(q => q.Satellite.NoradId == id && (q.Aos - aos).Duration() < TimeSpan.FromMinutes(5));
+        _allPasses.Select(r => r.Pass).FirstOrDefault(q => q.Satellite.NoradId == id && (q.Aos - aos).Duration() < TimeSpan.FromMinutes(5));
 
     /// <summary>
     /// Passaggio del grafico: quello scelto con un clic finché non finisce, altrimenti quello in corso o il
