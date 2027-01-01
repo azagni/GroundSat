@@ -12,7 +12,7 @@ namespace GroundSat.App.Controls;
 
 /// <summary>Un passaggio da disegnare: elevazione campionata nel tempo (UTC).</summary>
 public sealed record TimelinePass(int Id, string Name, DateTime Aos, DateTime Los, DateTime Tca, double MaxElDeg,
-                                  (DateTime T, double El)[] Points);
+                                  (DateTime T, double El)[] Points, IReadOnlyList<(DateTime From, DateTime To)> Shadow);
 
 /// <summary>
 /// Linea temporale dei passaggi: ogni passaggio è una "collina" con l'elevazione nel tempo e il nome
@@ -35,6 +35,7 @@ public sealed class PassTimeline : Control
     private static readonly IPen NowPen = new Pen(new SolidColorBrush(Color.Parse("#39ff14")), 1);
     private static readonly IBrush Dim = new SolidColorBrush(Color.Parse("#8796a5"));
     private static readonly IBrush Text = new SolidColorBrush(Color.Parse("#e8e8e8"));
+    private static readonly IBrush Night = new SolidColorBrush(Color.FromArgb(185, 5, 7, 11));
     private static readonly Typeface Face = new("Bahnschrift, Segoe UI");
 
     /// <summary>Colori dei satelliti: vivaci e distinguibili sul fondo scuro.</summary>
@@ -156,6 +157,13 @@ public sealed class PassTimeline : Control
             },
         };
         ctx.DrawGeometry(fill, new Pen(new SolidColorBrush(c), sel ? 1.3 : 0.8), g);
+        // in ombra della Terra: la collina si scurisce
+        foreach (var (from, to) in p.Shadow)
+        {
+            double x1 = X(from), x2 = X(to);
+            if (x2 <= ScaleW || x1 >= Bounds.Width) continue;
+            using (ctx.PushClip(new Rect(x1, 0, Math.Max(0, x2 - x1), Bounds.Height))) ctx.DrawGeometry(Night, null, g);
+        }
     }
 
     private void DrawHillLabel(DrawingContext ctx, TimelinePass p, List<Rect> placed)

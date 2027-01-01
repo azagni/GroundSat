@@ -160,6 +160,7 @@ public partial class MainWindow
         var beyond = window is null ? [] : pool.Where(x => x.Tx is null).Select(x => (x.Sat, Tx: AutoTx(x.Sat.NoradId))).Where(x => x.Tx is not null).ToList();
         var (qth, min, top, shared, rate) = (_set.Qth, _set.MinElevationDeg, (double)_set.AutoMinElDeg, _set.AutoTurns || window is not null, AutoRate);
         var run = _autoRuns.Select(r => r.Item).ToList();
+        var sunOnly = _set.SunOnly.ToHashSet();
         if (_autoSky is not { } sky || sky.Qth != qth || sky.MinEl != min || t < sky.From || t - sky.From > TimeSpan.FromMinutes(30))
             _autoSky = sky = (t, qth, min, []);
         Task.Run(() =>
@@ -167,7 +168,8 @@ public partial class MainWindow
             // un core resta libero: l'SDR può essere già in ascolto
             List<AutoPass> Passes(List<(TrackedSatellite Sat, Transmitter? Tx)> of) => of.AsParallel().WithDegreeOfParallelism(Math.Max(1, Environment.ProcessorCount / 2)).SelectMany(x =>
                 sky.By.GetOrAdd(x.Sat, s => PassPredictor.Predict(s, qth, sky.From, TimeSpan.FromHours(24), min))
-                    .Where(p => p.Los > t).Select(p => new AutoPass(p, x.Tx!))).ToList();
+                    .Where(p => p.Los > t && !(sunOnly.Contains(x.Sat.NoradId) && PassLight.Of(p).SunS(p) < 60))      // spento per tutto il passaggio
+                    .Select(p => new AutoPass(p, x.Tx!))).ToList();
             var all = Passes(sats);
             return (Queue: shared ? AutoPlan.BuildShared(all, t, top, rate, run, window) : AutoPlan.Build(all, t, top, [.. run.Select(r => r.Pass)]),
                     Out: Passes(beyond).Where(p => p.Pass.Los - t >= AutoPlan.MinLeft && p.Pass.MaxElDeg >= top).OrderBy(p => p.Pass.Aos).ToList());
@@ -573,7 +575,14 @@ public partial class MainWindow
             EndUtc = wf.StartUtc.AddSeconds(rows.Length * wf.RowS), AosUtc = run.Pass.Aos, TcaUtc = run.Pass.Tca, LosUtc = run.Pass.Los,
             MaxElDeg = run.Pass.MaxElDeg, TraceDb = Math.Round(db, 2), TraceHz = Math.Round(hz), Packets = packets, HeardS = Math.Round(heard),
         };
-        _heard.Add(rec.NoradId, rec.Heard, rec.MaxElDeg, heard, rec.EndUtc);
+        // in ombra un satellite con le batterie guaste è spento: quel tempo non dice se è muto
+        double lit = heard;
+        if (_set.SunOnly.Contains(rec.NoradId))
+        {
+            var light = PassLight.Of(run.Pass);
+            lit = rows.Where((r, i) => r is not null && !light.IsDark(wf.StartUtc.AddSeconds((i + 0.5) * wf.RowS))).Count() * wf.RowS;
+        }
+        _heard.Add(rec.NoradId, rec.Heard, rec.MaxElDeg, lit, rec.EndUtc);
         if (!rec.Heard && !_set.AutoSaveAll && !_set.Favorites.Contains(rec.NoradId))
         {
             StatusText.Text = $"Ascolto automatico: {run.Sat.Name}, nessun segnale ({why})";

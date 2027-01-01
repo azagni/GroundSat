@@ -304,8 +304,9 @@
                 <TextBlock Classes="label small c3" Text="LOS" />
                 <TextBlock Classes="label small c4" Text="Durata" />
                 <TextBlock Classes="label small c5" Text="Max el." />
+                <TextBlock Classes="label small c8" Text="Sole" ToolTip.Tip="● al Sole, ○ in ombra della Terra, al sorgere. L'ora: quando cambia durante il passaggio" />
                 <TextBlock Classes="label small c6" Text="Az AOS → LOS" />
-                <TextBlock Classes="label small c7" Text="Stato" />
+                <TextBlock x:Name="PassStateHead" Classes="label small c7" Text="Stato" />
               </DockPanel>
             </Border>
             <!-- Candidati: al posto della tabella, con lo stesso asse di frequenza della cascata qui sopra -->
@@ -324,6 +325,7 @@
                     <TextBlock Classes="cell c3" Text="{Binding Los}" FontFamily="{StaticResource GsMono}" />
                     <TextBlock Classes="cell c4" Text="{Binding Duration}" FontFamily="{StaticResource GsMono}" />
                     <TextBlock Classes="cell c5" Text="{Binding MaxEl}" Foreground="{Binding ElBrush}" />
+                    <TextBlock Classes="cell c8" Text="{Binding Light}" Foreground="{Binding LightBrush}" Background="Transparent" ToolTip.Tip="{Binding LightTip}" />
                     <TextBlock Classes="cell c6" Text="{Binding Azimuths}" />
                     <TextBlock Classes="cell c7" Text="{Binding Status}" Foreground="{Binding Brush}" TextTrimming="CharacterEllipsis" />
                   </DockPanel>

@@ -60,6 +60,14 @@ public sealed class TrackedSatellite
         return Geodesy.Look(observer, r, v).ElDeg;
     }
 
+    /// <summary>true se è nell'ombra della Terra; false anche se non propagabile.</summary>
+    public bool InEclipse(DateTime utc)
+    {
+        if (Propagator.Propagate(utc, out Vec3 rTeme, out _) != Sgp4Error.None || double.IsNaN(rTeme.X)) return false;
+        var (jd, fr) = JulianDate.FromDateTime(utc);
+        return SunMoon.InEclipse(rTeme, SunMoon.Sun(jd + fr).ToVector());
+    }
+
     /// <summary>Stato completo; null se non propagabile.</summary>
     public SatState? Compute(DateTime utc, GeoPoint observer)
     {

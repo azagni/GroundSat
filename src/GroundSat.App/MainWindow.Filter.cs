@@ -93,7 +93,8 @@ public partial class MainWindow
         if (_multi) return;
         const double buttons = 60 + 6 + 60 + 6 + 48 + 12;
         double free = DriftBox.IsVisible ? _driftWidth - buttons
-            : PassesBody.Bounds.Width - buttons - (PassesTight ? 520 : 646) - 44;
+            : PassesBody.Bounds.Width - buttons - (PassesTight ? 572 : 706) - 44;
+        PassStateHead.IsVisible = DriftBox.IsVisible || free >= 0;     // se no finirebbe sotto i tasti
         string n = _passCount == 1 ? "1 passaggio" : $"{_passCount} passaggi";
         string bands = string.Join(" ", DownlinkBand.All.Where(b => _set.PassBands.Contains(b.Code)).Select(b => b.Code));
         string full = bands.Length > 0 ? $"{n} · {bands}" : $"{n} · orari {(_set.UseLocalTime ? "locali" : "UTC")}";
