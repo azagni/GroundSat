@@ -778,6 +778,13 @@ public partial class MainWindow
             PkTo.Text = "—";
             PkInfo.Text = f.Text;
         }
+        else if (DecoderCatalog.IsRaw(f.Decoder))
+        {
+            PkFrom.Text = "trama grezza";
+            PkTo.Text = "—";
+            PkLen.Text = body.Length.ToString(It);
+            PkInfo.Text = f.Text;
+        }
         else if (Ax25.TryParse(body, out var src, out var dst, out var path, out _, out _, out _))
         {
             PkFrom.Text = src;
@@ -808,7 +815,7 @@ public partial class MainWindow
         {
             Directory.CreateDirectory(PacketFolder);
             string sat = _set.SdrTerra ? TerraName : Selected?.Name ?? "";
-            string data = Convert.ToHexString(f.Bytes);
+            string data = Convert.ToHexString(DecoderCatalog.IsRaw(f.Decoder) ? f.Bytes.AsSpan(0, f.Bytes.Length - 2) : f.Bytes);      // KISS: senza FCS
             if (f.Decoder == DecoderCatalog.Sstv)
             {
                 // l'immagine in un file PNG (cartella sstv); nel registro di testo il nome del file
@@ -995,9 +1002,9 @@ public partial class MainWindow
     /// </summary>
     private (float[]? Audio, bool Baseband) SimDecoderAudio()
     {
-        if (_decKey.StartsWith(DecoderCatalog.Ax25Afsk1200 + "|SDR", StringComparison.Ordinal)) return (_simAfsk ??= SimAfskAudio(), false);
+        if (_decKey.StartsWith(DecoderCatalog.Ax25Afsk1200 + "|SDR", StringComparison.Ordinal) || _decKey.StartsWith(DecoderCatalog.KissAfsk1200 + "|SDR", StringComparison.Ordinal)) return (_simAfsk ??= SimAfskAudio(), false);
         if (_decKey.StartsWith(DecoderCatalog.AfskText + "|SDR", StringComparison.Ordinal)) return (_simText ??= SimTextAudio(), false);
-        if (_decKey.StartsWith(DecoderCatalog.Ax25G3ruh9600 + "|SDR", StringComparison.Ordinal)) return (_simG3ruh ??= SimG3ruhAudio(), false);
+        if (_decKey.StartsWith(DecoderCatalog.Ax25G3ruh9600 + "|SDR", StringComparison.Ordinal) || _decKey.StartsWith(DecoderCatalog.KissG3ruh9600 + "|SDR", StringComparison.Ordinal)) return (_simG3ruh ??= SimG3ruhAudio(), false);
         if (_decKey.StartsWith(DecoderCatalog.Bpsk1200 + "|SDR", StringComparison.Ordinal)) return (_simBpsk ??= SimBpskBaseband(), true);
         if (_decKey.StartsWith(DecoderCatalog.Cw + "|SDR", StringComparison.Ordinal)) return (_simCw ??= SimCwKeying(), true);
         if (_decKey.StartsWith(DecoderCatalog.Sstv + "|SDR", StringComparison.Ordinal)) return (_simSstv ??= SimSstvAudio(), false);

@@ -70,6 +70,9 @@ public sealed class PacketRow(GroundSat.Core.Decoders.DecodedFrame f, bool local
     public string Text { get; } = f.Text;
     public string Tip { get; } = f.Decoder == GroundSat.Core.Decoders.DecoderCatalog.AfskText
         ? f.Text + "\nTesto senza controllo d'errore, solo la parità: · è un carattere sbagliato\ndB: SNR all'occhio del decisore"
+        : GroundSat.Core.Decoders.DecoderCatalog.IsRaw(f.Decoder)
+        ? f.Text + "\n" + GroundSat.Core.Decoders.Ax25.Hex(f.Bytes.AsSpan(0, Math.Max(0, f.Bytes.Length - 2)))
+          + $"\n{f.Bytes.Length - 2} byte di dati, FCS corretta · {f.Decoder}\ndB: SNR all'occhio del decisore"
         : f.Decoder == GroundSat.Core.Decoders.DecoderCatalog.Sstv
         ? f.Text + $"\nimmagine PNG, {f.Bytes.Length / 1024} kB · clic: apri l'immagine"
           + "\ndB: SNR video, escursione nero-bianco (800 Hz) sul rumore di frequenza nei sincronismi"

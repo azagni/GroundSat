@@ -76,13 +76,14 @@ internal sealed class ClockSlicer(double step, float threshold = 0, double locke
 internal sealed class Ax25BitChain
 {
     private readonly G3ruhScrambler? _scr;
-    private readonly HdlcDeframer _hdlc = new();
+    private readonly HdlcDeframer _hdlc;
     private int _last;
 
     public event Action<byte[], bool>? Frame;
 
-    public Ax25BitChain(bool g3ruh)
+    public Ax25BitChain(bool g3ruh, bool raw = false)
     {
+        _hdlc = new HdlcDeframer(raw);
         _scr = g3ruh ? new G3ruhScrambler() : null;
         _hdlc.Frame += (f, ok) => Frame?.Invoke(f, ok);
     }

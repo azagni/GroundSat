@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.20.0 — 1/1/2027
+
+- Decoder **KISS AFSK 1200** e **KISS G3RUH 9600**: gli stessi modem dell'AX.25, ma mostrano i dati di ogni trama HDLC come arrivano, senza
+  cercarvi nominativi e protocollo. Trame da 4 a 2048 byte; i dati vanno in `KISS.txt`.
+
 ## 0.19.0 — 1/1/2027
 
 - Decoder **AFSK Text**: testo ASCII in AFSK 1200 senza protocollo (toni 1200 e 2400 Hz, 7 bit con parità pari), come i messaggi di UO-11.

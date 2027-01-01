@@ -8,7 +8,7 @@
 
 <p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e decodifica dei pacchetti in un'unica finestra</p>
 
-<p class="cop-ver">Versione 0.19.0 · gennaio 2027</p>
+<p class="cop-ver">Versione 0.20.0 · gennaio 2027</p>
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
@@ -962,7 +962,7 @@ satellite già in vista, nei passaggi radenti che oscillano attorno alla soglia,
 La scheda **Decoder** ricava i pacchetti dal segnale del satellite selezionato, senza programmi
 esterni. I decoder integrati sono **AX.25 AFSK 1200** (APRS, packet 1200 bit/s), **AX.25 G3RUH 9600**
 (packet 9600 bit/s in FSK/GMSK, il più usato dai CubeSat) e **BPSK 1200**, che riconosce insieme il
-packet AX.25 in BPSK e la telemetria FUNcube (AO-40 FEC), **AFSK Text** per il testo ASCII senza protocollo (UO-11), **CW** per i beacon in telegrafia e
+packet AX.25 in BPSK e la telemetria FUNcube (AO-40 FEC), **AFSK Text** per il testo ASCII senza protocollo (UO-11), **KISS AFSK 1200** e **KISS G3RUH 9600** per i dati grezzi, **CW** per i beacon in telegrafia e
 **SSTV** per le immagini (la ISS, i CubeSat con fotocamera),
 **FT4** per i QSO digitali sui transponder lineari, in ricezione e in trasmissione.
 
@@ -1004,6 +1004,7 @@ dopo il LOS torna ai Passaggi; si disattiva in *Impostazioni › App*.
 | `FUNcube.txt` | la telemetria FUNcube |
 | `CW.txt` | il testo in telegrafia, riga per riga, con la velocità |
 | `AFSK-Text.txt` | il testo ASCII in AFSK, riga per riga |
+| `KISS.txt` | le trame grezze dei decoder KISS; i byte sono senza la FCS |
 | `FT4.txt` | i messaggi FT4, con DT e frequenza |
 | `SSTV.txt` | l'elenco delle immagini ricevute, con il percorso del PNG |
 
@@ -1019,9 +1020,15 @@ anello di recupero del clock, la decodifica NRZI e il deframer HDLC (bit stuffin
 CRC-16). Un pacchetto ricevuto da più decisori compare una volta sola. Sensibilità misurata: 48 trame
 su 50 con 8 dB di SNR in 3 kHz, tutte da 10 dB in su; nessuna trama falsa sul solo rumore.
 
+**I decoder KISS.** Usano gli stessi modem dell'AX.25 (AFSK 1200 e G3RUH 9600) e le stesse trame HDLC con la FCS, ma non guardano che cosa
+c'è dentro: come un TNC in modo KISS, danno i dati come sono arrivati. Servono per i satelliti che usano il modem del packet con un formato
+proprio. Una trama quasi tutta stampabile si legge come testo; le altre come byte in esadecimale e, dopo una barra, gli stessi byte come
+caratteri (un punto per quelli non stampabili). Si ricevono trame da 4 a 2048 byte, contro i 338 dei decoder AX.25. Anche i pacchetti AX.25
+compaiono, con gli indirizzi non decodificati. Si scelgono a mano: *Auto* non li usa mai. Un satellite che non usa le trame HDLC resta fuori.
+
 **Come funziona il decoder AFSK Text.** È il modo dei primi satelliti dell'Università del Surrey, UO-9 e UO-11: caratteri ASCII uno dopo
 l'altro a 1200 bit/s, senza pacchetti né nominativi. Ogni carattere ha un bit di start, 7 bit di dati, la parità pari e due bit di stop (uno
-solo va bene lo stesso); i toni sono 1200 e 2400 Hz. Due correlatori lunghi un bit misurano i toni; quale dei due sia l'«1» il decoder lo
+solo va bene lo stesso); i toni sono 1200 e 2400 Hz, ma vanno bene anche quelli del packet (1200 e 2200 Hz). Due correlatori lunghi un bit misurano i toni; quale dei due sia l'«1» il decoder lo
 trova da solo, provando entrambi i versi. Il testo comincia dopo sei caratteri validi di fila, così sul rumore e sul packet non esce nulla.
 Ogni riga ricevuta è una riga del registro. Non c'è un controllo d'errore come la FCS, solo la parità: un carattere sbagliato compare come `·`
 e la riga è segnata **~** invece di **OK**; due errori nello stesso carattere passano inosservati. Sensibilità misurata su segnali simulati, non

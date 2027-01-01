@@ -55,6 +55,13 @@ public class AfskTextTests
     }
 
     [Fact]
+    public void Packet_tones_work_too()
+    {
+        var got = Decode(AfskTextModulator.Modulate(Text, 48000, highHz: 2200), 48000);
+        Assert.True(got.Skip(1).SequenceEqual(Lines), string.Join("|", got));
+    }
+
+    [Fact]
     public void De_emphasis_does_not_matter()
     {
         var y = AfskTextModulator.Modulate(Text, 48000);

@@ -268,7 +268,7 @@ public sealed class AsciiFramer(Action<string> line)
 public static class AfskTextModulator
 {
     /// <param name="highIsOne">true: «1» = 2400 Hz; false: «1» = 1200 Hz.</param>
-    public static float[] Modulate(string text, double sampleRate, bool highIsOne = false, int stopBits = 2, float amplitude = 0.5f)
+    public static float[] Modulate(string text, double sampleRate, bool highIsOne = false, int stopBits = 2, float amplitude = 0.5f, double highHz = 2400)
     {
         var bits = new List<bool>(Enumerable.Repeat(true, 60));
         foreach (char ch in text)
@@ -286,7 +286,7 @@ public static class AfskTextModulator
         {
             bool one = bits[Math.Min(bits.Count - 1, (int)(n / spb))];
             y[n] = (float)(amplitude * Math.Sin(ph));
-            ph += 2 * Math.PI * (one == highIsOne ? 2400 : 1200) / sampleRate;
+            ph += 2 * Math.PI * (one == highIsOne ? highHz : 1200) / sampleRate;
             if (ph > Math.PI) ph -= 2 * Math.PI;
         }
         return y;

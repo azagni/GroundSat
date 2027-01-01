@@ -88,6 +88,7 @@ public sealed class G3ruh9600Decoder : IAudioDecoder, IEyeSource
         _fs = sampleRate;
         _baud = baud;
         Name = name;
+        bool raw = DecoderCatalog.IsRaw(name);
         _pub = new FramePublisher(name, Stats);
         int n = ((int)(sampleRate / baud * 6)) | 1;                       // ~6 bit di risposta
         _lp = Decimator.LowPass(n, 0.75 * baud / sampleRate);
@@ -98,10 +99,15 @@ public sealed class G3ruh9600Decoder : IAudioDecoder, IEyeSource
         for (int i = 0; i < Offsets.Length; i++)
         {
             var sl = new ClockSlicer(baud / sampleRate, Offsets[i]);
-            var chain = new Ax25BitChain(g3ruh: true);
+            var chain = new Ax25BitChain(g3ruh: true, raw);
             bool center = i == Offsets.Length / 2;
             sl.Bit += chain.Level;
-            chain.Frame += (f, ok) => _pub.Publish(f, ok, center && sl.Locked, sl.SnrDb());
+            chain.Frame += (f, ok) =>
+            {
+                // una trama cortissima può uscire giusta anche dal rumore: vale solo con il clock agganciato
+                if (raw && f.Length < Ax25.MinFrame && !sl.Locked) return;
+                _pub.Publish(f, ok, center && sl.Locked, sl.SnrDb(), ok && raw ? Ax25.RawText(f) : null);
+            };
             _slicers[i] = sl;
         }
     }
