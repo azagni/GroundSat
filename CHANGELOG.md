@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.15.2 — 1/1/2027
+
+- Fra i preferiti entrano **46** consigliati: restano fuori i nove TEVEL2, quelli con le sole immagini SSDV a 9k6 (Geoscan, InnoSat,
+  239Alferov) e QO-100, geostazionario. Si possono sempre aggiungere da *Consigliati*.
+- **ITAMSAT (IO-26)** è sempre fra i consigliati e fra i preferiti di partenza.
+
+## 0.15.1 — 1/1/2027
+
+- I satelliti consigliati entrano da soli fra i **preferiti** al primo avvio di questa versione, una volta sola e in coda ai propri. Quelli
+  che si tolgono non tornano; in *Impostazioni › Satelliti › Consigliati* **Togli gli aggiunti** li toglie tutti.
+
+## 0.15.0 — 1/1/2027
+
+- Impostazioni › Satelliti: **Consigliati**, 64 satelliti che vale la pena seguire, dall'elenco di OscarWatch di Peter Goodhall MM9SQL. Si
+  aggiungono ai preferiti uno per uno o tutti insieme, e quelli aggiunti insieme si tolgono con un tasto.
+- Nello stesso elenco accanto al nome del catalogo c'è quello d'uso, per esempio «RADFXSAT (FOX-1B) · AO-91», e si cerca anche con quello.
+
 ## 0.14.0 — 31/12/2026
 
 - Auto, con la finestra fissa: sopra la coda c'è scritto **che tratto riceve l'SDR** e quanti satelliti in vista restano fuori. Quelli fuori

@@ -8,7 +8,7 @@
 
 <p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e decodifica dei pacchetti in un'unica finestra</p>
 
-<p class="cop-ver">Versione 0.14.0 · dicembre 2026</p>
+<p class="cop-ver">Versione 0.15.2 · gennaio 2027</p>
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
@@ -1267,6 +1267,15 @@ mostra solo i preferiti; la casella di ricerca filtra per nome o numero NORAD. *
 scarica i TLE da CelesTrak (gruppi amateur, cubesat, weather, stations) e da SatNOGS, in tutto oltre
 1700 satelliti, e i trasmettitori da SatNOGS;
 **Trasmettitori** apre il file dell'utente (§17).
+
+**Consigliati** mostra una sessantina di satelliti che vale la pena seguire: ripetitori FM, transponder lineari, digipeater, SSTV e
+telemetria. L'elenco è quello di **OscarWatch**, curato da Peter Goodhall MM9SQL, copiato l'1/1/2027: si aggiorna con le versioni di
+GroundSat. GroundSat vi aggiunge **ITAMSAT (IO-26)**. Al primo avvio 46 entrano fra i **preferiti**, una volta
+sola: quelli tolti non tornano. Restano fuori, ma nell'elenco, i nove TEVEL2, quelli con le sole immagini SSDV a 9k6 e QO-100,
+geostazionario. **★ Aggiungi ai preferiti** aggiunge
+tutti quelli che mancano, **Togli gli aggiunti** toglie solo quelli e lascia i propri; come ogni
+spunta valgono con **Salva**. Con tanti preferiti mappa e passaggi si affollano, e Auto salva l'immagine di tutti, anche senza segnale: può
+convenire toglierne. Essere nell'elenco non garantisce che un satellite trasmetta adesso.
 
 ### Rotore
 

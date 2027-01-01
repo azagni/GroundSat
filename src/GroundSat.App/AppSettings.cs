@@ -27,10 +27,14 @@ public sealed class AppSettings
     public bool AosChime { get; set; } = true;
 
     /// <summary>Satelliti preferiti (numeri NORAD): sulla mappa e nella tabella dei passaggi.</summary>
+    /// <summary>Preferiti aggiunti in blocco dai consigliati: si possono togliere tutti insieme.</summary>
+    public List<int> RecommendedAdded { get; set; } = [];
     public List<int> Favorites { get; set; } = [25544, 27607, 7530, 24278, 44909, 43017, 53106, 39444, 22825, 43678];
     public int SelectedId { get; set; } = 25544;
     /// <summary>Il satellite di prova APRS 144.800 è già stato messo fra i preferiti (una volta sola: poi decide l'utente).</summary>
     public bool TestSatelliteOffered { get; set; }
+    /// <summary>I consigliati sono già entrati fra i preferiti, una volta sola: quelli tolti non tornano.</summary>
+    public bool RecommendedOffered { get; set; }
     /// <summary>Trasmettitore scelto (uuid SatNOGS) per ogni satellite, numero NORAD → uuid.</summary>
     public Dictionary<int, string> SelectedTransmitter { get; set; } = [];
     /// <summary>Strategia Doppler scelta dall'operatore (Full, RxFixed, TxFixed, Iso).</summary>
