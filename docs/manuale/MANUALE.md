@@ -8,7 +8,7 @@
 
 <p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e decodifica dei pacchetti in un'unica finestra</p>
 
-<p class="cop-ver">Versione 0.22.0 · gennaio 2027</p>
+<p class="cop-ver">Versione 0.22.1 · gennaio 2027</p>
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
@@ -1442,6 +1442,7 @@ Versione, autore, licenza e crediti dei dati e delle librerie usate.
 | `%APPDATA%\GroundSat\settings.json` | tutte le impostazioni, compresa la vista della mappa e le scelte per trasmettitore |
 | `%APPDATA%\GroundSat\transmitters-user.json` | trasmettitori dell'utente: aggiunte e correzioni al database SatNOGS, nello stesso formato; si apre con *Impostazioni › Satelliti › Trasmettitori* e si rilegge con *Aggiorna TLE* o al riavvio |
 | `%APPDATA%\GroundSat\tle.txt`, `transmitters.json` | copie locali di TLE e trasmettitori SatNOGS, usate anche senza rete |
+| `%APPDATA%\GroundSat\errore.txt` | c'è solo se il programma si è chiuso per un errore: dice quale, e va mandato a chi lo corregge |
 | `%APPDATA%\GroundSat\amsat.json` | ultime segnalazioni scaricate da status.amsat.org, senza i nominativi di chi le ha mandate |
 | `Documenti\GroundSat Decodifiche\*.txt` | testo decodificato, un file per tipo di decoder (§14); la cartella si cambia con `DecodeFolder` in `settings.json`, a programma chiuso |
 | `%APPDATA%\GroundSat\groundsat_ft4.adi` | log ADIF dei QSO in FT4, da importare nel proprio programma di log. Satellite e frequenze ci sono solo se il satellite scelto era in vista |

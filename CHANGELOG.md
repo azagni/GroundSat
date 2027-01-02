@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.22.1 — 2/1/2027
+
+- Corretta la chiusura all'avvio quando il programma riparte con la scheda **Decoder** aperta: il diagramma a occhio si disegnava prima di avere
+  una dimensione.
+- Se il programma si chiude per un errore, il motivo resta scritto in `%APPDATA%\GroundSat\errore.txt`.
+- La compilazione su GitHub ora avvia il programma con ognuna delle schede e si ferma se si chiude da solo.
+
 ## 0.22.0 — 2/1/2027
 
 - Passaggi: colonna **AMSAT**, le segnalazioni dei radioamatori su status.amsat.org nelle ultime 24 ore: sentito, solo telemetria, non sentito.
