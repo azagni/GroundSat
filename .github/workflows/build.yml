@@ -22,6 +22,23 @@ jobs:
       - name: Pubblica GroundSat.exe
         run: dotnet publish src/GroundSat.App/GroundSat.App.csproj -c Release -r win-x64 "-p:Platform=Any CPU" -o publish
 
+      - name: Avvio del programma (deve restare aperto 75 secondi)
+        shell: pwsh
+        run: |
+          $f = "$env:APPDATA\GroundSat\errore.txt"
+          $p = Start-Process publish/GroundSat.exe -PassThru
+          foreach ($i in 1..15) {
+            Start-Sleep 5
+            if ($p.HasExited) {
+              Write-Host "chiuso dopo $($i*5) s, codice $($p.ExitCode)"
+              if (Test-Path $f) { Get-Content $f }
+              Get-WinEvent -FilterHashtable @{LogName='Application'; Level=2} -MaxEvents 3 -ErrorAction SilentlyContinue | ForEach-Object { $_.Message }
+              exit 1
+            }
+          }
+          Get-ChildItem "$env:APPDATA\GroundSat" | Format-Table Name, Length
+          Stop-Process $p
+
       - uses: actions/upload-artifact@v4
         with:
           name: GroundSat-win-x64
