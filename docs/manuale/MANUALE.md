@@ -966,6 +966,19 @@ packet AX.25 in BPSK e la telemetria FUNcube (AO-40 FEC), **AFSK Text** per il t
 **SSTV** per le immagini (la ISS, i CubeSat con fotocamera),
 **FT4** per i QSO digitali sui transponder lineari, in ricezione e in trasmissione.
 
+### Modulazioni e protocolli
+
+![Quali combinazioni di modulazione e protocollo decodifica GroundSat](img/schema-decoder.svg)
+
+Le prime tre colonne sono una dentro l'altra: l'APRS viaggia in pacchetti AX.25, e l'AX.25 usa le trame HDLC. *HDLC grezzo* sono i decoder KISS, che
+mostrano i dati senza interpretarli. Bell 202 è l'AFSK con i toni del packet, 1200 e 2200 Hz. I Microsat come ITAMSAT ricevono in FSK Manchester e
+trasmettono in BPSK: per ascoltarli basta il **BPSK 1200**. La telemetria FUNcube si legge in chiaro solo per AO-73; degli altri satelliti con lo stesso
+codice si vedono i byte. La matrice vale per la versione 0.21.1.
+
+<div style="break-before: page"></div>
+
+### Uso
+
 **Comandi, nella riga sotto le schede.**
 
 | Comando | Funzione |

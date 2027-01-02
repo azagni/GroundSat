@@ -1,0 +1,173 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 696" font-family="Bahnschrift, 'Segoe UI', Inter, sans-serif">
+<rect width="1180" height="696" fill="#0a0a0d"/>
+<text x="590.0" y="30" font-size="17" fill="#39ff14" font-weight="700" text-anchor="middle">Modulazioni e protocolli dei decoder</text>
+<rect x="22" y="48" width="296" height="68" rx="5" fill="#1b222b"/>
+<text x="170.0" y="87.0" font-size="15" fill="#39ff14" font-weight="600" text-anchor="middle">Modulazione</text>
+<rect x="322" y="48" width="416" height="30" rx="5" fill="#1b222b"/>
+<text x="530.0" y="68.0" font-size="14" fill="#39ff14" font-weight="600" text-anchor="middle">Trame HDLC</text>
+<rect x="742" y="48" width="136" height="68" rx="5" fill="#1b222b"/>
+<text x="810.0" y="87.0" font-size="14" fill="#39ff14" font-weight="600" text-anchor="middle">Testo ASCII</text>
+<rect x="882" y="48" width="276" height="30" rx="5" fill="#1b222b"/>
+<text x="1020.0" y="68.0" font-size="14" fill="#39ff14" font-weight="600" text-anchor="middle">AO-40 (Phase 3)</text>
+<rect x="322" y="86" width="136" height="30" rx="5" fill="#1b222b"/>
+<text x="390.0" y="106.0" font-size="13" fill="#39ff14" font-weight="600" text-anchor="middle">HDLC grezzo</text>
+<rect x="462" y="86" width="136" height="30" rx="5" fill="#1b222b"/>
+<text x="530.0" y="106.0" font-size="13" fill="#39ff14" font-weight="600" text-anchor="middle">AX.25</text>
+<rect x="602" y="86" width="136" height="30" rx="5" fill="#1b222b"/>
+<text x="670.0" y="106.0" font-size="13" fill="#39ff14" font-weight="600" text-anchor="middle">APRS</text>
+<rect x="882" y="86" width="136" height="30" rx="5" fill="#1b222b"/>
+<text x="950.0" y="106.0" font-size="13" fill="#39ff14" font-weight="600" text-anchor="middle">senza FEC</text>
+<rect x="1022" y="86" width="136" height="30" rx="5" fill="#1b222b"/>
+<text x="1090.0" y="106.0" font-size="13" fill="#39ff14" font-weight="600" text-anchor="middle">con FEC</text>
+<rect x="22" y="122" width="296" height="54" rx="5" fill="#111318"/>
+<text x="34" y="145" font-size="15" fill="#e8e8e8" font-weight="600" text-anchor="start">AFSK 1200 · Bell 202</text>
+<text x="34" y="163" font-size="11.5" fill="#a9b5c1" font-weight="400" text-anchor="start">toni 1200 e 2200 Hz · packet, ISS, SONATE-2</text>
+<rect x="322.5" y="122.5" width="135" height="53" rx="5" fill="#12361a" stroke="#39ff14" stroke-width="1"/>
+<circle cx="390" cy="141" r="9" fill="#39ff14"/><path d="M385.5 141.3l3.2 3.4 5.8-7" fill="none" stroke="#0a0a0d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="390" y="166" font-size="11.5" fill="#c9ffc0" font-weight="600" text-anchor="middle">KISS AFSK 1200</text>
+<rect x="462.5" y="122.5" width="135" height="53" rx="5" fill="#12361a" stroke="#39ff14" stroke-width="1"/>
+<circle cx="530" cy="141" r="9" fill="#39ff14"/><path d="M525.5 141.3l3.2 3.4 5.8-7" fill="none" stroke="#0a0a0d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="530" y="166" font-size="11.5" fill="#c9ffc0" font-weight="600" text-anchor="middle">AX.25 AFSK 1200</text>
+<rect x="602.5" y="122.5" width="135" height="53" rx="5" fill="#12361a" stroke="#39ff14" stroke-width="1"/>
+<circle cx="670" cy="141" r="9" fill="#39ff14"/><path d="M665.5 141.3l3.2 3.4 5.8-7" fill="none" stroke="#0a0a0d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="670" y="166" font-size="11.5" fill="#c9ffc0" font-weight="600" text-anchor="middle">RX e TX, terminale</text>
+<rect x="742.5" y="122.5" width="135" height="53" rx="5" fill="#12361a" stroke="#39ff14" stroke-width="1"/>
+<circle cx="810" cy="141" r="9" fill="#39ff14"/><path d="M805.5 141.3l3.2 3.4 5.8-7" fill="none" stroke="#0a0a0d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="810" y="166" font-size="11.5" fill="#c9ffc0" font-weight="600" text-anchor="middle">AFSK Text</text>
+<rect x="882.5" y="122.5" width="135" height="53" rx="5" fill="#111318" stroke="#242b33" stroke-width="1"/>
+<path d="M945 149.0h10" stroke="#9aa7b4" stroke-width="2" stroke-linecap="round"/>
+<rect x="1022.5" y="122.5" width="135" height="53" rx="5" fill="#111318" stroke="#242b33" stroke-width="1"/>
+<path d="M1085 149.0h10" stroke="#9aa7b4" stroke-width="2" stroke-linecap="round"/>
+<rect x="22" y="180" width="296" height="54" rx="5" fill="#111318"/>
+<text x="34" y="203" font-size="15" fill="#e8e8e8" font-weight="600" text-anchor="start">AFSK 1200 · 1200/2400 Hz</text>
+<text x="34" y="221" font-size="11.5" fill="#a9b5c1" font-weight="400" text-anchor="start">UO-11</text>
+<rect x="322.5" y="180.5" width="135" height="53" rx="5" fill="#2b141b" stroke="#ff4d6d" stroke-width="1"/>
+<circle cx="390" cy="207.0" r="8" fill="#0a0a0d" stroke="#ff4d6d" stroke-width="2"/><path d="M386.8 203.8l6.4 6.4m0-6.4l-6.4 6.4" stroke="#ff4d6d" stroke-width="2" stroke-linecap="round"/>
+<rect x="462.5" y="180.5" width="135" height="53" rx="5" fill="#2b141b" stroke="#ff4d6d" stroke-width="1"/>
+<circle cx="530" cy="207.0" r="8" fill="#0a0a0d" stroke="#ff4d6d" stroke-width="2"/><path d="M526.8 203.8l6.4 6.4m0-6.4l-6.4 6.4" stroke="#ff4d6d" stroke-width="2" stroke-linecap="round"/>
+<rect x="602.5" y="180.5" width="135" height="53" rx="5" fill="#2b141b" stroke="#ff4d6d" stroke-width="1"/>
+<circle cx="670" cy="207.0" r="8" fill="#0a0a0d" stroke="#ff4d6d" stroke-width="2"/><path d="M666.8 203.8l6.4 6.4m0-6.4l-6.4 6.4" stroke="#ff4d6d" stroke-width="2" stroke-linecap="round"/>
+<rect x="742.5" y="180.5" width="135" height="53" rx="5" fill="#12361a" stroke="#39ff14" stroke-width="1"/>
+<circle cx="810" cy="199" r="9" fill="#39ff14"/><path d="M805.5 199.3l3.2 3.4 5.8-7" fill="none" stroke="#0a0a0d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="810" y="224" font-size="11.5" fill="#c9ffc0" font-weight="600" text-anchor="middle">AFSK Text</text>
+<rect x="882.5" y="180.5" width="135" height="53" rx="5" fill="#111318" stroke="#242b33" stroke-width="1"/>
+<path d="M945 207.0h10" stroke="#9aa7b4" stroke-width="2" stroke-linecap="round"/>
+<rect x="1022.5" y="180.5" width="135" height="53" rx="5" fill="#111318" stroke="#242b33" stroke-width="1"/>
+<path d="M1085 207.0h10" stroke="#9aa7b4" stroke-width="2" stroke-linecap="round"/>
+<rect x="22" y="238" width="296" height="54" rx="5" fill="#111318"/>
+<text x="34" y="261" font-size="15" fill="#e8e8e8" font-weight="600" text-anchor="start">FSK/GMSK 9600 · G3RUH</text>
+<text x="34" y="279" font-size="11.5" fill="#a9b5c1" font-weight="400" text-anchor="start">packet veloce, CubeSat</text>
+<rect x="322.5" y="238.5" width="135" height="53" rx="5" fill="#12361a" stroke="#39ff14" stroke-width="1"/>
+<circle cx="390" cy="257" r="9" fill="#39ff14"/><path d="M385.5 257.3l3.2 3.4 5.8-7" fill="none" stroke="#0a0a0d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="390" y="282" font-size="11.5" fill="#c9ffc0" font-weight="600" text-anchor="middle">KISS G3RUH 9600</text>
+<rect x="462.5" y="238.5" width="135" height="53" rx="5" fill="#12361a" stroke="#39ff14" stroke-width="1"/>
+<circle cx="530" cy="257" r="9" fill="#39ff14"/><path d="M525.5 257.3l3.2 3.4 5.8-7" fill="none" stroke="#0a0a0d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="530" y="282" font-size="11.5" fill="#c9ffc0" font-weight="600" text-anchor="middle">AX.25 G3RUH 9600</text>
+<rect x="602.5" y="238.5" width="135" height="53" rx="5" fill="#3a2810" stroke="#ff9500" stroke-width="1"/>
+<circle cx="670" cy="257" r="8" fill="#0a0a0d" stroke="#ff9500" stroke-width="2"/><path d="M670 249a8 8 0 0 0 0 16z" fill="#ff9500"/>
+<text x="670" y="282" font-size="11.5" fill="#ffd9a3" font-weight="600" text-anchor="middle">RX, senza terminale</text>
+<rect x="742.5" y="238.5" width="135" height="53" rx="5" fill="#2b141b" stroke="#ff4d6d" stroke-width="1"/>
+<circle cx="810" cy="265.0" r="8" fill="#0a0a0d" stroke="#ff4d6d" stroke-width="2"/><path d="M806.8 261.8l6.4 6.4m0-6.4l-6.4 6.4" stroke="#ff4d6d" stroke-width="2" stroke-linecap="round"/>
+<rect x="882.5" y="238.5" width="135" height="53" rx="5" fill="#111318" stroke="#242b33" stroke-width="1"/>
+<path d="M945 265.0h10" stroke="#9aa7b4" stroke-width="2" stroke-linecap="round"/>
+<rect x="1022.5" y="238.5" width="135" height="53" rx="5" fill="#111318" stroke="#242b33" stroke-width="1"/>
+<path d="M1085 265.0h10" stroke="#9aa7b4" stroke-width="2" stroke-linecap="round"/>
+<rect x="22" y="296" width="296" height="54" rx="5" fill="#111318"/>
+<text x="34" y="319" font-size="15" fill="#e8e8e8" font-weight="600" text-anchor="start">BPSK 1200</text>
+<text x="34" y="337" font-size="11.5" fill="#a9b5c1" font-weight="400" text-anchor="start">discesa di ITAMSAT e dei Microsat, FUNcube</text>
+<rect x="322.5" y="296.5" width="135" height="53" rx="5" fill="#2b141b" stroke="#ff4d6d" stroke-width="1"/>
+<circle cx="390" cy="323.0" r="8" fill="#0a0a0d" stroke="#ff4d6d" stroke-width="2"/><path d="M386.8 319.8l6.4 6.4m0-6.4l-6.4 6.4" stroke="#ff4d6d" stroke-width="2" stroke-linecap="round"/>
+<rect x="462.5" y="296.5" width="135" height="53" rx="5" fill="#12361a" stroke="#39ff14" stroke-width="1"/>
+<circle cx="530" cy="315" r="9" fill="#39ff14"/><path d="M525.5 315.3l3.2 3.4 5.8-7" fill="none" stroke="#0a0a0d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="530" y="340" font-size="11.5" fill="#c9ffc0" font-weight="600" text-anchor="middle">BPSK 1200</text>
+<rect x="602.5" y="296.5" width="135" height="53" rx="5" fill="#3a2810" stroke="#ff9500" stroke-width="1"/>
+<circle cx="670" cy="315" r="8" fill="#0a0a0d" stroke="#ff9500" stroke-width="2"/><path d="M670 307a8 8 0 0 0 0 16z" fill="#ff9500"/>
+<text x="670" y="340" font-size="11.5" fill="#ffd9a3" font-weight="600" text-anchor="middle">RX, senza terminale</text>
+<rect x="742.5" y="296.5" width="135" height="53" rx="5" fill="#2b141b" stroke="#ff4d6d" stroke-width="1"/>
+<circle cx="810" cy="323.0" r="8" fill="#0a0a0d" stroke="#ff4d6d" stroke-width="2"/><path d="M806.8 319.8l6.4 6.4m0-6.4l-6.4 6.4" stroke="#ff4d6d" stroke-width="2" stroke-linecap="round"/>
+<rect x="882.5" y="296.5" width="135" height="53" rx="5" fill="#111318" stroke="#242b33" stroke-width="1"/>
+<path d="M945 323.0h10" stroke="#9aa7b4" stroke-width="2" stroke-linecap="round"/>
+<rect x="1022.5" y="296.5" width="135" height="53" rx="5" fill="#12361a" stroke="#39ff14" stroke-width="1"/>
+<circle cx="1090" cy="315" r="9" fill="#39ff14"/><path d="M1085.5 315.3l3.2 3.4 5.8-7" fill="none" stroke="#0a0a0d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1090" y="340" font-size="11.5" fill="#c9ffc0" font-weight="600" text-anchor="middle">BPSK 1200</text>
+<rect x="22" y="354" width="296" height="54" rx="5" fill="#111318"/>
+<text x="34" y="377" font-size="15" fill="#e8e8e8" font-weight="600" text-anchor="start">FSK 1200 Manchester</text>
+<text x="34" y="395" font-size="11.5" fill="#a9b5c1" font-weight="400" text-anchor="start">salita di ITAMSAT e dei Microsat</text>
+<rect x="322.5" y="354.5" width="135" height="53" rx="5" fill="#111318" stroke="#242b33" stroke-width="1"/>
+<path d="M385 381.0h10" stroke="#9aa7b4" stroke-width="2" stroke-linecap="round"/>
+<rect x="462.5" y="354.5" width="135" height="53" rx="5" fill="#2b141b" stroke="#ff4d6d" stroke-width="1"/>
+<circle cx="530" cy="373" r="8" fill="#0a0a0d" stroke="#ff4d6d" stroke-width="2"/><path d="M526.8 369.8l6.4 6.4m0-6.4l-6.4 6.4" stroke="#ff4d6d" stroke-width="2" stroke-linecap="round"/>
+<text x="530" y="398" font-size="11.5" fill="#ffb3c0" font-weight="600" text-anchor="middle">servirebbe in TX</text>
+<rect x="602.5" y="354.5" width="135" height="53" rx="5" fill="#111318" stroke="#242b33" stroke-width="1"/>
+<path d="M665 381.0h10" stroke="#9aa7b4" stroke-width="2" stroke-linecap="round"/>
+<rect x="742.5" y="354.5" width="135" height="53" rx="5" fill="#111318" stroke="#242b33" stroke-width="1"/>
+<path d="M805 381.0h10" stroke="#9aa7b4" stroke-width="2" stroke-linecap="round"/>
+<rect x="882.5" y="354.5" width="135" height="53" rx="5" fill="#111318" stroke="#242b33" stroke-width="1"/>
+<path d="M945 381.0h10" stroke="#9aa7b4" stroke-width="2" stroke-linecap="round"/>
+<rect x="1022.5" y="354.5" width="135" height="53" rx="5" fill="#111318" stroke="#242b33" stroke-width="1"/>
+<path d="M1085 381.0h10" stroke="#9aa7b4" stroke-width="2" stroke-linecap="round"/>
+<rect x="22" y="412" width="296" height="54" rx="5" fill="#111318"/>
+<text x="34" y="435" font-size="15" fill="#e8e8e8" font-weight="600" text-anchor="start">BPSK 400 Manchester</text>
+<text x="34" y="453" font-size="11.5" fill="#a9b5c1" font-weight="400" text-anchor="start">beacon di QO-100</text>
+<rect x="322.5" y="412.5" width="135" height="53" rx="5" fill="#111318" stroke="#242b33" stroke-width="1"/>
+<path d="M385 439.0h10" stroke="#9aa7b4" stroke-width="2" stroke-linecap="round"/>
+<rect x="462.5" y="412.5" width="135" height="53" rx="5" fill="#111318" stroke="#242b33" stroke-width="1"/>
+<path d="M525 439.0h10" stroke="#9aa7b4" stroke-width="2" stroke-linecap="round"/>
+<rect x="602.5" y="412.5" width="135" height="53" rx="5" fill="#111318" stroke="#242b33" stroke-width="1"/>
+<path d="M665 439.0h10" stroke="#9aa7b4" stroke-width="2" stroke-linecap="round"/>
+<rect x="742.5" y="412.5" width="135" height="53" rx="5" fill="#111318" stroke="#242b33" stroke-width="1"/>
+<path d="M805 439.0h10" stroke="#9aa7b4" stroke-width="2" stroke-linecap="round"/>
+<rect x="882.5" y="412.5" width="135" height="53" rx="5" fill="#2b141b" stroke="#ff4d6d" stroke-width="1"/>
+<circle cx="950" cy="439.0" r="8" fill="#0a0a0d" stroke="#ff4d6d" stroke-width="2"/><path d="M946.8 435.8l6.4 6.4m0-6.4l-6.4 6.4" stroke="#ff4d6d" stroke-width="2" stroke-linecap="round"/>
+<rect x="1022.5" y="412.5" width="135" height="53" rx="5" fill="#2b141b" stroke="#ff4d6d" stroke-width="1"/>
+<circle cx="1090" cy="439.0" r="8" fill="#0a0a0d" stroke="#ff4d6d" stroke-width="2"/><path d="M1086.8 435.8l6.4 6.4m0-6.4l-6.4 6.4" stroke="#ff4d6d" stroke-width="2" stroke-linecap="round"/>
+<rect x="22" y="470" width="296" height="54" rx="5" fill="#111318"/>
+<text x="34" y="493" font-size="15" fill="#e8e8e8" font-weight="600" text-anchor="start">FSK/GMSK, altre velocità</text>
+<text x="34" y="511" font-size="11.5" fill="#a9b5c1" font-weight="400" text-anchor="start">1200, 2400, 4800, 19200…</text>
+<rect x="322.5" y="470.5" width="135" height="53" rx="5" fill="#2b141b" stroke="#ff4d6d" stroke-width="1"/>
+<circle cx="390" cy="497.0" r="8" fill="#0a0a0d" stroke="#ff4d6d" stroke-width="2"/><path d="M386.8 493.8l6.4 6.4m0-6.4l-6.4 6.4" stroke="#ff4d6d" stroke-width="2" stroke-linecap="round"/>
+<rect x="462.5" y="470.5" width="135" height="53" rx="5" fill="#2b141b" stroke="#ff4d6d" stroke-width="1"/>
+<circle cx="530" cy="497.0" r="8" fill="#0a0a0d" stroke="#ff4d6d" stroke-width="2"/><path d="M526.8 493.8l6.4 6.4m0-6.4l-6.4 6.4" stroke="#ff4d6d" stroke-width="2" stroke-linecap="round"/>
+<rect x="602.5" y="470.5" width="135" height="53" rx="5" fill="#2b141b" stroke="#ff4d6d" stroke-width="1"/>
+<circle cx="670" cy="497.0" r="8" fill="#0a0a0d" stroke="#ff4d6d" stroke-width="2"/><path d="M666.8 493.8l6.4 6.4m0-6.4l-6.4 6.4" stroke="#ff4d6d" stroke-width="2" stroke-linecap="round"/>
+<rect x="742.5" y="470.5" width="135" height="53" rx="5" fill="#2b141b" stroke="#ff4d6d" stroke-width="1"/>
+<circle cx="810" cy="497.0" r="8" fill="#0a0a0d" stroke="#ff4d6d" stroke-width="2"/><path d="M806.8 493.8l6.4 6.4m0-6.4l-6.4 6.4" stroke="#ff4d6d" stroke-width="2" stroke-linecap="round"/>
+<rect x="882.5" y="470.5" width="135" height="53" rx="5" fill="#111318" stroke="#242b33" stroke-width="1"/>
+<path d="M945 497.0h10" stroke="#9aa7b4" stroke-width="2" stroke-linecap="round"/>
+<rect x="1022.5" y="470.5" width="135" height="53" rx="5" fill="#111318" stroke="#242b33" stroke-width="1"/>
+<path d="M1085 497.0h10" stroke="#9aa7b4" stroke-width="2" stroke-linecap="round"/>
+<rect x="22" y="528" width="296" height="54" rx="5" fill="#111318"/>
+<text x="34" y="551" font-size="15" fill="#e8e8e8" font-weight="600" text-anchor="start">BPSK, altre velocità</text>
+<text x="34" y="569" font-size="11.5" fill="#a9b5c1" font-weight="400" text-anchor="start">2400, 9600…</text>
+<rect x="322.5" y="528.5" width="135" height="53" rx="5" fill="#2b141b" stroke="#ff4d6d" stroke-width="1"/>
+<circle cx="390" cy="555.0" r="8" fill="#0a0a0d" stroke="#ff4d6d" stroke-width="2"/><path d="M386.8 551.8l6.4 6.4m0-6.4l-6.4 6.4" stroke="#ff4d6d" stroke-width="2" stroke-linecap="round"/>
+<rect x="462.5" y="528.5" width="135" height="53" rx="5" fill="#2b141b" stroke="#ff4d6d" stroke-width="1"/>
+<circle cx="530" cy="555.0" r="8" fill="#0a0a0d" stroke="#ff4d6d" stroke-width="2"/><path d="M526.8 551.8l6.4 6.4m0-6.4l-6.4 6.4" stroke="#ff4d6d" stroke-width="2" stroke-linecap="round"/>
+<rect x="602.5" y="528.5" width="135" height="53" rx="5" fill="#2b141b" stroke="#ff4d6d" stroke-width="1"/>
+<circle cx="670" cy="555.0" r="8" fill="#0a0a0d" stroke="#ff4d6d" stroke-width="2"/><path d="M666.8 551.8l6.4 6.4m0-6.4l-6.4 6.4" stroke="#ff4d6d" stroke-width="2" stroke-linecap="round"/>
+<rect x="742.5" y="528.5" width="135" height="53" rx="5" fill="#2b141b" stroke="#ff4d6d" stroke-width="1"/>
+<circle cx="810" cy="555.0" r="8" fill="#0a0a0d" stroke="#ff4d6d" stroke-width="2"/><path d="M806.8 551.8l6.4 6.4m0-6.4l-6.4 6.4" stroke="#ff4d6d" stroke-width="2" stroke-linecap="round"/>
+<rect x="882.5" y="528.5" width="135" height="53" rx="5" fill="#111318" stroke="#242b33" stroke-width="1"/>
+<path d="M945 555.0h10" stroke="#9aa7b4" stroke-width="2" stroke-linecap="round"/>
+<rect x="1022.5" y="528.5" width="135" height="53" rx="5" fill="#2b141b" stroke="#ff4d6d" stroke-width="1"/>
+<circle cx="1090" cy="555.0" r="8" fill="#0a0a0d" stroke="#ff4d6d" stroke-width="2"/><path d="M1086.8 551.8l6.4 6.4m0-6.4l-6.4 6.4" stroke="#ff4d6d" stroke-width="2" stroke-linecap="round"/>
+<circle cx="34" cy="608" r="9" fill="#39ff14"/><path d="M29.5 608.3l3.2 3.4 5.8-7" fill="none" stroke="#0a0a0d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="50" y="613" font-size="13" fill="#e8e8e8" font-weight="400" text-anchor="start">c&#x27;è, con il nome del decoder</text>
+<circle cx="290" cy="608" r="8" fill="#0a0a0d" stroke="#ff9500" stroke-width="2"/><path d="M290 600a8 8 0 0 0 0 16z" fill="#ff9500"/>
+<text x="306" y="613" font-size="13" fill="#e8e8e8" font-weight="400" text-anchor="start">parziale</text>
+<circle cx="406" cy="608" r="8" fill="#0a0a0d" stroke="#ff4d6d" stroke-width="2"/><path d="M402.8 604.8l6.4 6.4m0-6.4l-6.4 6.4" stroke="#ff4d6d" stroke-width="2" stroke-linecap="round"/>
+<text x="422" y="613" font-size="13" fill="#e8e8e8" font-weight="400" text-anchor="start">non c&#x27;è ancora</text>
+<path d="M559 608h10" stroke="#9aa7b4" stroke-width="2" stroke-linecap="round"/>
+<text x="580" y="613" font-size="13" fill="#e8e8e8" font-weight="400" text-anchor="start">combinazione non usata</text>
+<rect x="22" y="636" width="1136" height="44" rx="5" fill="#111318"/>
+<text x="34" y="663" font-size="13.5" fill="#e8e8e8" font-weight="600" text-anchor="start">Modi a sé, con modulazione e codifica proprie:</text>
+<circle cx="360" cy="658" r="9" fill="#39ff14"/><path d="M355.5 658.3l3.2 3.4 5.8-7" fill="none" stroke="#0a0a0d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="376" y="663" font-size="13.5" fill="#39ff14" font-weight="600" text-anchor="start">CW</text>
+<text x="408" y="663" font-size="13" fill="#a9b5c1" font-weight="400" text-anchor="start">ricezione</text>
+<circle cx="560" cy="658" r="9" fill="#39ff14"/><path d="M555.5 658.3l3.2 3.4 5.8-7" fill="none" stroke="#0a0a0d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="576" y="663" font-size="13.5" fill="#39ff14" font-weight="600" text-anchor="start">SSTV</text>
+<text x="628" y="663" font-size="13" fill="#a9b5c1" font-weight="400" text-anchor="start">ricezione</text>
+<circle cx="760" cy="658" r="9" fill="#39ff14"/><path d="M755.5 658.3l3.2 3.4 5.8-7" fill="none" stroke="#0a0a0d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="776" y="663" font-size="13.5" fill="#39ff14" font-weight="600" text-anchor="start">FT4</text>
+<text x="818" y="663" font-size="13" fill="#a9b5c1" font-weight="400" text-anchor="start">ricezione e trasmissione</text>
+</svg>
