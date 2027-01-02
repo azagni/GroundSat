@@ -122,6 +122,7 @@ public partial class MainWindow : Window
         Tick();
         InitSdr();
         InitDecoder();
+        InitAmsat();
 
         var maxAge = TimeSpan.FromHours(_set.TleMaxAgeHours);
         if (_catalog.Count == 0 || _catalog.LastUpdateUtc is not DateTime last || DateTime.UtcNow - last > maxAge ||
@@ -200,6 +201,7 @@ public partial class MainWindow : Window
         finally
         {
             UpdateTleStatus();
+            MatchAmsat();                           // i satelliti nuovi del catalogo
         }
     }
 
@@ -1044,7 +1046,7 @@ public partial class MainWindow : Window
     private async Task OpenSettings(bool openApps = false)
     {
         int oldSel = _set.SelectedId;
-        var dlg = new SettingsWindow(_set, _catalog, UpdateTleAsync, editTransmitters: EditTransmitters, openApps: openApps);
+        var dlg = new SettingsWindow(_set, _catalog, UpdateTleAsync, editTransmitters: EditTransmitters, openApps: openApps, amsat: _amsat);
         if (await dlg.ShowDialog<bool>(this))
         {
             if (_set.Save() is string err) StatusText.Text = "Impostazioni non salvate: " + err;

@@ -106,6 +106,6 @@ public static class RecommendedSatellites
         All.TryGetValue(norad, out var name) && !Plain(catalogName).Contains(Plain(name), StringComparison.Ordinal) ? name : "";
 
     /// <summary>Solo lettere e cifre, senza gli zeri iniziali dei numeri: «AO-07» e «AO-7» sono lo stesso nome.</summary>
-    private static string Plain(string s) =>
+    internal static string Plain(string s) =>
         System.Text.RegularExpressions.Regex.Replace(s.ToUpperInvariant(), "[^A-Z0-9]|(?<![0-9])0+(?=[0-9])", "");
 }

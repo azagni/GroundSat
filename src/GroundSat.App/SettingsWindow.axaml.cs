@@ -22,6 +22,7 @@ public partial class SettingsWindow : Window
     private readonly TleCatalog? _catalog;
     private readonly Func<Task>? _updateTle;
     private readonly HashSet<int> _favorites;
+    private readonly AmsatStatus? _amsat;
     private readonly HashSet<int> _sunOnly;
     private readonly HashSet<int> _recAdded;                  // preferiti aggiunti in blocco dai consigliati
     private readonly List<SatRow> _allRows = [];
@@ -35,9 +36,11 @@ public partial class SettingsWindow : Window
     /// <param name="updateTle">Aggiornamento dei TLE della finestra principale (pulsante della scheda Satelliti).</param>
     /// <param name="editTransmitters">Apre il file dei trasmettitori dell'utente (pulsante della scheda Satelliti).</param>
     public SettingsWindow(AppSettings settings, TleCatalog? catalog, Func<Task>? updateTle, bool openSatellites = false,
-                          Action? editTransmitters = null, bool openApps = false)
+                          Action? editTransmitters = null, bool openApps = false, AmsatStatus? amsat = null)
     {
         InitializeComponent();
+        _amsat = amsat;
+        AmsatToggle.IsVisible = amsat is not null;
         _editTransmitters = editTransmitters;
         var v = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
         InfoVersion.Text = v is null ? "" : $"v{v.Major}.{v.Minor}.{v.Build}";
@@ -152,21 +155,34 @@ public partial class SettingsWindow : Window
         _allRows.Clear();
         if (_catalog is not null)
             foreach (var sat in _catalog.Satellites.OrderBy(s => s.Name, StringComparer.OrdinalIgnoreCase))
-                _allRows.Add(new SatRow(sat, _favorites.Contains(sat.NoradId), OnFavoriteChanged));
+                _allRows.Add(Row(sat));
         FilterRows();
+    }
+
+    private SatRow Row(TrackedSatellite sat)
+    {
+        if (_amsat?.UpdatedUtc is not { } u) return new SatRow(sat, _favorites.Contains(sat.NoradId), OnFavoriteChanged);
+        var s = _amsat.For(sat.NoradId, DateTime.UtcNow, AmsatStatus.WindowHours);
+        var (text, brush) = AmsatText.Short(s);
+        bool none = s.Kind == AmsatKind.None;
+        return new SatRow(sat, _favorites.Contains(sat.NoradId), OnFavoriteChanged)
+        {
+            Amsat = none ? "" : text, AmsatBrush = brush, AmsatActive = s.Kind is AmsatKind.Heard or AmsatKind.Telemetry,
+            AmsatTip = none ? null : AmsatText.Tip(s, AmsatStatus.WindowHours, _set.UseLocalTime, u),
+        };
     }
 
     private void FilterRows()
     {
         string q = SearchBox.Text?.Trim() ?? "";
         bool rec = RecommendedToggle.IsChecked == true && q.Length == 0;
-        bool onlyFav = OnlyFavToggle.IsChecked == true && q.Length == 0;
+        bool onlyFav = OnlyFavToggle.IsChecked == true && q.Length == 0, amsat = AmsatToggle.IsChecked == true && q.Length == 0;
         bool was = _ready;
         _ready = false;
         _shownRows.Clear();
         foreach (var r in _allRows)
         {
-            if (onlyFav && !r.IsFavorite || rec && !RecommendedSatellites.All.ContainsKey(r.Sat.NoradId)) continue;
+            if (onlyFav && !r.IsFavorite || amsat && !r.AmsatActive || rec && !RecommendedSatellites.All.ContainsKey(r.Sat.NoradId)) continue;
             if (q.Length > 0 && !r.Label.Contains(q, StringComparison.OrdinalIgnoreCase) && !r.Norad.StartsWith(q)) continue;
             _shownRows.Add(r);
         }
@@ -181,7 +197,7 @@ public partial class SettingsWindow : Window
         bool rec = RecommendedToggle.IsChecked == true;
         var rows = Recommended();
         int missing = rows.Count(r => !r.IsFavorite), added = rows.Count(r => r.IsFavorite && _recAdded.Contains(r.Sat.NoradId));
-        SatHint.Text = !rec ? "Spunta: preferito. Selezione nell'elenco: satellite seguito nella finestra principale."
+        SatHint.Text = AmsatToggle.IsChecked == true ? AmsatHint() : !rec ? "Spunta: preferito. Selezione nell'elenco: satellite seguito nella finestra principale."
             : $"Dall'elenco di OscarWatch, di Peter Goodhall MM9SQL ({RecommendedSatellites.ListDate}): {RecommendedSatellites.All.Count - 1} satelliti, più ITAMSAT; "
               + $"{rows.Count} nel catalogo, {rows.Count - missing} già preferiti.";
         RecommendedButtons.IsVisible = rec && missing + added > 0;
@@ -232,14 +248,18 @@ public partial class SettingsWindow : Window
 
     private void OnSearchChanged(object? sender, TextChangedEventArgs e) { if (_ready) FilterRows(); }
     // le due viste si escludono
-    private void OnOnlyFavorites(object? sender, RoutedEventArgs e) => ShowOnly(OnlyFavToggle, RecommendedToggle);
-    private void OnRecommended(object? sender, RoutedEventArgs e) => ShowOnly(RecommendedToggle, OnlyFavToggle);
+    private void OnOnlyFavorites(object? sender, RoutedEventArgs e) => ShowOnly(OnlyFavToggle, RecommendedToggle, AmsatToggle);
+    private void OnRecommended(object? sender, RoutedEventArgs e) => ShowOnly(RecommendedToggle, OnlyFavToggle, AmsatToggle);
+    private void OnAmsat(object? sender, RoutedEventArgs e) => ShowOnly(AmsatToggle, OnlyFavToggle, RecommendedToggle);
 
-    private void ShowOnly(Avalonia.Controls.Primitives.ToggleButton on, Avalonia.Controls.Primitives.ToggleButton other)
+    private string AmsatHint() => _amsat?.UpdatedUtc is not { } u ? "Lo stato da status.amsat.org non è ancora stato scaricato: serve la rete."
+        : $"Sentiti negli ultimi tre giorni ({_allRows.Count(r => r.AmsatActive)}), da status.amsat.org, {(_set.UseLocalTime ? u.ToLocalTime() : u):dd/MM HH:mm}. Chi non c'è può funzionare lo stesso: nessuno l'ha segnalato.";
+
+    private void ShowOnly(Avalonia.Controls.Primitives.ToggleButton on, params Avalonia.Controls.Primitives.ToggleButton[] others)
     {
         if (!_ready) return;
         _ready = false;
-        if (on.IsChecked == true) other.IsChecked = false;
+        if (on.IsChecked == true) foreach (var o in others) o.IsChecked = false;
         _ready = true;
         FilterRows();
     }

@@ -8,7 +8,7 @@
 
 <p class="cop-desc">Tracking satellitare, Doppler e CAT, rotore, ricezione SDR<br>e decodifica dei pacchetti in un'unica finestra</p>
 
-<p class="cop-ver">Versione 0.21.1 · gennaio 2027</p>
+<p class="cop-ver">Versione 0.22.0 · gennaio 2027</p>
 
 <p class="cop-autore">Progetto di Alberto Zagni, I2KBD</p>
 
@@ -228,11 +228,15 @@ orizzonte, cerchi a 30° e 60° di elevazione, Nord in alto.
 È la scheda **Passaggi** del riquadro in basso a sinistra.
 
 **Tabella.** I prossimi passaggi dei satelliti preferiti nelle 24 ore, in ordine di AOS: data, AOS,
-LOS, durata, elevazione massima (verde da 45° in su, bianca da 20°, grigia sotto), Sole, azimut di levata
+LOS, durata, elevazione massima (verde da 45° in su, bianca da 20°, grigia sotto), Sole, AMSAT, azimut di levata
 e di tramonto, stato.
 La colonna **Sole** dice se il satellite è illuminato: **●** al Sole, **○** nell'ombra della Terra, come sulla mappa. Se durante il
 passaggio cambia c'è anche l'ora: *● 19:42* vuol dire al Sole fino alle 19:42, poi in ombra. È in rosso se il satellite funziona solo al
 Sole (sotto) e il passaggio è tutto in ombra.
+La colonna **AMSAT** riassume le segnalazioni che i radioamatori hanno mandato a status.amsat.org nelle ultime 24 ore: **✓** sentito, **TLM** solo
+telemetria, **✕** non sentito, **—** nessuna segnalazione; il numero dice quante. Passandoci sopra si leggono modo per modo, con l'ora dell'ultima: un
+satellite può essere attivo in SSTV e muto in FM. Nessuna segnalazione non vuol dire spento, e alcuni satelliti, come ITAMSAT, nell'elenco di AMSAT non
+ci sono. I dati si scaricano ogni mezz'ora; senza rete, dopo sei ore la colonna si svuota.
 Lo stato è `IN CORSO · LOS fra mm:ss` (verde), `fra mm:ss` (ambra, ultimi minuti), oppure
 `fra x h yy min`. Un clic su una riga seleziona il satellite. Gli orari sono locali o UTC secondo
 *Impostazioni › Stazione*. In alto a destra il numero dei passaggi, con le bande del filtro se è attivo; con la
@@ -973,7 +977,7 @@ packet AX.25 in BPSK e la telemetria FUNcube (AO-40 FEC), **AFSK Text** per il t
 Le prime tre colonne sono una dentro l'altra: l'APRS viaggia in pacchetti AX.25, e l'AX.25 usa le trame HDLC. *HDLC grezzo* sono i decoder KISS, che
 mostrano i dati senza interpretarli. Bell 202 è l'AFSK con i toni del packet, 1200 e 2200 Hz. I Microsat come ITAMSAT ricevono in FSK Manchester e
 trasmettono in BPSK: per ascoltarli basta il **BPSK 1200**. La telemetria FUNcube si legge in chiaro solo per AO-73; degli altri satelliti con lo stesso
-codice si vedono i byte. La matrice vale per la versione 0.21.1.
+codice si vedono i byte. La matrice vale per la versione 0.22.0.
 
 <div style="break-before: page"></div>
 
@@ -1354,6 +1358,9 @@ scarica i TLE da CelesTrak (gruppi amateur, cubesat, weather, stations) e da Sat
 1700 satelliti, e i trasmettitori da SatNOGS;
 **Trasmettitori** apre il file dell'utente (§17).
 
+**AMSAT** mostra solo i satelliti sentiti negli ultimi tre giorni, secondo le segnalazioni su status.amsat.org: un buon punto di partenza per
+scegliere i preferiti. Accanto a ogni satellite c'è il numero delle segnalazioni, con gli stessi simboli della tabella dei passaggi.
+
 **Consigliati** mostra una sessantina di satelliti che vale la pena seguire: ripetitori FM, transponder lineari, digipeater, SSTV e
 telemetria. L'elenco è quello di **OscarWatch**, curato da Peter Goodhall MM9SQL, copiato l'1/1/2027: si aggiorna con le versioni di
 GroundSat. GroundSat vi aggiunge **ITAMSAT (IO-26)**. Al primo avvio 46 entrano fra i **preferiti**, una volta
@@ -1435,6 +1442,7 @@ Versione, autore, licenza e crediti dei dati e delle librerie usate.
 | `%APPDATA%\GroundSat\settings.json` | tutte le impostazioni, compresa la vista della mappa e le scelte per trasmettitore |
 | `%APPDATA%\GroundSat\transmitters-user.json` | trasmettitori dell'utente: aggiunte e correzioni al database SatNOGS, nello stesso formato; si apre con *Impostazioni › Satelliti › Trasmettitori* e si rilegge con *Aggiorna TLE* o al riavvio |
 | `%APPDATA%\GroundSat\tle.txt`, `transmitters.json` | copie locali di TLE e trasmettitori SatNOGS, usate anche senza rete |
+| `%APPDATA%\GroundSat\amsat.json` | ultime segnalazioni scaricate da status.amsat.org, senza i nominativi di chi le ha mandate |
 | `Documenti\GroundSat Decodifiche\*.txt` | testo decodificato, un file per tipo di decoder (§14); la cartella si cambia con `DecodeFolder` in `settings.json`, a programma chiuso |
 | `%APPDATA%\GroundSat\groundsat_ft4.adi` | log ADIF dei QSO in FT4, da importare nel proprio programma di log. Satellite e frequenze ci sono solo se il satellite scelto era in vista |
 | `%APPDATA%\GroundSat\groundsat_aprs.adi` | log ADIF dei QSO fatti con il terminale APRS |

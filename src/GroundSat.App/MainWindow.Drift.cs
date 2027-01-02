@@ -13,7 +13,7 @@ namespace GroundSat.App;
 /// <summary>Scheda Passaggi: grafico della curva Doppler (tasto DRIFT) a destra della tabella.</summary>
 public partial class MainWindow
 {
-    private const double PassTableW = 640 + 190;   // colonne fisse della tabella e lo stato per intero
+    private const double PassTableW = 696 + 190;   // colonne fisse della tabella e lo stato per intero
 
     private SatPass? _driftChosen;                 // passaggio scelto con un clic (tabella o linea temporale)
     private (SatPass? Pass, Core.Geo.GeoPoint Qth) _driftKey;
@@ -44,7 +44,7 @@ public partial class MainWindow
         double w = DriftBox.IsVisible ? _driftWidth + 12 : 0;
         PassesBody.ColumnDefinitions[1].Width = new GridLength(w);
         PassesBody.Classes.Set("tight", PassesTight = PassesBody.Bounds.Width - w < (w > 0 ? PassTableW : PassTableW + 30));   // senza DRIFT i tasti stanno sull'intestazione
-        PassesBody.Classes.Set("narrow", PassesBody.Bounds.Width - w < 600);      // restano nome, AOS, LOS, durata, elevazione, Sole
+        PassesBody.Classes.Set("narrow", PassesBody.Bounds.Width - w < 600);      // restano nome, AOS, LOS, durata, elevazione, Sole, AMSAT
         FitPassesCaption();
     }
 
