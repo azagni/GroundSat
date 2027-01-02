@@ -41,6 +41,12 @@ public sealed class SatRow(TrackedSatellite sat, bool favorite, Action<SatRow> f
     /// <summary>Con il nome d'uso fra i radioamatori, se quello del catalogo non lo dice: RADFXSAT (FOX-1B) · AO-91.</summary>
     public string Label { get; } = RecommendedSatellites.Alias(sat.NoradId, sat.Name) is { Length: > 0 } a ? $"{sat.Name} · {a}" : sat.Name;
 
+    /// <summary>Segnalazioni ad AMSAT negli ultimi tre giorni.</summary>
+    public string Amsat { get; init; } = "";
+    public string? AmsatTip { get; init; }
+    public IBrush AmsatBrush { get; init; } = Palette.Dim;
+    public bool AmsatActive { get; init; }
+
     private bool _isFavorite = favorite;
     public bool IsFavorite
     {
@@ -173,6 +179,13 @@ public sealed class PassRow : Notifier
     public string Light { get; }
     public string LightTip { get; }
     public IBrush LightBrush { get; }
+
+    private string _amsat = "", _amsatTip = "";
+    private IBrush _amsatBrush = Palette.Dim;
+    /// <summary>Segnalazioni ad AMSAT nelle ultime 24 ore.</summary>
+    public string Amsat { get => _amsat; set => Set(ref _amsat, value); }
+    public string AmsatTip { get => _amsatTip; set => Set(ref _amsatTip, value); }
+    public IBrush AmsatBrush { get => _amsatBrush; set => Set(ref _amsatBrush, value); }
 
     private string _status = "";
     public string Status { get => _status; set => Set(ref _status, value); }

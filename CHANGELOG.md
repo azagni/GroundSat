@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.22.0 — 2/1/2027
+
+- Passaggi: colonna **AMSAT**, le segnalazioni dei radioamatori su status.amsat.org nelle ultime 24 ore: sentito, solo telemetria, non sentito.
+- *Impostazioni › Satelliti*: tasto **AMSAT**, solo i satelliti sentiti negli ultimi tre giorni. Si aggiorna ogni mezz'ora.
+
 ## 0.21.1 — 1/1/2027
 
 - Decoder: quando non può arrivare nulla dice il motivo (l'SDR impegnato da AUTO, il satellite sotto l'orizzonte) invece di "in ascolto".

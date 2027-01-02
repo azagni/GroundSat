@@ -62,6 +62,10 @@ Da **OscarWatch** viene l'elenco dei satelliti consigliati (numero NORAD e nome)
 Copyright (c) 2026 Peter Goodhall (MM9SQL), AGPL-3.0-or-later, <https://github.com/magicbug/OscarWatch-Tracker>.
 GroundSat è un programma indipendente, non affiliato a OscarWatch né approvato dal suo autore, e non usa i suoi server.
 
+**Satellite status data: AMSAT, <https://status.amsat.org>** (CC BY 4.0): le segnalazioni dei radioamatori sullo stato dei satelliti, riassunte per
+satellite e modo. L'idea di usarle viene da **OrbitHub** di Christian Henkel DL7AG (MIT, <https://github.com/OrbitHubApp/orbithub>); nessuna riga del suo
+codice è usata in GroundSat.
+
 Altro codice ripreso o adattato da SkyRoof o OscarWatch, se e quando avverrà, sarà indicato
 qui e nell'intestazione dei file interessati, come richiesto dalla licenza AGPL-3.0.
 

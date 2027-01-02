@@ -46,7 +46,7 @@ public partial class MainWindow
         PassesEmpty.Text = _set.PassOnlySelected ? $"Nessun passaggio di {Selected?.Name} nelle 24 ore."
             : "Nessun passaggio nelle 24 ore dei preferiti che trasmettono nelle bande scelte.";
         PassesEmpty.IsVisible = _passCount == 0 && (PassFiltered || _set.PassOnlySelected);
-        foreach (var r in _passRows) r.Update(Now, id, PassesTight);
+        foreach (var r in _passRows) { r.Update(Now, id, PassesTight); SetAmsat(r); }
     }
 
     private void InitPassFilter()
@@ -123,7 +123,7 @@ public partial class MainWindow
         if (_multi) return;
         const double buttons = 60 + 6 + 60 + 6 + 48 + 12;
         double free = DriftBox.IsVisible ? _driftWidth - buttons
-            : PassesBody.Bounds.Width - buttons - (PassesTight ? 572 : 706) - 44;
+            : PassesBody.Bounds.Width - buttons - (PassesTight ? 584 : 762) - 44;
         PassStateHead.IsVisible = !PassesBody.Classes.Contains("narrow") && (DriftBox.IsVisible || free >= 0);     // se no finirebbe sotto i tasti
         string n = _passCount == 1 ? "1 passaggio" : $"{_passCount} passaggi";
         string bands = string.Join(" ", DownlinkBand.All.Where(b => _set.PassBands.Contains(b.Code)).Select(b => b.Code));

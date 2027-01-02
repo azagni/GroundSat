@@ -306,6 +306,7 @@
                 <TextBlock Classes="label small c4" Text="Durata" />
                 <TextBlock Classes="label small c5" Text="Max el." />
                 <TextBlock Classes="label small c8" Text="Sole" ToolTip.Tip="● al Sole, ○ in ombra della Terra, al sorgere. L'ora: quando cambia durante il passaggio" />
+                <TextBlock Classes="label small c9" Text="AMSAT" Background="Transparent" ToolTip.Tip="Segnalazioni dei radioamatori ad AMSAT nelle ultime 24 ore. ✓ sentito, TLM solo telemetria, ✕ non sentito, — nessuna segnalazione; accanto, quante" />
                 <TextBlock Classes="label small c6" Text="Az AOS → LOS" />
                 <TextBlock x:Name="PassStateHead" Classes="label small c7" Text="Stato" />
               </DockPanel>
@@ -332,6 +333,7 @@
                     <TextBlock Classes="cell c4" Text="{Binding Duration}" FontFamily="{StaticResource GsMono}" />
                     <TextBlock Classes="cell c5" Text="{Binding MaxEl}" Foreground="{Binding ElBrush}" />
                     <TextBlock Classes="cell c8" Text="{Binding Light}" Foreground="{Binding LightBrush}" Background="Transparent" ToolTip.Tip="{Binding LightTip}" />
+                    <TextBlock Classes="cell c9" Text="{Binding Amsat}" Foreground="{Binding AmsatBrush}" Background="Transparent" ToolTip.Tip="{Binding AmsatTip}" />
                     <TextBlock Classes="cell c6" Text="{Binding Azimuths}" />
                     <TextBlock Classes="cell c7" Text="{Binding Status}" Foreground="{Binding Brush}" TextTrimming="CharacterEllipsis" />
                   </DockPanel>

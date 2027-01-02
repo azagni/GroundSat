@@ -72,22 +72,27 @@
             <Button x:Name="TleButton" Grid.Column="3" Classes="pill" Content="Aggiorna TLE" Click="OnUpdateTle"
                     ToolTip.Tip="Scarica TLE (CelesTrak) e trasmettitori (SatNOGS)" />
           </Grid>
-          <Grid Grid.Row="2" ColumnDefinitions="*,8,Auto,8,Auto">
+          <Grid Grid.Row="2" ColumnDefinitions="*,8,Auto,8,Auto,8,Auto">
             <TextBox x:Name="SearchBox" Watermark="Cerca nome o NORAD" TextChanged="OnSearchChanged" />
             <ToggleButton x:Name="OnlyFavToggle" Grid.Column="2" Classes="pill" Content="★ Preferiti"
                           IsChecked="True" IsCheckedChanged="OnOnlyFavorites" />
             <ToggleButton x:Name="RecommendedToggle" Grid.Column="4" Classes="pill" Content="Consigliati"
                           IsCheckedChanged="OnRecommended"
                           ToolTip.Tip="I satelliti che vale la pena seguire, dall'elenco di OscarWatch (Peter Goodhall MM9SQL)" />
+            <ToggleButton x:Name="AmsatToggle" Grid.Column="6" Classes="pill" Content="AMSAT"
+                          IsCheckedChanged="OnAmsat"
+                          ToolTip.Tip="Solo i satelliti sentiti negli ultimi tre giorni, secondo le segnalazioni dei radioamatori ad AMSAT" />
           </Grid>
           <ListBox x:Name="SatList" Grid.Row="4">
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="app:SatRow">
-                <Grid ColumnDefinitions="28,*,64">
+                <Grid ColumnDefinitions="28,*,64,64">
                   <CheckBox IsChecked="{Binding IsFavorite}" Theme="{StaticResource GsCheck}"
                             ToolTip.Tip="Preferito: sulla mappa e nei passaggi" />
                   <TextBlock Grid.Column="1" Classes="cell" Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
-                  <TextBlock Grid.Column="2" Classes="cell" Text="{Binding Norad}" Foreground="{StaticResource GsDim}"
+                  <TextBlock Grid.Column="2" Classes="cell" Text="{Binding Amsat}" Foreground="{Binding AmsatBrush}" Background="Transparent"
+                             ToolTip.Tip="{Binding AmsatTip}" />
+                  <TextBlock Grid.Column="3" Classes="cell" Text="{Binding Norad}" Foreground="{StaticResource GsDim}"
                              HorizontalAlignment="Right" />
                 </Grid>
               </DataTemplate>
@@ -461,6 +466,7 @@
             </StackPanel.Styles>
             <TextBlock Text="SGP4/SDP4: port del codice di David Vallado (AIAA 2006-6753), sulla traccia di python-sgp4 di Brandon Rhodes (MIT)." />
             <TextBlock Text="TLE: CelesTrak (T.S. Kelso). Trasmettitori: database SatNOGS (Libre Space Foundation, CC BY-SA 4.0)." />
+            <TextBlock Text="Satellite status data: AMSAT, https://status.amsat.org (CC BY 4.0)." />
             <TextBlock Text="Satelliti consigliati: dall'elenco di OscarWatch, di Peter Goodhall MM9SQL (AGPL-3.0). GroundSat è indipendente da OscarWatch." />
             <TextBlock Text="Foto della Terra: NASA Earth Observatory, Blue Marble Next Generation e Black Marble." />
             <TextBlock Text="Interfaccia: Avalonia UI (MIT). Audio: NAudio di Mark Heath (MIT)." />
