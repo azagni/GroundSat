@@ -22,22 +22,30 @@ jobs:
       - name: Pubblica GroundSat.exe
         run: dotnet publish src/GroundSat.App/GroundSat.App.csproj -c Release -r win-x64 "-p:Platform=Any CPU" -o publish
 
-      - name: Avvio del programma (deve restare aperto 75 secondi)
+      - name: Avvio del programma (deve restare aperto con ogni scheda)
         shell: pwsh
         run: |
-          $f = "$env:APPDATA\GroundSat\errore.txt"
-          $p = Start-Process publish/GroundSat.exe -PassThru
-          foreach ($i in 1..15) {
-            Start-Sleep 5
+          $d = "$env:APPDATA\GroundSat"; $f = "$d\errore.txt"; $bad = 0
+          function Prova($nome, $secondi) {
+            Remove-Item $f -ErrorAction SilentlyContinue
+            $p = Start-Process publish/GroundSat.exe -PassThru
+            $t = 0
+            while ($t -lt $secondi -and -not $p.HasExited) { Start-Sleep 1; $t++ }
             if ($p.HasExited) {
-              Write-Host "chiuso dopo $($i*5) s, codice $($p.ExitCode)"
-              if (Test-Path $f) { Get-Content $f }
-              Get-WinEvent -FilterHashtable @{LogName='Application'; Level=2} -MaxEvents 3 -ErrorAction SilentlyContinue | ForEach-Object { $_.Message }
-              exit 1
-            }
+              Write-Host "${nome}: chiuso dopo $t s, codice $($p.ExitCode)"
+              if (Test-Path $f) { Get-Content $f | Write-Host }
+              $script:bad++
+            } else { Write-Host "${nome}: ok"; Stop-Process $p; $p.WaitForExit() }
           }
-          Get-ChildItem "$env:APPDATA\GroundSat" | Format-Table Name, Length
-          Stop-Process $p
+          Prova "primo avvio" 40
+          # poi con i dati già scaricati ma vecchi, la sorgente simulata e ogni scheda in basso
+          foreach ($tab in 0..6) {
+            Get-ChildItem $d -Include tle.txt,transmitters.json -Recurse | ForEach-Object { $_.LastWriteTimeUtc = (Get-Date).ToUniversalTime().AddDays(-2) }
+            Remove-Item "$d\amsat.json" -ErrorAction SilentlyContinue
+            '{"Callsign":"I2KBD","SelectedId":59112,"TestSatelliteOffered":false,"SdrSource":"Sim","SdrPanel":true,"SdrVolume":0,"PassBands":["UHF"],"DecoderActive":true,"DecoderInput":"SDR","BottomTab":' + $tab + ',"WindowWidth":1264,"WindowHeight":768}' | Set-Content "$d\settings.json" -Encoding utf8
+            Prova "scheda $tab" 15
+          }
+          exit $bad
 
       - uses: actions/upload-artifact@v4
         with:
