@@ -70,6 +70,7 @@ public sealed class CwView : Control
     public override void Render(DrawingContext ctx)
     {
         double w = Bounds.Width, h = Bounds.Height;
+        if (w < 60 || h < 90) return;
         double hs = Math.Round(Math.Clamp(0.42 * (h - Gap), 30, 110));
         var top = new Rect(0, 0, w, hs);
         var fall = new Rect(0, hs + Gap, w, Math.Max(0, h - hs - Gap));

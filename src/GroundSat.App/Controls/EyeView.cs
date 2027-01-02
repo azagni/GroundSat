@@ -53,6 +53,8 @@ public sealed class EyeView : Control
     public override void Render(DrawingContext ctx)
     {
         var r = new Rect(Bounds.Size);
+        // all'avvio, prima dell'impaginazione, può essere grande zero; un errore qui chiuderebbe il programma
+        if (r.Width < 20 || r.Height < 20) return;
         ctx.DrawRectangle(Face, Frame, r.Deflate(0.5), 4, 4);
         double w = r.Width, h = r.Height, cy = h / 2;
         if (!_scope) ctx.DrawLine(Mid, new Point(w / 2, 3), new Point(w / 2, h - 3));
